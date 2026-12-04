@@ -1,0 +1,46 @@
+name: Chạy thử trên máy ảo
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/emulator.yml
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      ANDROID_AVD_HOME: /home/runner/avd
+      IMAGE: system-images;android-30;default;x86_64
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Build APK
+        run: python3 tools/build_game_jar.py && gradle --no-daemon -q :app:assembleDebug
+      - name: Bật KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Tạo máy ảo 1920x1080
+        run: |
+          SM=$ANDROID_HOME/cmdline-tools/latest/bin
+          yes | $SM/sdkmanager --licenses >/dev/null || true
+          $SM/sdkmanager emulator platform-tools "$IMAGE" >/dev/null
+          mkdir -p $ANDROID_AVD_HOME
+          echo no | $SM/avdmanager create avd --force -n t -k "$IMAGE"
+          CFG=$ANDROID_AVD_HOME/t.avd/config.ini
+          sed -i '/^hw\.lcd\./d;/^skin\./d' $CFG
+          printf 'hw.lcd.width=1920\nhw.lcd.height=1080\nhw.lcd.density=320\nhw.ramSize=2048\n' >> $CFG
+      - name: Chạy thử
+        run: python3 tools/emulator_smoke.py

@@ -27,23 +27,9 @@ jobs:
         with:
           name: bo-lac-thoi-tien-su-debug-apk
           path: app/build/outputs/apk/debug/*.apk
-      - name: Chẩn đoán D8 (chạy khi build lỗi)
-        if: failure()
+      - name: Thông tin APK
         run: |
-          set +e
-          BT=$(ls -d $ANDROID_HOME/build-tools/*/ | sort -V | tail -1)
-          AGP_R8=$(find ~/.gradle/caches/modules-2 -name '*.jar' -size +3M | while read j; do unzip -l "$j" com/android/tools/r8/D8.class >/dev/null 2>&1 && echo "$j"; done | head -1)
-          echo "D8DIAG build-tools=$BT agp=$AGP_R8"
-          if [ -n "$AGP_R8" ]; then D8="java -cp $AGP_R8 com.android.tools.r8.D8"; else D8="${BT}d8"; fi
-          for src in app/libs/tribes-game.jar game/original; do
-            rm -rf /tmp/one && mkdir -p /tmp/one
-            if [ -d "$src" ]; then cp $src/*.class /tmp/one/; else unzip -q "$src" -d /tmp/one; fi
-            for c in /tmp/one/*.class; do
-              for mode in --debug --release; do
-                mkdir -p /tmp/o
-                out=$($D8 $mode --min-api 21 --output /tmp/o "$c" 2>&1)
-                if [ $? -eq 0 ]; then echo "D8DIAG $src $(basename $c) $mode OK"; else
-                  echo "D8DIAG $src $(basename $c) $mode LOI"; echo "$out" | grep -v '^Warning' | head -25; fi
-              done
-            done
-          done
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          ls -l $APK
+          $(ls -d $ANDROID_HOME/build-tools/*/ | sort -V | tail -1)aapt dump badging $APK | head -12
+          unzip -l $APK | grep -E "classes.*dex|assets/|vnfont"
