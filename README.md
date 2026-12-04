@@ -9,14 +9,17 @@ chơi bằng cảm ứng. **Chỉ dùng cá nhân.** Mã và hình ảnh gốc t
 | Phần | Tình trạng |
 |---|---|
 | Game gốc chạy trên lớp tương thích tự viết | Đã chạy trên máy tính |
-| Khung 16:9 (426×240), không kéo giãn | Đã chụp kiểm tra các màn trong [docs/screens](docs/screens) |
-| Cảm ứng: chạm chọn, kéo chọn vùng, hai ngón kéo bản đồ | Đã thử bằng kịch bản chạm trên máy tính |
-| Lưu game, tắt mở lại, "tiếp tục" | Đã thử trên máy tính và máy ảo Android |
+| Khung 16:9, không kéo giãn, vẽ ở 1278×720 | Đã chụp kiểm tra các màn trong [docs/screens](docs/screens) |
+| Cảm ứng: chạm chọn, kéo bản đồ, giữ rồi quét chọn, nút trên màn hình | Đã thử bằng kịch bản chạm trên máy tính |
+| Tự lưu, tắt mở lại, "tiếp tục" | Đã thử trên máy tính |
 | APK debug | GitHub Actions build được, xem [hướng dẫn](docs/BUILD_AND_INSTALL.md) |
-| Chạy trên Android | Đã chạy trên **máy ảo** Android 11, 1920×1080: menu, vào trận, kéo chọn dân, thanh lệnh, đưa xuống nền rồi mở lại, lưu |
+| Chạy trên Android | Kịch bản `tools/emulator_smoke.py` trên **máy ảo** Android 11 |
 | Điện thoại thật | **Chưa thử** |
-| Âm thanh, thao tác hai ngón, độ mượt, 1280×720 trên Android | Chưa thử |
+| Âm thanh, thao tác hai ngón, độ mượt trên máy thật | Chưa thử |
 | Chơi sâu (chiến đấu, các màn sau, màn kết quả, chế độ tùy chỉnh) | Chưa thử |
+
+Tốc độ khung: hoạt cảnh nhân vật vẫn theo nhịp game gốc (khoảng 8 hình mỗi giây); chỉ việc kéo
+bản đồ là vẽ thêm khung cho mượt.
 
 ## Dành cho người duyệt giao diện
 
@@ -28,7 +31,7 @@ từng loại đề xuất.
 ```
 app/                      Dự án Android (Java, không thư viện ngoài)
   src/main/java/vn/bolac/thoitiensu/   Activity, SurfaceView, âm thanh, lưu trữ
-  src/main/java/vn/bolac/host/         Bố cục 16:9 (Layout), cảm ứng (Touch), phóng hình (Screen16x9)
+  src/main/java/vn/bolac/host/         Bố cục 16:9 (Layout), nút và thông báo (Hud), cảm ứng (Touch), camera mượt (Camera), tự lưu (Saver)
   src/main/java/javax/microedition/    Lớp tương thích MIDP viết lại
   libs/tribes-game.jar                 Mã game đã vá (sinh tự động, đừng sửa tay)
   src/main/assets/game/                Tài nguyên game (sinh tự động)
@@ -49,6 +52,11 @@ python3 tools/build_game_jar.py
 tools/desktop/run.sh out $(python3 tools/desktop/review_shots.py game)
 # ảnh nằm trong out/shots/
 ```
+
+## Giấy phép phông chữ
+
+Chữ trong game dùng **Baloo 2** (ExtraBold), giấy phép SIL OFL 1.1:
+[docs/licenses/Baloo2-OFL.txt](docs/licenses/Baloo2-OFL.txt).
 
 ## Tài liệu
 

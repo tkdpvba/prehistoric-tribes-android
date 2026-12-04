@@ -37,9 +37,8 @@ màu theo khối đó, khác với bảng màu gốc.
 
 Jar nguồn là bản đã mod, không phải bản phát hành gốc:
 
-- Lớp `H` (menu hack, tăng tốc x1/x2/x5/x10/x20) và font tiếng Việt trong lớp `c` là của modder.
-  Chúng được **giữ nguyên**. Hai nút `x1` và `mod` ở thanh dưới mở các chức năng này; muốn ẩn thì
-  bỏ lời gọi `drawButtons` trong `Layout.afterPaint` và hai vùng chạm trong `Touch.tapBar`.
+- Lớp `H` (menu hack, tăng tốc) và font tiếng Việt trong lớp `c` là của modder, được giữ nguyên.
+  Menu hack giờ ẩn: giữ ô dân số 1,5 giây (`Touch.poll`). Nút tốc độ trên màn hình đặt x1/x2/x5/x10.
 - Người mod có thể đã đổi một số hằng (giới hạn dân, công trình, tốc độ). Chưa đối chiếu lại.
 
 ## Thiếu hoặc phải dựng lại
@@ -47,5 +46,13 @@ Jar nguồn là bản đã mod, không phải bản phát hành gốc:
 - Gói bàn giao không có thư mục chữ `0/` của jar. Ba tệp `0/s`, `0/t`, `0/d0` được dựng lại từ
   `game/data/strings.json` (`tools/rebuild_text.py`). Chưa so được với tệp gốc.
 - Ảnh `/l3` được mã game gọi tới nhưng không có trong gói; lỗi này được game tự bỏ qua.
-- J2ME dùng font hệ thống của điện thoại. Ở đây dùng font điểm ảnh sinh từ DejaVu Sans
-  (`tools/make_font.py` → `app/src/main/resources/vnfont.bin`).
+- J2ME dùng font hệ thống của điện thoại. Ở đây dùng **Baloo 2 ExtraBold** (SIL OFL 1.1), sinh
+  sẵn thành bảng chữ khử răng cưa (`tools/make_font.py` → `font_ui.bin`, `font_big.bin`).
+
+## Bản vá thêm cho độ nét và độ mượt
+
+- Ảnh đích của game (màn hình, bộ đệm) lưu gấp 3 lần (`Screen16x9.RENDER`); ảnh gốc được nhân
+  điểm ảnh nguyên khi vẽ, chữ và nút vẽ thẳng ở độ phân giải thật.
+- Bộ đệm bản đồ rộng thêm một cột; lời gọi vẽ bản đồ và lệnh ngủ giữa hai nhịp được chuyển sang
+  `Camera` để kéo mượt theo điểm ảnh. Thế giới game vẫn chạy đúng nhịp cũ (120 ms).
+- Chữ có viền của game được vẽ một lần bằng `Text.outlined`.

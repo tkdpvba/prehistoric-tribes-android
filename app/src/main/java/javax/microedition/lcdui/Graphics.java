@@ -1,6 +1,6 @@
 package javax.microedition.lcdui;
 
-import vn.bolac.host.PixelFont;
+import vn.bolac.host.GameFont;
 
 public class Graphics {
     public static final int HCENTER = 1, VCENTER = 2, LEFT = 4, RIGHT = 8, TOP = 16, BOTTOM = 32, BASELINE = 64;
@@ -47,9 +47,10 @@ public class Graphics {
         int x1 = Math.min(Math.min(x + width, clipX + clipW), dst.w);
         int y1 = Math.min(Math.min(y + height, clipY + clipH), dst.h);
         if (x1 <= x0) return;
-        for (int yy = y0; yy < y1; yy++) {
-            int row = yy * dst.w;
-            java.util.Arrays.fill(dst.px, row + x0, row + x1, color);
+        int s = dst.s, stride = dst.w * s;
+        for (int yy = y0 * s; yy < y1 * s; yy++) {
+            int row = yy * stride;
+            java.util.Arrays.fill(dst.px, row + x0 * s, row + x1 * s, color);
         }
     }
 
@@ -61,18 +62,12 @@ public class Graphics {
         fillRect(x + width, y, 1, height + 1);
     }
 
-    private void plot(int x, int y, int argb) {
-        if (x < clipX || y < clipY || x >= clipX + clipW || y >= clipY + clipH) return;
-        if (x < 0 || y < 0 || x >= dst.w || y >= dst.h) return;
-        dst.px[y * dst.w + x] = argb;
-    }
-
     public void drawLine(int x1, int y1, int x2, int y2) {
         int dx = Math.abs(x2 - x1), dy = -Math.abs(y2 - y1);
         int sx = x1 < x2 ? 1 : -1, sy = y1 < y2 ? 1 : -1;
         int err = dx + dy;
         while (true) {
-            plot(x1, y1, color);
+            fillRect(x1, y1, 1, 1);
             if (x1 == x2 && y1 == y2) break;
             int e2 = 2 * err;
             if (e2 >= dy) { err += dy; x1 += sx; }
@@ -118,10 +113,16 @@ public class Graphics {
         int y0 = Math.max(Math.max(dy, clipY), 0);
         int x1 = Math.min(Math.min(dx + ow, clipX + clipW), dst.w);
         int y1 = Math.min(Math.min(dy + oh, clipY + clipH), dst.h);
+        if (x1 <= x0 || y1 <= y0) return;
+        if (src.s == dst.s && transform == 0) {
+            copy(src, xs + x0 - dx, ys + y0 - dy, x0, y0, x1 - x0, y1 - y0);
+            return;
+        }
+        if (src.s != 1 && src.s != dst.s) throw new IllegalStateException("mat do anh khong khop");
+        int s = dst.s, stride = dst.w * s;
         for (int y = y0; y < y1; y++) {
             int v = y - dy;
-            int di = y * dst.w + x0;
-            for (int x = x0; x < x1; x++, di++) {
+            for (int x = x0; x < x1; x++) {
                 int u = x - dx;
                 int sx, sy;
                 switch (transform) {
@@ -134,12 +135,39 @@ public class Graphics {
                     case 7: sx = w - 1 - v; sy = h - 1 - u; break; // MIRROR_ROT90
                     default: sx = u;        sy = v;         break;
                 }
-                int s = src.px[(ys + sy) * src.w + xs + sx];
-                int a = s >>> 24;
-                if (a == 255) dst.px[di] = s;
-                else if (a != 0) dst.px[di] = blend(dst.px[di], s, a);
+                if (src.s == 1) {                     // một điểm gốc thành ô s x s
+                    int c = src.px[(ys + sy) * src.w + xs + sx];
+                    int a = c >>> 24;
+                    if (a == 0) continue;
+                    int at = y * s * stride + x * s;
+                    for (int j = 0; j < s; j++, at += stride) {
+                        for (int i = 0; i < s; i++) {
+                            dst.px[at + i] = a == 255 ? c : blend(dst.px[at + i], c, a);
+                        }
+                    }
+                } else {                              // ảnh nét lật/xoay (hiếm): lấy theo ô
+                    int from = (ys + sy) * s * src.w * s + (xs + sx) * s;
+                    int at = y * s * stride + x * s;
+                    for (int j = 0; j < s; j++, at += stride, from += src.w * s) {
+                        for (int i = 0; i < s; i++) put(at + i, src.px[from + i]);
+                    }
+                }
             }
         }
+    }
+
+    /** Chép thẳng giữa hai ảnh cùng mật độ. */
+    private void copy(Image src, int xs, int ys, int x, int y, int w, int h) {
+        int s = dst.s, from = ys * s * src.w * s + xs * s, to = y * s * dst.w * s + x * s;
+        for (int j = 0; j < h * s; j++, from += src.w * s, to += dst.w * s) {
+            for (int i = 0; i < w * s; i++) put(to + i, src.px[from + i]);
+        }
+    }
+
+    private void put(int at, int c) {
+        int a = c >>> 24;
+        if (a == 255) dst.px[at] = c;
+        else if (a != 0) dst.px[at] = blend(dst.px[at], c, a);
     }
 
     private static int blend(int d, int s, int a) {
@@ -151,20 +179,26 @@ public class Graphics {
     }
 
     public void drawString(String s, int x, int y, int anchor) {
-        PixelFont f = PixelFont.get();
-        int w = f.stringWidth(s);
-        int ax = anchorX(x, w, anchor);
+        text(GameFont.ui(), s, x, y, anchor, color, false);
+    }
+
+    /** Chữ có viền tối và bóng đổ, ruột theo màu đang chọn. */
+    public void hostOutlinedString(GameFont font, String s, int x, int y, int anchor) {
+        text(font, s, x, y, anchor, 0xFF000000, true);
+        text(font, s, x, y, anchor, color, false);
+    }
+
+    private void text(GameFont f, String str, int x, int y, int anchor, int argb, boolean edge) {
+        int ax = anchorX(x, f.stringWidth(str), anchor);
         int ay = y;
         if ((anchor & BASELINE) != 0) ay = y - f.ascent();
         else if ((anchor & BOTTOM) != 0) ay = y - f.height();
-        for (int i = 0; i < s.length(); i++) {
-            PixelFont.Glyph gl = f.glyph(s.charAt(i));
-            for (int gy = 0; gy < gl.h; gy++) {
-                for (int gx = 0; gx < gl.w; gx++) {
-                    if (gl.bit(gx, gy)) plot(ax + gl.x + gx, ay + gl.y + gy, color);
-                }
-            }
-            ax += gl.advance;
+        int s = dst.s;
+        int x0 = Math.max(clipX, 0) * s, y0 = Math.max(clipY, 0) * s;
+        int x1 = Math.min(clipX + clipW, dst.w) * s, y1 = Math.min(clipY + clipH, dst.h) * s;
+        if (edge) {                                    // bóng đổ xuống dưới cho nổi chữ
+            f.render(dst.px, dst.w * s, x0, y0, x1, y1, str, ax * s, ay * s + s, argb, true);
         }
+        f.render(dst.px, dst.w * s, x0, y0, x1, y1, str, ax * s, ay * s, argb, edge);
     }
 }

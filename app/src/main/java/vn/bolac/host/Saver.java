@@ -1,0 +1,58 @@
+package vn.bolac.host;
+
+/**
+ * Tự động lưu: cứ sau INTERVAL giây chơi (không tính lúc ở menu) và mỗi khi app bị đưa xuống nền.
+ * Gọi đúng hàm lưu mà mục "lưu" của game dùng, nên ghi đè lên ô lưu đó.
+ */
+public final class Saver {
+    public static final long INTERVAL = 30000;
+
+    private static long played, last;
+    private static volatile boolean requested;
+    private static volatile int saves;
+
+    private Saver() {}
+
+    /** Gọi trên luồng game ở mỗi nhịp. */
+    static void tick() {
+        long now = System.currentTimeMillis();
+        long step = last == 0 ? 0 : Math.min(500, now - last);
+        last = now;
+        boolean playing = GameState.getByte("v", 0) == 1;
+        if (playing) played += step;
+        if (!requested && (!playing || played < INTERVAL)) return;
+        boolean asked = requested;
+        // đang chọn quân, mở bảng xây hay đặt công trình thì đợi xong rồi mới tự lưu
+        if (!asked && GameState.getByte("w", 0) != 0) return;
+        if (playing && canSave()) {
+            if (save() && !asked) Hud.toast("Đã tự động lưu");
+        }
+        played = 0;
+        requested = false;
+    }
+
+    private static boolean canSave() {
+        // u > 0: game đang đếm ngược để chuyển sang màn kết thúc, không lưu lúc này
+        return GameState.getInt("c", -1) >= 0 && GameState.getByte("u", 0) == 0;
+    }
+
+    private static boolean save() {
+        int slot = GameState.getByte("q", 0) < 7 ? 1 : 2;    // chiến dịch : tùy chỉnh
+        if (!GameState.save(slot)) return false;
+        GameState.save(0);                                    // ghi luôn thiết lập đi kèm
+        saves++;
+        return true;
+    }
+
+    public static int count() { return saves; }
+
+    /** Từ luồng giao diện khi app sắp bị đưa xuống nền: nhờ luồng game lưu và chờ một chút. */
+    static void saveNow() {
+        if (GameState.getByte("v", 0) != 1) return;
+        requested = true;
+        long end = System.currentTimeMillis() + 400;
+        while (requested && System.currentTimeMillis() < end) {
+            try { Thread.sleep(10); } catch (InterruptedException e) { return; }
+        }
+    }
+}

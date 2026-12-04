@@ -32,4 +32,4 @@ jobs:
           APK=app/build/outputs/apk/debug/app-debug.apk
           ls -l $APK
           $(ls -d $ANDROID_HOME/build-tools/*/ | sort -V | tail -1)aapt dump badging $APK | head -12
-          unzip -l $APK | grep -E "classes.*dex|assets/|vnfont"
+          unzip -l $APK | grep -E "classes.*dex|assets/|font_|ui/"

@@ -2,6 +2,7 @@ import vn.bolac.host.Touch;
 
 /**
  * Lệnh kịch bản cảm ứng: tap:<x>:<y>  drag:<x0>:<y0>:<x1>:<y1>  pan:<dx>:<dy>  back
+ * smooth:<x0>:<y0>:<x1>:<y1> (đo số khung khi kéo)  select:<x0>:<y0>:<x1>:<y1> (giữ rồi kéo)  hold:...  longtap:<x>:<y>:<ms>  buttons (in các nút)
  * pause / resume: giả lập app bị đưa xuống nền rồi mở lại.
  * Tọa độ tính trên màn hình logic (426x240).
  */
@@ -12,6 +13,37 @@ final class ScriptExtensions {
             Touch.down(x, y);
             Thread.sleep(80);
             Touch.up(x, y);
+        } else if (c[0].equals("longtap")) {
+            Touch.down(n(c[1]), n(c[2]));
+            Thread.sleep(n(c[3]));
+            Touch.up(n(c[1]), n(c[2]));
+        } else if (c[0].equals("buttons")) {
+            System.out.println("nut: " + vn.bolac.host.Hud.describe());
+        } else if (c[0].equals("smooth")) {
+            // kéo đều trong khoảng 1 giây (60 lần dời), đếm số khung vẽ thêm
+            int x0 = n(c[1]), y0 = n(c[2]), x1 = n(c[3]), y1 = n(c[4]);
+            int before = vn.bolac.host.Camera.extraFrames();
+            long start = System.currentTimeMillis();
+            Touch.down(x0, y0);
+            for (int i = 1; i <= 60; i++) {
+                Thread.sleep(16);
+                Touch.move(x0 + (x1 - x0) * i / 60f, y0 + (y1 - y0) * i / 60f);
+            }
+            long ms = System.currentTimeMillis() - start;
+            int frames = vn.bolac.host.Camera.extraFrames() - before;
+            Touch.up(x1, y1);
+            System.out.println("keo " + ms + " ms: ve them " + frames + " khung, tu luu "
+                    + vn.bolac.host.Saver.count() + " lan");
+        } else if (c[0].equals("select")) {
+            int x0 = n(c[1]), y0 = n(c[2]), x1 = n(c[3]), y1 = n(c[4]);
+            Touch.down(x0, y0);
+            Thread.sleep(600);
+            for (int i = 1; i <= 10; i++) {
+                Thread.sleep(60);
+                Touch.move(x0 + (x1 - x0) * i / 10, y0 + (y1 - y0) * i / 10);
+            }
+            Thread.sleep(300);
+            Touch.up(x1, y1);
         } else if (c[0].equals("drag")) {
             int x0 = n(c[1]), y0 = n(c[2]), x1 = n(c[3]), y1 = n(c[4]);
             Touch.down(x0, y0);

@@ -16,7 +16,7 @@ import vn.bolac.host.Screen16x9;
  * Dùng: DesktopRunner <rộng> <cao> <thư_mục_ảnh> <thư_mục_lưu> <lệnh>...
  * Lệnh: wait:<ms>  key:<mã>  hold:<mã>:<ms>  shot:<tên>  screen:<tên>:<rộng>:<cao>
  *       tap:<x>:<y>  drag:<x0>:<y0>:<x1>:<y1>  pan:<dx>:<dy>  back
- * "shot" lưu khung logic 426x240; "screen" lưu ảnh đúng như trên điện thoại (phóng + chỉnh màu).
+ * "shot" lưu khung hình game vẽ (1278x720); "screen" lưu ảnh đúng như trên điện thoại.
  */
 public class DesktopRunner implements Host {
     private int[] last;
@@ -74,13 +74,10 @@ public class DesktopRunner implements Host {
     private synchronized void screen(File f, int width, int height) throws IOException {
         if (last == null) return;
         float scale = Screen16x9.scale(width, height);
-        int n = Screen16x9.prescale(scale);
-        int[] big = new int[lastW * n * lastH * n];
-        Screen16x9.enlarge(last, lastW, lastH, n, big);
-        BufferedImage source = new BufferedImage(lastW * n, lastH * n, BufferedImage.TYPE_INT_RGB);
-        source.setRGB(0, 0, lastW * n, lastH * n, big, 0, lastW * n);
+        BufferedImage source = new BufferedImage(lastW, lastH, BufferedImage.TYPE_INT_RGB);
+        source.setRGB(0, 0, lastW, lastH, last, 0, lastW);
         BufferedImage out = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
-        int w = Math.round(lastW * scale), h = Math.round(lastH * scale);
+        int w = Math.round(Screen16x9.WIDTH * scale), h = Math.round(Screen16x9.HEIGHT * scale);
         Graphics2D g = out.createGraphics();
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,
                 RenderingHints.VALUE_INTERPOLATION_BILINEAR);

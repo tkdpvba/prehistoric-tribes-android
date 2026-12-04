@@ -82,6 +82,7 @@ public final class Runtime2d {
     }
 
     public static void pause() {
+        Saver.saveNow();
         post(new Runnable() {
             @Override public void run() {
                 if (midlet != null) midlet.hostPause();
@@ -138,8 +139,9 @@ public final class Runtime2d {
         if (!(d instanceof Canvas)) return;
         Graphics g = screen.getGraphics();
         ((Canvas) d).hostPaint(g);
-        Layout.afterPaint(screen);
+        Text.painted();
         Touch.presented(screen.hostPixels());
-        host.present(screen.hostPixels(), width, height);
+        Image view = Layout.afterPaint(screen);
+        host.present(view.hostPixels(), width * view.hostScale(), height * view.hostScale());
     }
 }

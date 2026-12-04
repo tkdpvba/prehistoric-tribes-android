@@ -1,6 +1,5 @@
 package vn.bolac.host;
 
-import javax.microedition.lcdui.Font;
 import javax.microedition.lcdui.Graphics;
 import javax.microedition.lcdui.Image;
 
@@ -22,9 +21,14 @@ public final class Layout {
 
     private static final int BUBBLE = 0xFFD0C460;   // màu nền bong bóng thoại
 
-    private static int[] lastGame;
+    private static Image lastGame;
+    private static Image view;                 // khung đã thêm giao diện cảm ứng, đem hiện ra
     private static int mapQ = -1;              // màn (Q) đang lấy bản đồ làm nền, -1 = không
     private static int[] row = new int[0];
+    private static volatile boolean overlayShown;     // khung hiện tại là bảng đè lên bản đồ
+
+    /** Bảng đè lên bản đồ đang hiện (thanh tài nguyên vẫn thấy). */
+    static boolean overlayShown() { return overlayShown; }
 
     private Layout() {}
 
@@ -63,22 +67,58 @@ public final class Layout {
         return new Gap[] { new Gap(8, a, 8), new Gap(312, b, 8) };
     }
 
-    /** Dàn một hàng 320 điểm (từ src[off]) thành hàng rộng hơn ghi vào out[outOff]. */
-    private static void spread(int[] src, int off, int[] out, int outOff, Gap[] gaps) {
-        int s = 0, d = outOff;
+    // ------------------------------------------------------------------ thao tác theo điểm logic
+
+    /** Màu của điểm logic (x, y). */
+    static int get(Image img, int x, int y) {
+        int s = img.hostScale();
+        return img.hostPixels()[y * s * img.getWidth() * s + x * s];
+    }
+
+    /** Chép các ô logic của một hàng theo bảng cột: cột đích X lấy từ cột nguồn map[X]. */
+    private static void copyRow(Image src, int sy, Image dst, int dy, int[] map, int from, int to) {
+        int s = dst.hostScale();
+        int[] in = src.hostPixels(), out = dst.hostPixels();
+        int sw = src.getWidth() * s, dw = dst.getWidth() * s;
+        for (int j = 0; j < s; j++) {
+            int sr = (sy * s + j) * sw, dr = (dy * s + j) * dw;
+            for (int x = from; x < to; ) {
+                int run = 1;
+                while (x + run < to && map[x + run] == map[x] + run) run++;
+                System.arraycopy(in, sr + map[x] * s, out, dr + x * s, run * s);
+                x += run;
+            }
+        }
+    }
+
+    private static void fillRow(Image dst, int y, int from, int to, int argb) {
+        int s = dst.hostScale(), dw = dst.getWidth() * s;
+        for (int j = 0; j < s; j++) {
+            int d = (y * s + j) * dw;
+            java.util.Arrays.fill(dst.hostPixels(), d + from * s, d + to * s, argb);
+        }
+    }
+
+    private static int[] columns(int width) {
+        if (row.length != width) row = new int[width];
+        return row;
+    }
+
+    /** Dàn một hàng 320 điểm thành hàng rộng hơn theo các chỗ chèn. */
+    private static void spread(Image src, int sy, Image dst, int dy, Gap[] gaps) {
+        int[] map = columns(dst.getWidth());
+        int s = 0, d = 0;
         for (Gap g : gaps) {
-            int n = g.at - s;
-            System.arraycopy(src, off + s, out, d, n);
-            d += n;
-            s = g.at;
+            while (s < g.at) map[d++] = s++;
             int period = Math.max(1, 2 * g.strip);
             for (int i = 0; i < g.add; i++) {
                 int k = i % period;             // lặp kiểu gương để không lộ đường nối
                 int back = k < g.strip ? k : period - 1 - k;
-                out[d++] = src[off + g.at - 1 - back];
+                map[d++] = g.at - 1 - back;
             }
         }
-        System.arraycopy(src, off + s, out, d, BASE - s);
+        while (s < BASE) map[d++] = s++;
+        copyRow(src, sy, dst, dy, map, 0, d);
     }
 
     /** Ghép một thanh HUD lên màn hình. */
@@ -89,11 +129,10 @@ public final class Layout {
             return plain(g, src, sx, sy, w, h, dx, dy, anchor);
         }
         Image dst = g.hostTarget();
-        int[] in = src.hostPixels(), out = dst.hostPixels();
         for (int y = 0; y < h; y++) {
             int ty = dy + y;
             if (ty < 0 || ty >= dst.getHeight()) continue;
-            spread(in, (sy + y) * src.getWidth(), out, ty * dst.getWidth(), gapsFor(h, dy, y));
+            spread(src, sy + y, dst, ty, gapsFor(h, dy, y));
         }
         return true;
     }
@@ -118,7 +157,9 @@ public final class Layout {
                                    int dx, int dy, int anchor) {
         int shift = Math.max(0, extra() / 2);
         mapQ = GameState.getByte("Q", -1);
-        return plain(g, map, sx + shift, sy, w - shift, h, dx, dy, anchor);
+        Image dst = g.hostTarget();
+        return Camera.blit(dst, map, sx + shift, sy, w - shift, Math.min(h, dst.getHeight() - dy),
+                dx, dy);
     }
 
     /** Màn hiện tại có phải bảng đè lên bản đồ đang chơi (tạm dừng, tùy chọn trong trận...) không. */
@@ -141,10 +182,12 @@ public final class Layout {
         Image dst = g.hostTarget();
         boolean onMap = GameState.getByte("Q", -1) == mapQ || overMap();
         if (!onMap) mapQ = -1;
-        if (onMap && lastGame != null && lastGame.length == dst.getWidth() * dst.getHeight()) {
+        overlayShown = onMap;
+        if (onMap && lastGame != null
+                && lastGame.hostPixels().length == dst.hostPixels().length) {
             overlay(src, dst);
         } else {
-            centre(src, dst, h);
+            centre(src, dst, Math.min(h, dst.getHeight()));
         }
         return true;
     }
@@ -156,38 +199,40 @@ public final class Layout {
      *  - còn lại (menu có phong cảnh): soi gương phần rìa, tránh lấy mẫu vào hai nút ✓ ✗.
      */
     private static void centre(Image src, Image dst, int h) {
-        int[] in = src.hostPixels(), out = dst.hostPixels();
         int dw = dst.getWidth(), left = extra() / 2, right = dw - BASE - left;
-        boolean[] bubble = GameState.getByte("Q", -1) == 17
-                ? bubbleRows(in, src.getWidth(), h) : null;
-        int middle = h / 2 * src.getWidth();     // màn phủ giấy da kín (trợ giúp, bản đồ nhỏ...)
-        boolean paperScreen = isPaper(in[middle]) && isPaper(in[middle + BASE - 1]);
-        for (int y = 0; y < h && y < dst.getHeight(); y++) {
-            int s = y * src.getWidth(), d = y * dw;
-            System.arraycopy(in, s, out, d + left, BASE);
+        boolean[] bubble = GameState.getByte("Q", -1) == 17 ? bubbleRows(src, h) : null;
+        int middle = h / 2;                      // màn phủ giấy da kín (trợ giúp, bản đồ nhỏ...)
+        int paper = get(src, BASE - 1, middle);
+        boolean paperScreen = isPaper(get(src, 0, middle)) && isPaper(paper);
+        int[] map = columns(dw);
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < BASE; x++) map[left + x] = x;
             if (paperScreen && y >= 12) {
-                for (int i = 0; i < left; i++) out[d + i] = in[middle + BASE - 1];
-                for (int i = 0; i < right; i++) out[d + left + BASE + i] = in[middle + BASE - 1];
-            } else if (isPaper(in[s]) && isPaper(in[s + BASE - 1])) {
-                extendPaper(in, s, out, d, left, right);
+                copyRow(src, y, dst, y, map, left, left + BASE);
+                fillRow(dst, y, 0, left, paper);
+                fillRow(dst, y, left + BASE, dw, paper);
+                continue;
+            }
+            if (isPaper(get(src, 0, y)) && isPaper(get(src, BASE - 1, y))) {
+                for (int i = 0; i < left; i++) map[left - 1 - i] = edge(i);
+                for (int i = 0; i < right; i++) map[left + BASE + i] = edge(i);
             } else if (bubble != null && bubble[y]) {
-                for (int i = 0; i < left; i++) out[d + left - 1 - i] = in[s + pingPong(i, 36)];
-                for (int i = 0; i < right; i++) {
-                    out[d + left + BASE + i] = in[s + BASE - 1 - pingPong(i, 6)];
-                }
+                for (int i = 0; i < left; i++) map[left - 1 - i] = pingPong(i, 36);
+                for (int i = 0; i < right; i++) map[left + BASE + i] = BASE - 1 - pingPong(i, 6);
             } else {
                 int skip = y >= h - ICON_BAND ? 24 : 0;
-                for (int i = 0; i < left; i++) out[d + left - 1 - i] = in[s + skip + i];
-                for (int i = 0; i < right; i++) out[d + left + BASE + i] = in[s + BASE - 1 - skip - i];
+                for (int i = 0; i < left; i++) map[left - 1 - i] = skip + i;
+                for (int i = 0; i < right; i++) map[left + BASE + i] = BASE - 1 - skip - i;
             }
+            copyRow(src, y, dst, y, map, 0, dw);
         }
     }
 
-    private static boolean[] bubbleRows(int[] px, int stride, int h) {
+    private static boolean[] bubbleRows(Image src, int h) {
         boolean[] rows = new boolean[h];
         for (int y = 0; y < h; y++) {
             int n = 0;
-            for (int x = 44; x < 312; x++) if (px[y * stride + x] == BUBBLE) n++;
+            for (int x = 44; x < 312; x++) if (get(src, x, y) == BUBBLE) n++;
             if (n > 60) {
                 for (int k = Math.max(0, y - 4); k <= Math.min(h - 1, y + 4); k++) rows[k] = true;
             }
@@ -198,11 +243,6 @@ public final class Layout {
     private static int pingPong(int i, int n) {
         int k = i % (2 * n);
         return k < n ? k : 2 * n - 1 - k;
-    }
-
-    private static void extendPaper(int[] in, int s, int[] out, int d, int left, int right) {
-        for (int i = 0; i < left; i++) out[d + left - 1 - i] = in[s + edge(i)];
-        for (int i = 0; i < right; i++) out[d + left + BASE + i] = in[s + edge(i)];
     }
 
     /** Cột nguồn (ở mép phải) cho điểm thứ i của dải giấy nối dài, lặp kiểu gương. */
@@ -217,7 +257,7 @@ public final class Layout {
     }
 
     /** Màu giấy da của giao diện game, kể cả sắc đậm hơn quanh hai nút ở góc. */
-    private static boolean isPaper(int argb) {
+    static boolean isPaper(int argb) {
         int r = argb >> 16 & 255, g = argb >> 8 & 255, b = argb & 255;
         return r >= 168 && r <= 200 && g >= 153 && g <= 188 && b >= 62 && b <= 87
                 && r - g >= 8 && r - g <= 20;
@@ -225,37 +265,41 @@ public final class Layout {
 
     /** Bảng đè lên bản đồ: hai bên lấy từ khung trận gần nhất, thanh trên/dưới dàn như trong trận. */
     private static void overlay(Image src, Image dst) {
-        int[] in = src.hostPixels(), out = dst.hostPixels();
         int dw = dst.getWidth(), dh = dst.getHeight();
         int left = extra() / 2, right = dw - BASE - left;
-        System.arraycopy(lastGame, 0, out, 0, out.length);
+        System.arraycopy(lastGame.hostPixels(), 0, dst.hostPixels(), 0, dst.hostPixels().length);
         int top = GameState.getInt("ba", 22), bottom = GameState.getInt("aZ", 22);
         top = Math.max(0, Math.min(48, top));
         bottom = Math.max(0, Math.min(86, bottom));
-        if (row.length != dw) row = new int[dw];
         boolean panel = true;                   // còn đang ở trong tấm bảng thoại phía trên
         for (int y = 0; y < dh; y++) {
-            int s = y * src.getWidth(), d = y * dw;
             if (y >= dh - bottom) {
-                spread(in, s, out, d, gapsFor(bottom, dh - bottom, y - (dh - bottom)));
+                spread(src, y, dst, y, gapsFor(bottom, dh - bottom, y - (dh - bottom)));
                 continue;
             }
-            boolean hud = y < top && sameStart(in, s, lastGame, d);
-            int edgeColour = in[s + BASE - 1];
+            boolean hud = y < top && sameStart(src, y, lastGame);
+            int edgeColour = get(src, BASE - 1, y);
             panel &= !hud && (isPaper(edgeColour) || isRope(edgeColour));
             if (hud) {
-                spread(in, s, out, d, gapsFor(top, 0, y));
+                spread(src, y, dst, y, gapsFor(top, 0, y));
             } else {
-                System.arraycopy(in, s, out, d + left, BASE);
-                if (panel) extendPaper(in, s, out, d, left, right);
+                int[] map = columns(dw);
+                for (int x = 0; x < BASE; x++) map[left + x] = x;
+                if (panel) {
+                    for (int i = 0; i < left; i++) map[left - 1 - i] = edge(i);
+                    for (int i = 0; i < right; i++) map[left + BASE + i] = edge(i);
+                    copyRow(src, y, dst, y, map, 0, dw);
+                } else {
+                    copyRow(src, y, dst, y, map, left, left + BASE);
+                }
             }
         }
     }
 
     /** Đầu hàng còn giống thanh tài nguyên của khung trận (không bị bảng thoại che). */
-    private static boolean sameStart(int[] buffer, int s, int[] game, int d) {
+    private static boolean sameStart(Image buffer, int y, Image game) {
         int same = 0;
-        for (int x = 0; x < 40; x++) if (buffer[s + x] == game[d + x]) same++;
+        for (int x = 0; x < 40; x++) if (get(buffer, x, y) == get(game, x, y)) same++;
         return same >= 36;
     }
 
@@ -266,45 +310,35 @@ public final class Layout {
             return;
         }
         Image dst = g.hostTarget();
-        int[] in = src.hostPixels(), out = dst.hostPixels();
         int dw = dst.getWidth(), left = extra() / 2, right = dw - BASE - left;
+        int[] map = columns(dw);
+        for (int i = 0; i < left; i++) map[left - 1 - i] = i;
+        for (int i = 0; i < BASE; i++) map[left + i] = i;
+        for (int i = 0; i < right; i++) map[left + BASE + i] = BASE - 1 - i;
         for (int yy = 0; yy < dst.getHeight() && yy < src.getHeight(); yy++) {
-            int s = yy * src.getWidth(), d = yy * dw;
-            for (int i = 0; i < left; i++) out[d + left - 1 - i] = in[s + i];
-            System.arraycopy(in, s, out, d + left, BASE);
-            for (int i = 0; i < right; i++) out[d + left + BASE + i] = in[s + BASE - 1 - i];
+            copyRow(src, yy, dst, yy, map, 0, dw);
         }
     }
 
-    /** Giữ lại khung trận gần nhất (làm nền hai bên cho bảng tạm dừng) rồi vẽ thêm nút cảm ứng. */
-    static void afterPaint(Image screen) {
-        if (GameState.getByte("v", 0) != 1) return;
-        mapQ = -1;
-        int[] px = screen.hostPixels();
-        if (lastGame == null || lastGame.length != px.length) lastGame = new int[px.length];
-        System.arraycopy(px, 0, lastGame, 0, px.length);
-        drawButtons(screen);
-    }
-
-    /** Hai nút trong chỗ trống của thanh dưới nên không che khu vực chơi. */
-    private static void drawButtons(Image screen) {
-        if (extra() <= 0 || GameState.getByte("w", 0) > 1 || GameState.getInt("aZ", 22) != 22
-                || GameState.modOpen()) {
-            return;
+    /**
+     * Giữ lại khung trận gần nhất (làm nền hai bên cho bảng tạm dừng) rồi vẽ giao diện cảm ứng lên
+     * một bản chép. Game chỉ vẽ lại từng phần màn hình nên không được vẽ đè vào khung của nó.
+     */
+    static Image afterPaint(Image screen) {
+        if (GameState.getByte("v", 0) == 1) {
+            mapQ = -1;
+            overlayShown = false;
+            if (lastGame == null) {
+                lastGame = Image.createImage(screen.getWidth(), screen.getHeight());
+            }
+            System.arraycopy(screen.hostPixels(), 0, lastGame.hostPixels(), 0,
+                    screen.hostPixels().length);
         }
-        Graphics g = screen.getGraphics();
-        g.setFont(Font.getFont(0, 1, 8));
-        button(g, Touch.SPEED_X, screen.getHeight() - 18, "x" + GameState.modSpeed());
-        button(g, Touch.MOD_X, screen.getHeight() - 18, "mod");
-    }
-
-    private static void button(Graphics g, int x, int y, String label) {
-        g.setColor(0x6A5624);
-        g.fillRect(x + 1, y, Touch.BUTTON_W - 2, 16);
-        g.fillRect(x, y + 1, Touch.BUTTON_W, 14);
-        g.setColor(0xE4D47C);
-        g.fillRect(x + 2, y + 2, Touch.BUTTON_W - 4, 12);
-        g.setColor(0x2E1A01);
-        g.drawString(label, x + (Touch.BUTTON_W - g.getFont().stringWidth(label)) / 2, y, 20);
+        if (view == null || view.getWidth() != screen.getWidth()) {
+            view = Image.createImage(screen.getWidth(), screen.getHeight());
+        }
+        System.arraycopy(screen.hostPixels(), 0, view.hostPixels(), 0, screen.hostPixels().length);
+        Hud.draw(view);
+        return view;
     }
 }

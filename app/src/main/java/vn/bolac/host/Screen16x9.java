@@ -7,6 +7,8 @@ package vn.bolac.host;
 public final class Screen16x9 {
     public static final int WIDTH = 426;
     public static final int HEIGHT = 240;
+    /** Game được vẽ vào khung nét gấp RENDER lần (1278x720); phải khớp tools/make_font.py. */
+    public static final int RENDER = 3;
 
     /** Chỉnh màu nhẹ: 1.0 = giữ nguyên bản. */
     public static final float SATURATION = 1.10f;

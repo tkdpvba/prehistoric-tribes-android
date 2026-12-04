@@ -3,10 +3,9 @@
 ## Khung hình
 
 - Khung logic **426×240** (gốc 320×240), thêm 106 px bề ngang.
-- Phóng đều hai chiều: 1280×720 = 3 lần (1278×720), 1920×1080 = 4,5 lần (1917×1080). Màn hình
-  không đúng 16:9 có viền đen, không kéo giãn.
-- Hệ số lẻ: nhân điểm ảnh nguyên (×5) rồi co mịn, để điểm ảnh đều và cạnh vẫn nét
-  (`Screen16x9.prescale`, `GameView.draw`).
+- Khung vẽ thật gấp 3: **1278×720** (`Screen16x9.RENDER`), rồi co đều hai chiều cho vừa màn hình
+  (1920×1080: thêm 1,5 lần, lọc mịn). Màn không đúng 16:9 có viền đen, không kéo giãn.
+- Đồ họa gốc được nhân điểm ảnh nguyên; chữ, nút mới vẽ ở độ phân giải thật.
 - Chỉnh màu: bão hòa 1.10, tương phản 1.06 (`Screen16x9.SATURATION`, `CONTRAST`; đặt 1.0 để giữ
   đúng màu gốc).
 
@@ -14,7 +13,7 @@
 
 | Màn | Cách mở rộng | Hàm |
 |---|---|---|
-| Trong trận | Bản đồ vẽ rộng thật, 20 cột ô: thấy thêm bản đồ | vá bytecode |
+| Trong trận | Bản đồ vẽ rộng thật, 21 cột ô: thấy thêm bản đồ | vá bytecode |
 | Thanh tài nguyên, gợi ý phím, thanh lệnh, bảng xây | Chèn thêm nền giấy da vào các khoảng trống; nút ✓ ✗ ra hai góc | `panel`, `gapsFor` |
 | Menu có phong cảnh | Giữ khối 320 ở giữa, hai bên soi gương phần rìa | `screen` → `centre` |
 | Logo | Như trên | `splash` |
@@ -24,6 +23,15 @@
 
 Nhân vật, quái, ô bản đồ, vật phẩm, chữ và biểu tượng luôn giữ nguyên kích thước điểm ảnh gốc.
 "Chèn nền" chỉ lặp lại các cột trống của giấy da hoặc rìa cảnh.
+
+## Lớp giao diện cảm ứng (`Hud.java`)
+
+Vẽ lên một bản chép của khung hình (game chỉ vẽ lại từng phần nên không được vẽ đè vào khung của
+nó): thanh trên được dựng lại (dân số, ngày giờ, bốn tài nguyên), các nút lớn, ✓ ✗ cạnh công
+trình, bảng thông báo giữa màn hình.
+
+Ngày giờ **không có trong game gốc**: suy ra từ số nhịp của ván (100 nhịp = 1 giờ, bắt đầu 06h),
+tính lại từ đầu ở mỗi màn; chỉ để theo dõi, không ảnh hưởng lối chơi.
 
 ## Giới hạn đã biết
 

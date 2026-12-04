@@ -22,7 +22,6 @@ class GameView extends SurfaceView implements SurfaceHolder.Callback {
     private final Rect source = new Rect();
     private final Rect target = new Rect();
     private Bitmap bitmap;
-    private int[] enlarged;
     private volatile boolean ready;
     private volatile float scale = 1;
     private volatile int offsetX, offsetY;
@@ -59,17 +58,14 @@ class GameView extends SurfaceView implements SurfaceHolder.Callback {
         ready = false;
     }
 
-    /** Gọi từ luồng vẽ của game. */
+    /** Gọi từ luồng vẽ của game. Khung hình đã nét gấp Screen16x9.RENDER lần nên chỉ co mịn. */
     synchronized void draw(int[] argb, int width, int height) {
         if (!ready) return;
-        int n = Screen16x9.prescale(scale);
-        if (bitmap == null || bitmap.getWidth() != width * n || bitmap.getHeight() != height * n) {
-            bitmap = Bitmap.createBitmap(width * n, height * n, Bitmap.Config.ARGB_8888);
-            enlarged = new int[width * n * height * n];
+        if (bitmap == null || bitmap.getWidth() != width || bitmap.getHeight() != height) {
+            bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
         }
-        Screen16x9.enlarge(argb, width, height, n, enlarged);
-        bitmap.setPixels(enlarged, 0, width * n, 0, 0, width * n, height * n);
-        source.set(0, 0, width * n, height * n);
+        bitmap.setPixels(argb, 0, width, 0, 0, width, height);
+        source.set(0, 0, width, height);
 
         SurfaceHolder holder = getHolder();
         Canvas canvas = Build.VERSION.SDK_INT >= 26
@@ -84,15 +80,15 @@ class GameView extends SurfaceView implements SurfaceHolder.Callback {
         }
     }
 
-    private int logicalX(float x) {
-        return Math.round((x - offsetX) / scale - 0.5f);
+    private float logicalX(float x) {
+        return (x - offsetX) / scale - 0.5f;
     }
 
-    private int logicalY(float y) {
-        return Math.round((y - offsetY) / scale - 0.5f);
+    private float logicalY(float y) {
+        return (y - offsetY) / scale - 0.5f;
     }
 
-    /** Một ngón: chạm / kéo chọn vùng. Hai ngón: kéo bản đồ. */
+    /** Một ngón: chạm, kéo bản đồ, giữ rồi kéo để quét chọn. Hai ngón: cũng kéo bản đồ. */
     @Override
     public boolean onTouchEvent(MotionEvent event) {
         switch (event.getActionMasked()) {
@@ -110,13 +106,10 @@ class GameView extends SurfaceView implements SurfaceHolder.Callback {
                 if (!twoFingers) {
                     Touch.move(logicalX(event.getX()), logicalY(event.getY()));
                 } else if (event.getPointerCount() >= 2) {
-                    int dx = (int) ((centreX(event) - panX) / scale);
-                    int dy = (int) ((centreY(event) - panY) / scale);
-                    if (dx != 0 || dy != 0) {
-                        Touch.pan(dx, dy);
-                        panX += dx * scale;
-                        panY += dy * scale;
-                    }
+                    float x = centreX(event), y = centreY(event);
+                    Touch.pan((x - panX) / scale, (y - panY) / scale);
+                    panX = x;
+                    panY = y;
                 }
                 break;
             case MotionEvent.ACTION_UP:

@@ -7,10 +7,14 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import vn.bolac.host.Runtime2d;
 
 /** Kho lưu game: mỗi kho là một file; ghi ra file tạm rồi đổi tên để không hỏng khi bị tắt ngang. */
 public final class RecordStore {
+    /** Kho đã được yêu cầu xóa nhưng file cũ còn giữ tới khi có bản ghi mới thay thế. */
+    private static final HashSet<String> DELETED = new HashSet<String>();
+
     private final File file;
     private final ArrayList<byte[]> records = new ArrayList<byte[]>();
 
@@ -30,6 +34,10 @@ public final class RecordStore {
             throws RecordStoreException {
         File f = fileFor(name);
         RecordStore rs = new RecordStore(f);
+        if (DELETED.contains(f.getPath())) {
+            if (!createIfNecessary) throw new RecordStoreNotFoundException(name);
+            return rs;                                  // trống, chưa đụng tới file cũ
+        }
         if (!f.exists()) {
             if (!createIfNecessary) throw new RecordStoreNotFoundException(name);
             rs.save();
@@ -55,11 +63,15 @@ public final class RecordStore {
 
     public static synchronized void deleteRecordStore(String name) throws RecordStoreException {
         File f = fileFor(name);
-        if (!f.exists()) throw new RecordStoreNotFoundException(name);
-        if (!f.delete()) throw new RecordStoreException("khong xoa duoc " + name);
+        if (!f.exists() || DELETED.contains(f.getPath())) {
+            throw new RecordStoreNotFoundException(name);
+        }
+        // Game lưu bằng cách xóa rồi ghi lại. Không xóa ngay: nếu app bị tắt giữa chừng
+        // (nay lưu tự động nên dễ gặp hơn) thì bản lưu cũ vẫn còn.
+        DELETED.add(f.getPath());
     }
 
-    public int addRecord(byte[] data, int offset, int numBytes) throws RecordStoreException {
+    public synchronized int addRecord(byte[] data, int offset, int numBytes) throws RecordStoreException {
         byte[] b = new byte[numBytes];
         if (numBytes > 0) System.arraycopy(data, offset, b, 0, numBytes);
         records.add(b);
@@ -93,5 +105,6 @@ public final class RecordStore {
             throw new RecordStoreException(e.toString());
         }
         if (!tmp.renameTo(file)) throw new RecordStoreException("khong ghi duoc file luu");
+        DELETED.remove(file.getPath());
     }
 }

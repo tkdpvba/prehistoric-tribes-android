@@ -30,12 +30,33 @@ def size():
     return int.from_bytes(raw[16:20], "big"), int.from_bytes(raw[20:24], "big"), raw
 
 
-def tap(x, y, wait=2.0):
-    """x, y theo khung logic 426x240."""
+def point(x, y):
+    """Đổi điểm của khung logic 426x240 sang điểm màn hình máy ảo."""
     w, h, _ = size()
     s = min(w / 426, h / 240)
-    sh("input", "tap", str(round((w - 426 * s) / 2 + (x + 0.5) * s)),
-       str(round((h - 240 * s) / 2 + (y + 0.5) * s)))
+    return (str(round((w - 426 * s) / 2 + (x + 0.5) * s)),
+            str(round((h - 240 * s) / 2 + (y + 0.5) * s)))
+
+
+def tap(x, y, wait=2.0):
+    sh("input", "tap", *point(x, y))
+    time.sleep(wait)
+
+
+def swipe(x0, y0, x1, y1, ms=500, wait=2.0):
+    sh("input", "swipe", *point(x0, y0), *point(x1, y1), str(ms))
+    time.sleep(wait)
+
+
+def hold_drag(x0, y0, x1, y1, wait=2.0):
+    """Giữ một chút rồi kéo: quét chọn."""
+    sh("input", "motionevent", "DOWN", *point(x0, y0))
+    time.sleep(1.0)
+    for i in range(1, 5):
+        sh("input", "motionevent", "MOVE",
+           *point(x0 + (x1 - x0) * i / 4, y0 + (y1 - y0) * i / 4))
+    time.sleep(0.5)
+    sh("input", "motionevent", "UP", *point(x1, y1))
     time.sleep(wait)
 
 
@@ -91,25 +112,31 @@ def main():
         shot("a_chon_ngon_ngu")
         tap(213, 97)
         shot("b_hoi_nhac")
-        tap(62, 232, 4)          # bật nhạc
+        tap(20, 224, 4)          # bật nhạc
         shot("c_menu")
-        tap(213, 88)             # chơi
+        tap(213, 90)             # chơi
         tap(213, 119)            # chiến dịch
         tap(213, 129)            # độ khó
-        tap(364, 232, 5)         # không hướng dẫn
+        tap(406, 224, 5)         # không hướng dẫn
         for _ in range(30):
             tap(213, 120, 0.7)
         time.sleep(5)
         shot("d_trong_tran")
-        sh("input", "swipe", "270", "270", "900", "680", "900")
-        time.sleep(3)
-        shot("e_keo_chon")
-        sh("input", "keyevent", "4")
+        hold_drag(30, 40, 215, 190)
+        shot("e_quet_chon")
+        sh("input", "keyevent", "4")          # bỏ chọn
         time.sleep(2)
-        tap(8, 232)              # mở thanh lệnh
-        shot("f_thanh_lenh")
-        sh("input", "keyevent", "4")
-        time.sleep(2)
+        swipe(150, 100, 230, 130)
+        shot("e2_keo_ban_do")
+        tap(18, 101, 3)          # nút búa
+        shot("f_bang_xay")
+        tap(20, 224, 3)          # chọn công trình
+        shot("f2_dat_cong_trinh")
+        tap(406, 224, 3)         # hủy
+        tap(376, 17, 3)          # tốc độ x2
+        shot("f3_tang_toc")
+        for _ in range(3):
+            tap(376, 17, 1)      # x5, x10, về x1
 
         sh("input", "keyevent", "3")          # về màn hình chính rồi quay lại
         time.sleep(5)
@@ -117,9 +144,9 @@ def main():
         shot("g_quay_lai_app")
         tap(213, 120, 4)         # chạm để chơi tiếp
         shot("g2_choi_tiep")
-        tap(418, 232)            # tạm dừng
+        tap(409, 17)             # bánh răng
         shot("h_tam_dung")
-        tap(213, 86, 4)          # lưu
+        tap(213, 98, 4)          # lưu (đã có mục "tải" vì app tự lưu khi xuống nền)
         shot("i_da_luu")
         log("phien 1")
 
@@ -128,13 +155,15 @@ def main():
         adb("logcat", "-c")
         start()
         tap(213, 97)
-        tap(62, 232, 4)
+        tap(20, 224, 4)
         shot("k_mo_lai_menu")
-        tap(213, 88)             # chơi
+        tap(213, 90)             # chơi
         tap(213, 119)            # chiến dịch
         shot("l_co_nut_tiep_tuc")
         tap(213, 119, 10)        # tiếp tục (chỉ có khi đã lưu)
         shot("m_van_da_luu")
+        time.sleep(35)
+        shot("n_tu_dong_luu")
         log("phien 2")
     finally:
         adb("emu", "kill")

@@ -1,6 +1,9 @@
 package vn.bolac.host;
 
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.util.Arrays;
+import java.util.HashMap;
 import javax.microedition.lcdui.Displayable;
 
 /**
@@ -123,6 +126,68 @@ public final class GameState {
         }
     }
 
+    /** Bảng short hai chiều (ví dụ a[0] là kho của bộ lạc mình), null nếu không đọc được. */
+    public static short[][] getShortTable(String name) {
+        Object o = getObject(name, short[][].class);
+        return o == null ? null : (short[][]) o;
+    }
+
+    /** Một ô của bảng dữ liệu game: bảng số "table", vị trí "at". */
+    public static int table(int table, int at) {
+        short[] offsets = getShorts("a");
+        byte[] data = getBytes("a");
+        if (offsets == null || data == null || table < 0 || table >= offsets.length) return 0;
+        int i = offsets[table] + at;
+        return i >= 0 && i < data.length ? data[i] : 0;
+    }
+
+    // ------------------------------------------------------------------ gọi hàm của game
+
+    private static final HashMap<String, Method> METHODS = new HashMap<String, Method>();
+
+    private static Method method(Class<?> owner, String name, Class<?> result, Class<?>... params) {
+        String key = name + result.getName() + params.length;
+        Method m = METHODS.get(key);
+        if (m != null) return m;
+        for (Method each : owner.getDeclaredMethods()) {
+            if (each.getName().equals(name) && each.getReturnType() == result
+                    && Arrays.equals(each.getParameterTypes(), params)) {
+                each.setAccessible(true);
+                METHODS.put(key, each);
+                return each;
+            }
+        }
+        return null;
+    }
+
+    /** Gọi hàm không tham số, không trả về. Chỉ gọi trên luồng game. */
+    public static boolean call(String name) {
+        Object g = game();
+        if (g == null) return false;
+        Method m = method(g.getClass(), name, void.class);
+        try {
+            if (m == null) return false;
+            m.invoke(g);
+            return true;
+        } catch (Exception e) {
+            e.printStackTrace();
+            return false;
+        }
+    }
+
+    /** Hàm lưu của game: boolean e(int kho). Trả về true nếu ghi được. */
+    public static boolean save(int slot) {
+        Object g = game();
+        if (g == null) return false;
+        Method m = method(g.getClass(), "e", boolean.class, int.class);
+        try {
+            return m != null && (Boolean) m.invoke(g, slot);
+        } catch (Exception e) {
+            e.printStackTrace();
+            return false;
+        }
+    }
+
     // ------------------------------------------------------------------ menu của bản mod (lớp H)
 
     private static Field mod(String name) {
@@ -155,6 +220,15 @@ public final class GameState {
         }
     }
 
+    public static void setSpeed(int speed) {
+        Field f = mod("ff");
+        try {
+            if (f != null) f.setInt(null, speed);
+        } catch (IllegalAccessException ignored) {
+            // truong da setAccessible nen khong xay ra
+        }
+    }
+
     public static int modItems() {
         Field f = mod("IT");
         try {
@@ -182,6 +256,25 @@ public final class GameState {
                 + " cursor=" + getByte("y", -99) + "," + getByte("A", -99)
                 + " cam=" + getByte("I", -99) + "," + getByte("K", -99)
                 + " size=" + getByte("O", -99) + "x" + getByte("P", -99)
-                + " bars=" + getInt("ba", -99) + "," + getInt("aZ", -99) + " c=" + getInt("c", -99);
+                + " bars=" + getInt("ba", -99) + "," + getInt("aZ", -99) + " c=" + getInt("c", -99)
+                + " ms=" + modSpeed() + extra();
+    }
+
+    /** Thông tin thêm cho kiểm thử: thanh lệnh và kho. */
+    private static String extra() {
+        if (System.getProperty("tribes.debug") == null) return "";
+        StringBuilder out = new StringBuilder(" as=" + getByte("as", -99) + "/" + getByte("ar", -99)
+                + " cmd=");
+        byte[] r = getBytes("r");
+        for (int i = 0; r != null && i < getByte("ar", 0); i++) out.append(r[i]).append(',');
+        short[][] store = getShortTable("a");
+        out.append(" kho=");
+        for (int i = 0; store != null && i < 26; i++) out.append(i).append(':').append(store[0][i]).append(' ');
+        out.append(" t146=");
+        for (int i = 0; i < 5; i++) out.append(table(146, i)).append(',');
+        out.append(" s=").append(getInt("s", -99)).append(" S=").append(getBoolean("S", false))
+                .append(" u=").append(getByte("u", -99)).append(" q=").append(getByte("q", -99))
+                .append(" Z=").append(getInt("Z", -99)).append("/").append(getInt("ab", -99));
+        return out.toString();
     }
 }

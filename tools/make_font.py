@@ -1,54 +1,65 @@
 #!/usr/bin/env python3
-"""Sinh app/src/main/resources/vnfont.bin: phông điểm ảnh 1-bit có đủ dấu tiếng Việt.
+"""Sinh phông chữ ảnh (khử răng cưa, đủ dấu tiếng Việt) cho lớp tương thích.
 
-Nguồn glyph: DejaVu Sans (giấy phép tự do, xem https://dejavu-fonts.github.io/License.html).
-Dùng: python3 tools/make_font.py <DejaVuSans.ttf> <file_ra>
+Nguồn: Baloo 2 ExtraBold (SIL Open Font License, xem docs/licenses/Baloo2-OFL.txt), kiểu tròn đậm
+gần với chữ trong các game như Clash of Clans. Khung hình được vẽ ở độ nét gấp SCALE lần nên
+chữ được dựng thẳng ở cỡ đó, không phải phóng to từ chữ nhỏ.
+
+Mỗi ký tự có hai mặt nạ độ mờ: phần ruột và phần viền (đã gồm cả ruột).
+
+Dùng:  python3 tools/make_font.py
 """
+import os
 import struct
-import sys
+import zlib
 
 from PIL import Image, ImageDraw, ImageFont
 
-SIZE = 11
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TTF = os.path.join(ROOT, "tools", "fonts", "Baloo2-Variable.ttf")
+OUT = os.path.join(ROOT, "app", "src", "main", "resources")
+SCALE = 3                      # phải bằng Screen16x9.RENDER
 RANGES = [(0x20, 0x7E), (0xA0, 0x17F), (0x1A0, 0x1B0), (0x300, 0x323),
           (0x1E00, 0x1EFF), (0x2013, 0x2026), (0x20AB, 0x20AC)]
+# tên file, cỡ phông (điểm ảnh thật), độ dày viền, chiều cao dòng và đường chân chữ (đơn vị logic)
+FACES = [("font_ui.bin", 36, 4, 16, 13), ("font_big.bin", 66, 6, 28, 23)]
 
 
-def main(ttf, out):
-    font = ImageFont.truetype(ttf, SIZE)
-    glyphs = []
-    top, bottom = 99, 0
+def mask(font, ch, stroke, baseline):
+    size = 200
+    canvas = Image.new("L", (size, size), 0)
+    draw = ImageDraw.Draw(canvas)
+    origin = (60, 130)
+    draw.text(origin, ch, font=font, fill=255, anchor="ls",
+              stroke_width=stroke, stroke_fill=255)
+    box = canvas.getbbox()
+    if not box:
+        return 0, 0, 0, 0, b""
+    x0, y0, x1, y1 = box
+    return x0 - origin[0], y0 - origin[1] + baseline, x1 - x0, y1 - y0, canvas.crop(box).tobytes()
+
+
+def build(name, size, stroke, height, ascent):
+    font = ImageFont.truetype(TTF, size)
+    font.set_variation_by_name("ExtraBold")
+    body = bytearray()
+    count = 0
     for lo, hi in RANGES:
         for cp in range(lo, hi + 1):
             ch = chr(cp)
-            canvas = Image.new("1", (48, 48), 0)
-            draw = ImageDraw.Draw(canvas)
-            draw.fontmode = "1"
-            draw.text((16, 16), ch, font=font, fill=1)
-            box = canvas.getbbox()
-            adv = int(round(font.getlength(ch)))
-            if box:
-                x0, y0, x1, y1 = box
-                top, bottom = min(top, y0 - 16), max(bottom, y1 - 16)
-                bits = [canvas.getpixel((x, y)) for y in range(y0, y1) for x in range(x0, x1)]
-                glyphs.append((cp, x0 - 16, y0 - 16, x1 - x0, y1 - y0, adv, bits))
-            else:
-                glyphs.append((cp, 0, 0, 0, 0, adv, []))
-    height = bottom - top
-    ascent = font.getmetrics()[0] - top
-    data = bytearray(struct.pack(">BBH", height, ascent, len(glyphs)))
-    for cp, x, y, w, h, adv, bits in glyphs:
-        y = y - top if h else 0
-        data += struct.pack(">HbbBBB", cp, x, y, w, h, adv)
-        packed = bytearray((len(bits) + 7) // 8)
-        for i, bit in enumerate(bits):
-            if bit:
-                packed[i >> 3] |= 0x80 >> (i & 7)
-        data += packed
-    with open(out, "wb") as fh:
+            advance = int(round(font.getlength(ch) * 16))
+            body += struct.pack(">HH", cp, advance)
+            for width in (0, stroke):
+                x, y, w, h, bits = mask(font, ch, width, ascent * SCALE)
+                body += struct.pack(">hhHH", x, y, w, h) + bits
+            count += 1
+    data = struct.pack(">BBBH", SCALE, height, ascent, count) + zlib.compress(bytes(body), 9)
+    path = os.path.join(OUT, name)
+    with open(path, "wb") as fh:
         fh.write(data)
-    print(f"{len(glyphs)} glyph, cao {height}px, {len(data)} byte -> {out}")
+    print(f"{name}: {count} ky tu, {len(data)} byte")
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2])
+    for face in FACES:
+        build(*face)

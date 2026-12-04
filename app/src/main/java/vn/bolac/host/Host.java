@@ -9,7 +9,10 @@ public interface Host {
     /** Giải mã PNG thành ARGB (không nhân trước alpha). size[0]=rộng, size[1]=cao. */
     int[] decodeImage(byte[] data, int offset, int length, int[] size);
 
-    /** Khung hình mới đã vẽ xong. Mảng thuộc về lớp tương thích, phải sao chép ngay. */
+    /**
+     * Khung hình mới đã vẽ xong (kích thước thật, gấp Screen16x9.RENDER lần màn hình logic).
+     * Mảng thuộc về lớp tương thích, phải sao chép ngay.
+     */
     void present(int[] argb, int width, int height);
 
     /** Tạo trình phát MIDI từ dữ liệu file. */
