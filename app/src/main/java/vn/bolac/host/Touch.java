@@ -303,6 +303,10 @@ public final class Touch {
     private static void tapMenu(int x, int y) {
         int screen = GameState.getByte("Q", -1);
         int w = Runtime2d.width();
+        if (screen == 27) {                            // "Đã tạm dừng": chạm đâu cũng chơi tiếp
+            press(SOFT_OK);
+            return;
+        }
         if (y >= Runtime2d.height() - 28) {            // hai nút ✓ ✗
             if (x < 100) press(screen == 17 || screen == 18 ? FIRE : SOFT_OK);
             else if (x >= w - 100) press(SOFT_BACK);

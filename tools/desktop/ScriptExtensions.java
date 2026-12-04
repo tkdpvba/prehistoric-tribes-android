@@ -2,6 +2,7 @@ import vn.bolac.host.Touch;
 
 /**
  * Lệnh kịch bản cảm ứng: tap:<x>:<y>  drag:<x0>:<y0>:<x1>:<y1>  pan:<dx>:<dy>  back
+ * pause / resume: giả lập app bị đưa xuống nền rồi mở lại.
  * Tọa độ tính trên màn hình logic (426x240).
  */
 final class ScriptExtensions {
@@ -25,6 +26,10 @@ final class ScriptExtensions {
                 Touch.pan(n(c[1]) / 10, n(c[2]) / 10);
                 Thread.sleep(60);
             }
+        } else if (c[0].equals("pause")) {
+            vn.bolac.host.Runtime2d.pause();
+        } else if (c[0].equals("resume")) {
+            vn.bolac.host.Runtime2d.resume();
         } else if (c[0].equals("back")) {
             Touch.back();
         } else {

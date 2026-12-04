@@ -115,6 +115,8 @@ def main():
         time.sleep(5)
         start(8)
         shot("g_quay_lai_app")
+        tap(213, 120, 4)         # chạm để chơi tiếp
+        shot("g2_choi_tiep")
         tap(418, 232)            # tạm dừng
         shot("h_tam_dung")
         tap(213, 86, 4)          # lưu
@@ -128,6 +130,8 @@ def main():
         tap(213, 97)
         tap(62, 232, 4)
         shot("k_mo_lai_menu")
+        tap(213, 88, 8)          # tiếp tục (chỉ có khi đã lưu)
+        shot("l_tiep_tuc_van_da_luu")
         log("phien 2")
     finally:
         adb("emu", "kill")
