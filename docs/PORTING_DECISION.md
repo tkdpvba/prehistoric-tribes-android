@@ -27,6 +27,11 @@ tương thích. Đã chọn **B**.
 3. Mỗi khung hình gọi `vn.bolac.host.Touch.frame()` (thay một lời gọi `Thread.yield`).
 4. `Class.getResourceAsStream` → `vn.bolac.host.Res.open`, vì game đọc tài nguyên bằng một lần
    `read()` duy nhất, luồng nén trong jar/APK chỉ trả về một phần.
+5. Đổi thứ tự khối lệnh của `f.i(int)` (`tools/dex_fix.py`). Công cụ D8 của Android bị lỗi nội bộ ở
+   method này ngay trên jar gốc; các lệnh xử lý giữ nguyên.
+
+Ngoài ra, app bỏ khối `gAMA` của PNG trước khi giải mã (`vn/bolac/host/Png.java`), vì Android đổi
+màu theo khối đó, khác với bảng màu gốc.
 
 ## Phần của người mod
 

@@ -11,7 +11,7 @@ tools/desktop/run.sh out  $(python3 tools/desktop/review_shots.py campaign)
 tools/desktop/run.sh out2 $(python3 tools/desktop/review_shots.py game)
 ```
 
-(Bộ kịch bản tạo các ảnh 01–10, 20–34 và `dien_thoai_*`; ảnh 11–15 được chụp riêng.)
+(Bộ kịch bản tạo các ảnh 01–10, 20–34 và `dien_thoai_*`; ảnh 11–15 và 35 được chụp riêng.)
 
 ## Ảnh
 
@@ -25,7 +25,7 @@ tools/desktop/run.sh out2 $(python3 tools/desktop/review_shots.py game)
 | ![](screens/09_canh_dem.png) 09 cảnh đêm | ![](screens/10_hoi_thoai_ban_ngay.png) 10 hội thoại ban ngày |
 | ![](screens/11_hoi_thoai_trong_tran.png) 11 hội thoại trong trận | ![](screens/12_tro_giup_tu_menu.png) 12 trợ giúp |
 | ![](screens/13_tuy_chon_tu_menu.png) 13 tùy chọn | ![](screens/14_gioi_thieu.png) 14 giới thiệu |
-| ![](screens/15_tuy_chinh_bi_khoa.png) 15 tùy chỉnh (chưa mở) | |
+| ![](screens/15_tuy_chinh_bi_khoa.png) 15 tùy chỉnh (chưa mở) | ![](screens/35_mo_lai_app.png) 35 mở lại app |
 
 ### Trong trận
 | | |
@@ -55,6 +55,8 @@ tools/desktop/run.sh out2 $(python3 tools/desktop/review_shots.py game)
 6. Bản đồ chưa khám phá chiếm mảng đen lớn bên phải (đúng như game, nhưng rộng hơn trên 16:9).
 7. Chữ dùng font thay thế; kiểm tra dấu tiếng Việt và khoảng cách chữ (ví dụ "và" bị hở).
 8. Mức bão hòa / tương phản.
+9. Màn "Đã tạm dừng" (35): chữ lệch trái, nền trống.
+10. Nút Back ở menu chính thoát app ngay, không hỏi lại.
 
 ## Muốn sửa gì thì ở đâu
 

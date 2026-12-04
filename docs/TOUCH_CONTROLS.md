@@ -39,6 +39,7 @@ Bản game này dùng mã chữ của bàn phím QWERTY cho các phím số (7 =
 - Chạm vào dòng cần chọn.
 - Màn hỏi có/không: chạm ✓ hoặc ✗.
 - Cốt truyện, hội thoại: chạm bất kỳ đâu để đi tiếp.
+- Màn "Đã tạm dừng" (khi mở lại app): chạm bất kỳ đâu để chơi tiếp.
 - Vuốt dọc / ngang: phím lên-xuống / trái-phải.
 
 ## Chưa có

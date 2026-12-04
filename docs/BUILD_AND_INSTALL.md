@@ -10,6 +10,12 @@
 
 Repository riêng tư dùng phút Actions miễn phí có giới hạn của tài khoản.
 
+## Chạy thử trên máy ảo (GitHub)
+
+Workflow **Chạy thử trên máy ảo** cài APK vào Android 11 1920×1080, chạy `tools/emulator_smoke.py`
+và in ảnh thu nhỏ vào log (dòng `B64`). Nó chạy khi chính workflow hoặc script đó thay đổi; sau khi
+gộp vào nhánh chính có thể bấm **Run workflow**. Máy ảo tắt tiếng nên không kiểm được âm thanh.
+
 ## Cách 2: build trên máy
 
 Cần JDK 17, Android SDK (platform 35) và Gradle 8.9 trở lên, hoặc mở thư mục bằng Android Studio.

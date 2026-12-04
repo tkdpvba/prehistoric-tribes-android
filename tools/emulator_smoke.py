@@ -130,8 +130,11 @@ def main():
         tap(213, 97)
         tap(62, 232, 4)
         shot("k_mo_lai_menu")
-        tap(213, 88, 8)          # tiếp tục (chỉ có khi đã lưu)
-        shot("l_tiep_tuc_van_da_luu")
+        tap(213, 88)             # chơi
+        tap(213, 119)            # chiến dịch
+        shot("l_co_nut_tiep_tuc")
+        tap(213, 119, 10)        # tiếp tục (chỉ có khi đã lưu)
+        shot("m_van_da_luu")
         log("phien 2")
     finally:
         adb("emu", "kill")

@@ -11,10 +11,11 @@ chơi bằng cảm ứng. **Chỉ dùng cá nhân.** Mã và hình ảnh gốc t
 | Game gốc chạy trên lớp tương thích tự viết | Đã chạy trên máy tính |
 | Khung 16:9 (426×240), không kéo giãn | Đã chụp kiểm tra các màn trong [docs/screens](docs/screens) |
 | Cảm ứng: chạm chọn, kéo chọn vùng, hai ngón kéo bản đồ | Đã thử bằng kịch bản chạm trên máy tính |
-| Lưu game, tắt mở lại, "tiếp tục" | Đã thử trên máy tính |
-| App Android (mã nguồn) | Đã viết, mới kiểm tra cú pháp bằng lớp giả lập |
-| APK | **Chưa build và chưa chạy trên máy Android nào.** GitHub Actions sẽ build, xem [hướng dẫn](docs/BUILD_AND_INSTALL.md) |
-| Âm thanh, tạm dừng/tiếp tục app, thao tác hai ngón thật | Chưa thử |
+| Lưu game, tắt mở lại, "tiếp tục" | Đã thử trên máy tính và máy ảo Android |
+| APK debug | GitHub Actions build được, xem [hướng dẫn](docs/BUILD_AND_INSTALL.md) |
+| Chạy trên Android | Đã chạy trên **máy ảo** Android 11, 1920×1080: menu, vào trận, kéo chọn dân, thanh lệnh, đưa xuống nền rồi mở lại, lưu |
+| Điện thoại thật | **Chưa thử** |
+| Âm thanh, thao tác hai ngón, độ mượt, 1280×720 trên Android | Chưa thử |
 | Chơi sâu (chiến đấu, các màn sau, màn kết quả, chế độ tùy chỉnh) | Chưa thử |
 
 ## Dành cho người duyệt giao diện
