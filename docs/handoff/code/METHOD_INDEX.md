@@ -1,0 +1,443 @@
+# Method index of the decompiled pseudo code
+
+Each line: pseudo-file line number | method header | size in pseudo-lines | JVM descriptor.
+Classes: `b` = game world / simulation logic, `f` = Canvas (rendering, input, UI, game loop), `e` = resource loader, `c` = text/font helper (rewritten for Vietnamese by the modder), `d` = splash canvas, `a` = MIDI sound wrapper, `H` = hack menu added by the modder, `tribes` = MIDlet entry point.
+
+## class tribes  (1 KB pseudo code, file code/tribes.pseudo.txt)
+- L9 | `void <init>()` | 5 lines | `<init>()V`
+- L14 | `void startApp()` | 13 lines | `startApp()V`
+- L27 | `void pauseApp()` | 7 lines | `pauseApp()V`
+- L34 | `void destroyApp(boolean p1)` | 7 lines | `destroyApp(Z)V`
+- L41 | `void run()` | 24 lines | `run()V`
+- L65 | `static void a(int p0)` | 9 lines | `a(I)V`
+
+## class e  (16 KB pseudo code, file code/e.pseudo.txt)
+- L11 | `void <init>(f p1)` | 147 lines | `<init>(Lf;)V`
+- L158 | `void a()` | 24 lines | `a()V`
+- L182 | `void b()` | 48 lines | `b()V`
+- L230 | `void c()` | 341 lines | `c()V`
+- L571 | `void d()` | 48 lines | `d()V`
+- L619 | `void e()` | 18 lines | `e()V`
+- L637 | `void f()` | 62 lines | `f()V`
+- L699 | `void g()` | 73 lines | `g()V`
+- L772 | `void h()` | 57 lines | `h()V`
+- L829 | `void i()` | 38 lines | `i()V`
+
+## class a  (3 KB pseudo code, file code/a.pseudo.txt)
+- L8 | `void <init>(String p1)` | 14 lines | `<init>(Ljava/lang/String;)V`
+- L22 | `void c()` | 20 lines | `c()V`
+- L42 | `void a()` | 16 lines | `a()V`
+- L58 | `int a()` | 7 lines | `a()I`
+- L65 | `void b()` | 10 lines | `b()V`
+- L75 | `void a(int p1)` | 22 lines | `a(I)V`
+- L97 | `void playerUpdate(Player p1, String p2, Object p3)` | 11 lines | `playerUpdate(Ljavax/microedition/media/Player;Ljava/lang/String;Ljava/lang/Object;)V`
+
+## class c  (17 KB pseudo code, file code/c.pseudo.txt)
+- L77 | `void <init>(f p1)` | 17 lines | `<init>(Lf;)V`
+- L94 | `void a()` | 5 lines | `a()V`
+- L99 | `void a(int p1)` | 10 lines | `a(I)V`
+- L109 | `void b(int p1)` | 16 lines | `b(I)V`
+- L125 | `void a(int p1, int p2, int p3, String p4, int p5)` | 5 lines | `a(IIILjava/lang/String;I)V`
+- L130 | `void a(int p1, int p2, int p3, int p4, int p5)` | 5 lines | `a(IIIII)V`
+- L135 | `void a(int p1, int p2, int p3, int p4, int p5, int p6, int p7)` | 19 lines | `a(IIIIIII)V`
+- L154 | `void a(Graphics p1)` | 13 lines | `a(Ljavax/microedition/lcdui/Graphics;)V`
+- L167 | `void b()` | 4 lines | `b()V`
+- L171 | `void a(int p1, int p2, int p3)` | 4 lines | `a(III)V`
+- L175 | `void b(int p1, int p2, int p3, int p4, int p5, int p6, int p7)` | 20 lines | `b(IIIIIII)V`
+- L195 | `void a(Graphics p1, int p2)` | 54 lines | `a(Ljavax/microedition/lcdui/Graphics;I)V`
+- L249 | `void enqueue(int p1, int p2, int p3, String p4, int p5)` | 17 lines | `enqueue(IIILjava/lang/String;I)V`
+- L266 | `String lookupShort(int p1)` | 12 lines | `lookupShort(I)Ljava/lang/String;`
+- L278 | `String lookupLong(int p1)` | 20 lines | `lookupLong(I)Ljava/lang/String;`
+- L298 | `static int sceneBaseFor(int p0)` | 239 lines | `sceneBaseFor(I)I`
+- L537 | `String[] loadParts(String p1)` | 24 lines | `loadParts(Ljava/lang/String;)[Ljava/lang/String;`
+- L561 | `static String decodeUtf8(byte[] p0)` | 47 lines | `decodeUtf8([B)Ljava/lang/String;`
+- L608 | `static String[] split(String p0, char p1)` | 30 lines | `split(Ljava/lang/String;C)[Ljava/lang/String;`
+- L638 | `void prepareFont(Graphics p1)` | 10 lines | `prepareFont(Ljavax/microedition/lcdui/Graphics;)V`
+- L648 | `int textWidth(String p1)` | 8 lines | `textWidth(Ljava/lang/String;)I`
+- L656 | `void drawOutlined(Graphics p1, String p2, int p3, int p4, int p5, int p6)` | 28 lines | `drawOutlined(Ljavax/microedition/lcdui/Graphics;Ljava/lang/String;IIII)V`
+- L684 | `String cleanInline(String p1)` | 20 lines | `cleanInline(Ljava/lang/String;)Ljava/lang/String;`
+- L704 | `String[] wrapText(String p1, int p2)` | 35 lines | `wrapText(Ljava/lang/String;I)[Ljava/lang/String;`
+- L739 | `int wrapPara(String p1, int p2, String[] p3, int p4)` | 70 lines | `wrapPara(Ljava/lang/String;I[Ljava/lang/String;I)I`
+- L809 | `static String normalizeLong(String p0)` | 22 lines | `normalizeLong(Ljava/lang/String;)Ljava/lang/String;`
+- L831 | `static int indexOf(String p0, char p1, int p2)` | 13 lines | `indexOf(Ljava/lang/String;CI)I`
+- L844 | `static String trim(String p0)` | 17 lines | `trim(Ljava/lang/String;)Ljava/lang/String;`
+
+## class d  (1 KB pseudo code, file code/d.pseudo.txt)
+- L8 | `void <init>(tribes p1)` | 7 lines | `<init>(Ltribes;)V`
+- L15 | `void paint(Graphics p1)` | 5 lines | `paint(Ljavax/microedition/lcdui/Graphics;)V`
+- L20 | `void a()` | 20 lines | `a()V`
+- L40 | `static void b()` | 5 lines | `b()V`
+- L45 | `void keyPressed(int p1)` | 4 lines | `keyPressed(I)V`
+
+## class H  (8 KB pseudo code, file code/H.pseudo.txt)
+- L16 | `void <init>()` | 5 lines | `<init>()V`
+- L21 | `static void t(f p0, int p1, int p2)` | 43 lines | `t(Lf;II)V`
+- L64 | `static void cycle()` | 16 lines | `cycle()V`
+- L80 | `static String label(int p0)` | 18 lines | `label(I)Ljava/lang/String;`
+- L98 | `static int k(f p0, short[][] p1, byte[] p2, int p3)` | 58 lines | `k(Lf;[[S[BI)I`
+- L156 | `static void run(f p0, short[][] p1, byte[] p2, int p3)` | 36 lines | `run(Lf;[[S[BI)V`
+- L192 | `static void res(short[][] p0, int p1, int p2)` | 25 lines | `res([[SII)V`
+- L217 | `static void spawn(f p0, byte[] p1, int p2, int p3)` | 79 lines | `spawn(Lf;[BII)V`
+- L296 | `static void p(Graphics p0)` | 61 lines | `p(Ljavax/microedition/lcdui/Graphics;)V`
+- L357 | `static void <clinit>()` | 49 lines | `<clinit>()V`
+
+## class f  (240 KB pseudo code, file code/f.pseudo.txt)
+- L331 | `void <init>(tribes p1)` | 146 lines | `<init>(Ltribes;)V`
+- L477 | `void a()` | 8 lines | `a()V`
+- L485 | `void b()` | 8 lines | `b()V`
+- L493 | `void f()` | 12 lines | `f()V`
+- L505 | `void g()` | 210 lines | `g()V`
+- L715 | `void run()` | 67 lines | `run()V`
+- L782 | `void h()` | 139 lines | `h()V`
+- L921 | `void i()` | 17 lines | `i()V`
+- L938 | `void j()` | 46 lines | `j()V`
+- L984 | `void k()` | 106 lines | `k()V`
+- L1090 | `void l()` | 7 lines | `l()V`
+- L1097 | `void paint(Graphics p1)` | 30 lines | `paint(Ljavax/microedition/lcdui/Graphics;)V`
+- L1127 | `void m()` | 38 lines | `m()V`
+- L1165 | `void n()` | 72 lines | `n()V`
+- L1237 | `void o()` | 42 lines | `o()V`
+- L1279 | `void a(int p1, byte p2)` | 161 lines | `a(IB)V`
+- L1440 | `void a(int p1, byte p2, byte p3, int p4, int p5, byte p6)` | 196 lines | `a(IBBIIB)V`
+- L1636 | `void a(int p1, int p2, int p3, int p4, byte p5)` | 50 lines | `a(IIIIB)V`
+- L1686 | `void p()` | 65 lines | `p()V`
+- L1751 | `boolean a()` | 45 lines | `a()Z`
+- L1796 | `boolean b()` | 126 lines | `b()Z`
+- L1922 | `void q()` | 107 lines | `q()V`
+- L2029 | `void a(int p1, int p2, int p3, int p4)` | 18 lines | `a(IIII)V`
+- L2047 | `void r()` | 86 lines | `r()V`
+- L2133 | `void a(int p1, int p2)` | 16 lines | `a(II)V`
+- L2149 | `void s()` | 44 lines | `s()V`
+- L2193 | `boolean a(int p1, int p2)` | 10 lines | `a(II)Z`
+- L2203 | `void t()` | 11 lines | `t()V`
+- L2214 | `void d(int p1, int p2, int p3, int p4)` | 6 lines | `d(IIII)V`
+- L2220 | `void a(int p1, int p2, int p3)` | 25 lines | `a(III)V`
+- L2245 | `void b(int p1, int p2, int p3)` | 59 lines | `b(III)V`
+- L2304 | `void i(int p1)` | 41 lines | `i(I)V`
+- L2345 | `void u()` | 249 lines | `u()V`
+- L2594 | `void v()` | 60 lines | `v()V`
+- L2654 | `void w()` | 55 lines | `w()V`
+- L2709 | `void c(int p1, int p2)` | 151 lines | `c(II)V`
+- L2860 | `void a(byte p1, int p2, int p3)` | 140 lines | `a(BII)V`
+- L3000 | `void d(int p1, int p2)` | 102 lines | `d(II)V`
+- L3102 | `void j(int p1)` | 58 lines | `j(I)V`
+- L3160 | `void k(int p1)` | 27 lines | `k(I)V`
+- L3187 | `boolean c()` | 187 lines | `c()Z`
+- L3374 | `void x()` | 41 lines | `x()V`
+- L3415 | `void y()` | 26 lines | `y()V`
+- L3441 | `void z()` | 45 lines | `z()V`
+- L3486 | `void A()` | 25 lines | `A()V`
+- L3511 | `void B()` | 68 lines | `B()V`
+- L3579 | `void a(int p1, byte p2, int p3)` | 73 lines | `a(IBI)V`
+- L3652 | `void c(int p1, int p2, int p3)` | 24 lines | `c(III)V`
+- L3676 | `void a(int p1)` | 32 lines | `a(I)V`
+- L3708 | `void c(byte p1)` | 34 lines | `c(B)V`
+- L3742 | `void C()` | 64 lines | `C()V`
+- L3806 | `void D()` | 34 lines | `D()V`
+- L3840 | `void e(int p1, int p2)` | 32 lines | `e(II)V`
+- L3872 | `void E()` | 34 lines | `E()V`
+- L3906 | `void F()` | 76 lines | `F()V`
+- L3982 | `void G()` | 103 lines | `G()V`
+- L4085 | `void H()` | 28 lines | `H()V`
+- L4113 | `void I()` | 12 lines | `I()V`
+- L4125 | `void J()` | 14 lines | `J()V`
+- L4139 | `void K()` | 14 lines | `K()V`
+- L4153 | `void L()` | 14 lines | `L()V`
+- L4167 | `void M()` | 19 lines | `M()V`
+- L4186 | `void N()` | 14 lines | `N()V`
+- L4200 | `void O()` | 29 lines | `O()V`
+- L4229 | `void P()` | 82 lines | `P()V`
+- L4311 | `void Q()` | 46 lines | `Q()V`
+- L4357 | `void R()` | 50 lines | `R()V`
+- L4407 | `void b(int p1)` | 62 lines | `b(I)V`
+- L4469 | `void S()` | 72 lines | `S()V`
+- L4541 | `void T()` | 78 lines | `T()V`
+- L4619 | `void U()` | 128 lines | `U()V`
+- L4747 | `void d(int p1, int p2, int p3)` | 15 lines | `d(III)V`
+- L4762 | `void e(int p1, int p2, int p3)` | 12 lines | `e(III)V`
+- L4774 | `void c()` | 9 lines | `c()V`
+- L4783 | `void a(byte p1, byte p2, byte p3)` | 63 lines | `a(BBB)V`
+- L4846 | `void keyPressed(int p1)` | 120 lines | `keyPressed(I)V`
+- L4966 | `void keyReleased(int p1)` | 88 lines | `keyReleased(I)V`
+- L5054 | `static boolean a(int p0)` | 12 lines | `a(I)Z`
+- L5066 | `void V()` | 74 lines | `V()V`
+- L5140 | `void W()` | 86 lines | `W()V`
+- L5226 | `void X()` | 57 lines | `X()V`
+- L5283 | `void d(byte p1)` | 25 lines | `d(B)V`
+- L5308 | `void e(byte p1)` | 19 lines | `e(B)V`
+- L5327 | `void a(byte p1, byte p2)` | 57 lines | `a(BB)V`
+- L5384 | `void c(int p1)` | 25 lines | `c(I)V`
+- L5409 | `void a(int p1, boolean p2)` | 22 lines | `a(IZ)V`
+- L5431 | `void f(byte p1)` | 17 lines | `f(B)V`
+- L5448 | `void Y()` | 67 lines | `Y()V`
+- L5515 | `void Z()` | 83 lines | `Z()V`
+- L5598 | `void aa()` | 74 lines | `aa()V`
+- L5672 | `void ab()` | 50 lines | `ab()V`
+- L5722 | `void ac()` | 27 lines | `ac()V`
+- L5749 | `void ad()` | 61 lines | `ad()V`
+- L5810 | `void ae()` | 84 lines | `ae()V`
+- L5894 | `void af()` | 159 lines | `af()V`
+- L6053 | `void ag()` | 38 lines | `ag()V`
+- L6091 | `void ah()` | 30 lines | `ah()V`
+- L6121 | `void ai()` | 69 lines | `ai()V`
+- L6190 | `void aj()` | 14 lines | `aj()V`
+- L6204 | `void l(int p1)` | 72 lines | `l(I)V`
+- L6276 | `void d(int p1)` | 8 lines | `d(I)V`
+- L6284 | `void b(int p1, boolean p2)` | 24 lines | `b(IZ)V`
+- L6308 | `void ak()` | 62 lines | `ak()V`
+- L6370 | `void al()` | 20 lines | `al()V`
+- L6390 | `void am()` | 78 lines | `am()V`
+- L6468 | `void an()` | 75 lines | `an()V`
+- L6543 | `void ao()` | 167 lines | `ao()V`
+- L6710 | `void ap()` | 52 lines | `ap()V`
+- L6762 | `void aq()` | 69 lines | `aq()V`
+- L6831 | `void ar()` | 67 lines | `ar()V`
+- L6898 | `void as()` | 33 lines | `as()V`
+- L6931 | `void at()` | 23 lines | `at()V`
+- L6954 | `void au()` | 18 lines | `au()V`
+- L6972 | `void av()` | 26 lines | `av()V`
+- L6998 | `void aw()` | 23 lines | `aw()V`
+- L7021 | `void ax()` | 24 lines | `ax()V`
+- L7045 | `void ay()` | 15 lines | `ay()V`
+- L7060 | `void az()` | 10 lines | `az()V`
+- L7070 | `void aA()` | 21 lines | `aA()V`
+- L7091 | `void aB()` | 26 lines | `aB()V`
+- L7117 | `void aC()` | 25 lines | `aC()V`
+- L7142 | `void aD()` | 53 lines | `aD()V`
+- L7195 | `void aE()` | 17 lines | `aE()V`
+- L7212 | `void aF()` | 53 lines | `aF()V`
+- L7265 | `void aG()` | 53 lines | `aG()V`
+- L7318 | `void aH()` | 38 lines | `aH()V`
+- L7356 | `void e(int p1)` | 51 lines | `e(I)V`
+- L7407 | `void aI()` | 14 lines | `aI()V`
+- L7421 | `void aJ()` | 13 lines | `aJ()V`
+- L7434 | `void aK()` | 26 lines | `aK()V`
+- L7460 | `void aL()` | 10 lines | `aL()V`
+- L7470 | `static byte a(int p0)` | 12 lines | `a(I)B`
+- L7482 | `byte a(byte p1, byte p2, byte p3, byte p4, byte p5)` | 246 lines | `a(BBBBB)B`
+- L7728 | `void a(byte p1)` | 36 lines | `a(B)V`
+- L7764 | `void f(int p1, int p2)` | 30 lines | `f(II)V`
+- L7794 | `void b(int p1, int p2)` | 69 lines | `b(II)V`
+- L7863 | `void f(int p1)` | 17 lines | `f(I)V`
+- L7880 | `void b(byte p1)` | 26 lines | `b(B)V`
+- L7906 | `void g(int p1)` | 25 lines | `g(I)V`
+- L7931 | `static byte b(int p0)` | 12 lines | `b(I)B`
+- L7943 | `byte a(byte p1, int p2, int p3, int p4, int p5, boolean p6, int p7)` | 194 lines | `a(BIIIIZI)B`
+- L8137 | `void c(int p1, boolean p2)` | 109 lines | `c(IZ)V`
+- L8246 | `boolean a(int p1, int p2, int p3, boolean p4)` | 26 lines | `a(IIIZ)Z`
+- L8272 | `void a(int p1, int p2, boolean p3, boolean p4)` | 57 lines | `a(IIZZ)V`
+- L8329 | `void h(int p1)` | 6 lines | `h(I)V`
+- L8335 | `byte a(int p1, byte p2)` | 28 lines | `a(IB)B`
+- L8363 | `static boolean b(int p0)` | 8 lines | `b(I)Z`
+- L8371 | `void b(int p1, int p2, int p3, int p4)` | 45 lines | `b(IIII)V`
+- L8416 | `static boolean c(int p0)` | 8 lines | `c(I)Z`
+- L8424 | `void a(int p1, int p2, int p3, byte p4)` | 29 lines | `a(IIIB)V`
+- L8453 | `static byte c(int p0)` | 15 lines | `c(I)B`
+- L8468 | `boolean b(int p1, int p2)` | 10 lines | `b(II)Z`
+- L8478 | `byte a(int p1, int p2)` | 10 lines | `a(II)B`
+- L8488 | `void c(int p1, int p2, int p3, int p4)` | 20 lines | `c(IIII)V`
+- L8508 | `void a(boolean p1, boolean p2, boolean p3, boolean p4)` | 5 lines | `a(ZZZZ)V`
+- L8513 | `void a(boolean p1, boolean p2, boolean p3, boolean p4, boolean p5, boolean p6, boolean p7, boolean p8, boolean p9)` | 133 lines | `a(ZZZZZZZZZ)V`
+- L8646 | `void a(byte p1, byte p2, byte p3, byte p4)` | 82 lines | `a(BBBB)V`
+- L8728 | `void g(byte p1)` | 12 lines | `g(B)V`
+- L8740 | `void aM()` | 161 lines | `aM()V`
+- L8901 | `void aN()` | 124 lines | `aN()V`
+- L9025 | `void aO()` | 30 lines | `aO()V`
+- L9055 | `void aP()` | 55 lines | `aP()V`
+- L9110 | `static boolean a(Graphics p0, Image p1, int p2, int p3, int p4, int p5, int p6, int p7, int p8)` | 9 lines | `a(Ljavax/microedition/lcdui/Graphics;Ljavax/microedition/lcdui/Image;IIIIIII)Z`
+- L9119 | `static void b(Graphics p0, int p1, int p2, int p3, int p4)` | 5 lines | `b(Ljavax/microedition/lcdui/Graphics;IIII)V`
+- L9124 | `static void a(Graphics p0, int p1, int p2, int p3, int p4)` | 5 lines | `a(Ljavax/microedition/lcdui/Graphics;IIII)V`
+- L9129 | `static void c(Graphics p0, int p1, int p2, int p3, int p4)` | 5 lines | `c(Ljavax/microedition/lcdui/Graphics;IIII)V`
+- L9134 | `static void d(Graphics p0, int p1, int p2, int p3, int p4)` | 5 lines | `d(Ljavax/microedition/lcdui/Graphics;IIII)V`
+- L9139 | `boolean d(int p1)` | 250 lines | `d(I)Z`
+- L9389 | `boolean e(int p1)` | 167 lines | `e(I)Z`
+- L9556 | `int a(int p1, int p2)` | 4 lines | `a(II)I`
+- L9560 | `static long a()` | 4 lines | `a()J`
+- L9564 | `void hideNotify()` | 5 lines | `hideNotify()V`
+- L9569 | `void showNotify()` | 5 lines | `showNotify()V`
+- L9574 | `void d()` | 11 lines | `d()V`
+- L9585 | `void e()` | 5 lines | `e()V`
+- L9590 | `void aQ()` | 17 lines | `aQ()V`
+- L9607 | `void aR()` | 9 lines | `aR()V`
+- L9616 | `void aS()` | 34 lines | `aS()V`
+- L9650 | `void m(int p1)` | 71 lines | `m(I)V`
+- L9721 | `static void <clinit>()` | 12 lines | `<clinit>()V`
+
+## class b  (303 KB pseudo code, file code/b.pseudo.txt)
+- L193 | `void <init>()` | 32 lines | `<init>()V`
+- L225 | `void a(f p1)` | 12 lines | `a(Lf;)V`
+- L237 | `void a()` | 79 lines | `a()V`
+- L316 | `byte a(int p1, int p2, int p3, int p4, int p5, int p6)` | 73 lines | `a(IIIIII)B`
+- L389 | `byte a(int p1, int p2, int p3, int p4)` | 81 lines | `a(IIII)B`
+- L470 | `void d(int p1)` | 32 lines | `d(I)V`
+- L502 | `byte b(int p1, int p2, int p3, int p4)` | 21 lines | `b(IIII)B`
+- L523 | `void o()` | 9 lines | `o()V`
+- L532 | `void p()` | 62 lines | `p()V`
+- L594 | `void a(int p1, int p2, int p3, int p4, int p5)` | 88 lines | `a(IIIII)V`
+- L682 | `void a(int p1, int p2)` | 25 lines | `a(II)V`
+- L707 | `void e(int p1)` | 103 lines | `e(I)V`
+- L810 | `void f(int p1)` | 108 lines | `f(I)V`
+- L918 | `void a(boolean p1)` | 64 lines | `a(Z)V`
+- L982 | `byte a(int p1, int p2, int p3)` | 90 lines | `a(III)B`
+- L1072 | `void g(int p1)` | 58 lines | `g(I)V`
+- L1130 | `void h(int p1)` | 90 lines | `h(I)V`
+- L1220 | `void a(int p1, int p2, boolean p3)` | 57 lines | `a(IIZ)V`
+- L1277 | `void a(int p1, byte p2)` | 28 lines | `a(IB)V`
+- L1305 | `void b(int p1, int p2)` | 29 lines | `b(II)V`
+- L1334 | `void q()` | 53 lines | `q()V`
+- L1387 | `void r()` | 49 lines | `r()V`
+- L1436 | `void b(boolean p1)` | 29 lines | `b(Z)V`
+- L1465 | `int a(int p1, int p2, int p3)` | 62 lines | `a(III)I`
+- L1527 | `static int b(int p0, int p1, int p2)` | 10 lines | `b(III)I`
+- L1537 | `void b()` | 23 lines | `b()V`
+- L1560 | `void c()` | 16 lines | `c()V`
+- L1576 | `void d()` | 67 lines | `d()V`
+- L1643 | `void e()` | 110 lines | `e()V`
+- L1753 | `void s()` | 22 lines | `s()V`
+- L1775 | `boolean a()` | 89 lines | `a()Z`
+- L1864 | `void t()` | 84 lines | `t()V`
+- L1948 | `boolean b()` | 118 lines | `b()Z`
+- L2066 | `void u()` | 39 lines | `u()V`
+- L2105 | `boolean c()` | 56 lines | `c()Z`
+- L2161 | `void v()` | 56 lines | `v()V`
+- L2217 | `void w()` | 48 lines | `w()V`
+- L2265 | `boolean d()` | 41 lines | `d()Z`
+- L2306 | `void x()` | 91 lines | `x()V`
+- L2397 | `boolean e()` | 46 lines | `e()Z`
+- L2443 | `void y()` | 53 lines | `y()V`
+- L2496 | `void i(int p1)` | 91 lines | `i(I)V`
+- L2587 | `boolean f()` | 93 lines | `f()Z`
+- L2680 | `boolean b(int p1)` | 136 lines | `b(I)Z`
+- L2816 | `boolean g()` | 43 lines | `g()Z`
+- L2859 | `void z()` | 34 lines | `z()V`
+- L2893 | `boolean c(int p1)` | 39 lines | `c(I)Z`
+- L2932 | `byte a(int p1)` | 28 lines | `a(I)B`
+- L2960 | `boolean d(int p1)` | 15 lines | `d(I)Z`
+- L2975 | `boolean a(byte p1, boolean p2)` | 63 lines | `a(BZ)Z`
+- L3038 | `boolean h()` | 74 lines | `h()Z`
+- L3112 | `void A()` | 87 lines | `A()V`
+- L3199 | `void B()` | 46 lines | `B()V`
+- L3245 | `void C()` | 18 lines | `C()V`
+- L3263 | `void a(byte p1)` | 49 lines | `a(B)V`
+- L3312 | `void D()` | 46 lines | `D()V`
+- L3358 | `void E()` | 29 lines | `E()V`
+- L3387 | `void F()` | 86 lines | `F()V`
+- L3473 | `void G()` | 95 lines | `G()V`
+- L3568 | `void b(byte p1)` | 22 lines | `b(B)V`
+- L3590 | `boolean a(int p1, int p2, int p3, int p4)` | 220 lines | `a(IIII)Z`
+- L3810 | `void H()` | 145 lines | `H()V`
+- L3955 | `void a(int p1, int p2, byte p3, int p4)` | 13 lines | `a(IIBI)V`
+- L3968 | `boolean c(byte p1)` | 30 lines | `c(B)Z`
+- L3998 | `void b(int p1, int p2, int p3, int p4)` | 65 lines | `b(IIII)V`
+- L4063 | `void b(int p1, int p2, int p3)` | 53 lines | `b(III)V`
+- L4116 | `void c(boolean p1)` | 90 lines | `c(Z)V`
+- L4206 | `void c(int p1, int p2)` | 31 lines | `c(II)V`
+- L4237 | `void f()` | 27 lines | `f()V`
+- L4264 | `boolean i()` | 77 lines | `i()Z`
+- L4341 | `boolean j()` | 98 lines | `j()Z`
+- L4439 | `boolean k()` | 72 lines | `k()Z`
+- L4511 | `void I()` | 49 lines | `I()V`
+- L4560 | `void J()` | 44 lines | `J()V`
+- L4604 | `void K()` | 44 lines | `K()V`
+- L4648 | `boolean a(int p1, int p2)` | 24 lines | `a(II)Z`
+- L4672 | `void c(byte p1)` | 50 lines | `c(B)V`
+- L4722 | `void j(int p1)` | 23 lines | `j(I)V`
+- L4745 | `boolean l()` | 13 lines | `l()Z`
+- L4758 | `boolean b(int p1, int p2)` | 14 lines | `b(II)Z`
+- L4772 | `boolean a(byte p1, byte p2, byte p3, byte p4)` | 23 lines | `a(BBBB)Z`
+- L4795 | `boolean a(int p1, boolean p2, int p3)` | 107 lines | `a(IZI)Z`
+- L4902 | `boolean b(int p1, boolean p2, int p3)` | 66 lines | `b(IZI)Z`
+- L4968 | `void L()` | 26 lines | `L()V`
+- L4994 | `void M()` | 8 lines | `M()V`
+- L5002 | `void N()` | 63 lines | `N()V`
+- L5065 | `void O()` | 93 lines | `O()V`
+- L5158 | `boolean a(int p1)` | 64 lines | `a(I)Z`
+- L5222 | `boolean m()` | 71 lines | `m()Z`
+- L5293 | `boolean n()` | 104 lines | `n()Z`
+- L5397 | `boolean a(int p1, byte p2)` | 14 lines | `a(IB)Z`
+- L5411 | `boolean a(boolean p1)` | 95 lines | `a(Z)Z`
+- L5506 | `boolean o()` | 77 lines | `o()Z`
+- L5583 | `void d(int p1, int p2)` | 27 lines | `d(II)V`
+- L5610 | `void a(int p1)` | 20 lines | `a(I)V`
+- L5630 | `void k(int p1)` | 17 lines | `k(I)V`
+- L5647 | `byte b(int p1)` | 24 lines | `b(I)B`
+- L5671 | `void P()` | 5 lines | `P()V`
+- L5676 | `void Q()` | 9 lines | `Q()V`
+- L5685 | `boolean p()` | 65 lines | `p()Z`
+- L5750 | `void a(byte p1, byte p2, byte p3)` | 7 lines | `a(BBB)V`
+- L5757 | `void b(byte p1, byte p2, byte p3)` | 9 lines | `b(BBB)V`
+- L5766 | `void a(byte p1, byte p2, byte p3, byte p4)` | 117 lines | `a(BBBB)V`
+- L5883 | `void a(byte p1, byte p2, int p3, int p4)` | 134 lines | `a(BBII)V`
+- L6017 | `void R()` | 30 lines | `R()V`
+- L6047 | `void S()` | 28 lines | `S()V`
+- L6075 | `void a(int p1, int p2, int p3, byte p4)` | 71 lines | `a(IIIB)V`
+- L6146 | `void l(int p1)` | 16 lines | `l(I)V`
+- L6162 | `void m(int p1)` | 22 lines | `m(I)V`
+- L6184 | `void c(int p1, int p2, int p3)` | 17 lines | `c(III)V`
+- L6201 | `boolean a(int p1, int p2, int p3, int p4, int p5, int p6, int p7, int p8)` | 152 lines | `a(IIIIIIII)Z`
+- L6353 | `void T()` | 26 lines | `T()V`
+- L6379 | `void U()` | 33 lines | `U()V`
+- L6412 | `void V()` | 23 lines | `V()V`
+- L6435 | `void b(int p1)` | 20 lines | `b(I)V`
+- L6455 | `boolean q()` | 88 lines | `q()Z`
+- L6543 | `boolean r()` | 72 lines | `r()Z`
+- L6615 | `boolean s()` | 18 lines | `s()Z`
+- L6633 | `void W()` | 53 lines | `W()V`
+- L6686 | `void X()` | 31 lines | `X()V`
+- L6717 | `void Y()` | 31 lines | `Y()V`
+- L6748 | `void Z()` | 90 lines | `Z()V`
+- L6838 | `void g()` | 102 lines | `g()V`
+- L6940 | `void aa()` | 54 lines | `aa()V`
+- L6994 | `void ab()` | 90 lines | `ab()V`
+- L7084 | `void ac()` | 21 lines | `ac()V`
+- L7105 | `void ad()` | 19 lines | `ad()V`
+- L7124 | `boolean a(byte p1)` | 16 lines | `a(B)Z`
+- L7140 | `boolean b(byte p1)` | 22 lines | `b(B)Z`
+- L7162 | `void ae()` | 79 lines | `ae()V`
+- L7241 | `void c(int p1)` | 13 lines | `c(I)V`
+- L7254 | `void d(boolean p1)` | 27 lines | `d(Z)V`
+- L7281 | `void h()` | 67 lines | `h()V`
+- L7348 | `void af()` | 81 lines | `af()V`
+- L7429 | `void ag()` | 67 lines | `ag()V`
+- L7496 | `void ah()` | 33 lines | `ah()V`
+- L7529 | `void ai()` | 15 lines | `ai()V`
+- L7544 | `void e(boolean p1)` | 82 lines | `e(Z)V`
+- L7626 | `void i()` | 74 lines | `i()V`
+- L7700 | `void aj()` | 17 lines | `aj()V`
+- L7717 | `boolean t()` | 77 lines | `t()Z`
+- L7794 | `boolean u()` | 47 lines | `u()Z`
+- L7841 | `boolean v()` | 162 lines | `v()Z`
+- L8003 | `void ak()` | 33 lines | `ak()V`
+- L8036 | `void al()` | 60 lines | `al()V`
+- L8096 | `void a(int p1, boolean p2)` | 23 lines | `a(IZ)V`
+- L8119 | `void j()` | 42 lines | `j()V`
+- L8161 | `void k()` | 19 lines | `k()V`
+- L8180 | `void am()` | 35 lines | `am()V`
+- L8215 | `void an()` | 30 lines | `an()V`
+- L8245 | `boolean b(boolean p1)` | 77 lines | `b(Z)Z`
+- L8322 | `int a(int p1)` | 106 lines | `a(I)I`
+- L8428 | `void f(boolean p1)` | 54 lines | `f(Z)V`
+- L8482 | `void ao()` | 41 lines | `ao()V`
+- L8523 | `void ap()` | 10 lines | `ap()V`
+- L8533 | `void e(int p1, int p2)` | 15 lines | `e(II)V`
+- L8548 | `void aq()` | 117 lines | `aq()V`
+- L8665 | `void n(int p1)` | 7 lines | `n(I)V`
+- L8672 | `void ar()` | 39 lines | `ar()V`
+- L8711 | `void as()` | 87 lines | `as()V`
+- L8798 | `void at()` | 104 lines | `at()V`
+- L8902 | `void au()` | 20 lines | `au()V`
+- L8922 | `void o(int p1)` | 32 lines | `o(I)V`
+- L8954 | `void av()` | 67 lines | `av()V`
+- L9021 | `void aw()` | 58 lines | `aw()V`
+- L9079 | `void a(int p1, int p2, int p3, byte p4, byte p5)` | 32 lines | `a(IIIBB)V`
+- L9111 | `void l()` | 28 lines | `l()V`
+- L9139 | `void m()` | 21 lines | `m()V`
+- L9160 | `void a(int p1, int p2, int p3)` | 19 lines | `a(III)V`
+- L9179 | `void a(int p1, int p2, int p3, int p4)` | 18 lines | `a(IIII)V`
+- L9197 | `void d(int p1, int p2, int p3)` | 23 lines | `d(III)V`
+- L9220 | `void c(int p1, int p2, int p3, int p4)` | 36 lines | `c(IIII)V`
+- L9256 | `void e(int p1, int p2, int p3)` | 23 lines | `e(III)V`
+- L9279 | `byte a()` | 50 lines | `a()B`
+- L9329 | `void a(byte p1, int p2, int p3)` | 26 lines | `a(BII)V`
+- L9355 | `void ax()` | 22 lines | `ax()V`
+- L9377 | `void n()` | 48 lines | `n()V`

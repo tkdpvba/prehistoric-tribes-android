@@ -1,0 +1,64 @@
+#!/usr/bin/env python3
+"""Sinh app/libs/tribes-game.jar (mã game) và app/src/main/assets/game/ (tài nguyên).
+
+File gốc trong game/original không bị sửa; mọi thay đổi chỉ nằm trong phần sinh ra.
+Dùng: python3 tools/build_game_jar.py [--width 426] [--no-patch] [--jar ...] [--assets ...]
+"""
+import argparse
+import os
+import shutil
+import sys
+import zipfile
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+
+import classfile     # noqa: E402
+import rebuild_text  # noqa: E402
+import widescreen    # noqa: E402
+
+CLASSES = ["tribes", "a", "b", "c", "d", "e", "f", "H"]
+RESOURCES = ["a", "icon.png", "l0", "l1", "l2", "ma", "pd0", "pi0", "pi8", "pi9", "sa"]
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--width", type=int, default=426)
+    ap.add_argument("--jar", default=os.path.join(ROOT, "app", "libs", "tribes-game.jar"))
+    ap.add_argument("--assets", default=os.path.join(ROOT, "app", "src", "main", "assets", "game"))
+    ap.add_argument("--no-patch", action="store_true")
+    args = ap.parse_args()
+
+    original = os.path.join(ROOT, "game", "original")
+    files = {}
+    for name in CLASSES:
+        with open(os.path.join(original, name + ".class"), "rb") as fh:
+            files[name + ".class"] = bytearray(fh.read())
+    if not args.no_patch:
+        widescreen.apply(files, args.width)
+    redirected = 0
+    callee = ("java/lang/Class", "getResourceAsStream", "(Ljava/lang/String;)Ljava/io/InputStream;")
+    target = ("vn/bolac/host/Res", "open",
+              "(Ljava/lang/Class;Ljava/lang/String;)Ljava/io/InputStream;")
+    for name in list(files):
+        files[name], n = classfile.redirect_calls(files[name], callee, target)
+        redirected += n
+
+    os.makedirs(os.path.dirname(os.path.abspath(args.jar)), exist_ok=True)
+    with zipfile.ZipFile(args.jar, "w", zipfile.ZIP_DEFLATED) as jar:
+        for name in sorted(files):
+            info = zipfile.ZipInfo(name, date_time=(2020, 1, 1, 0, 0, 0))
+            info.compress_type = zipfile.ZIP_DEFLATED
+            jar.writestr(info, bytes(files[name]))
+
+    shutil.rmtree(args.assets, ignore_errors=True)
+    os.makedirs(args.assets)
+    for name in RESOURCES:
+        shutil.copyfile(os.path.join(original, name), os.path.join(args.assets, name))
+    rebuild_text.main(os.path.join(ROOT, "game", "data", "strings.json"), args.assets)
+    print(f"jar: {args.jar} ({os.path.getsize(args.jar)} byte, {redirected} loi goi tai nguyen)")
+    print("tai nguyen:", args.assets)
+
+
+if __name__ == "__main__":
+    main()

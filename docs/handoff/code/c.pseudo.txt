@@ -1,0 +1,859 @@
+// === class c extends java/lang/Object ===
+// goto-style pseudo code generated from bytecode: L<n> labels are bytecode offsets;
+// s<k>/t<k> are stack temporaries; p<k>/v<k> are parameters/locals (JVM slot numbers).
+
+field f owner;
+field String[] shortText;
+field String[] helpText;
+field String[] sceneText;
+field String[] qText;
+field int[] qX;
+field int[] qY;
+field int[] qAlign;
+field int[] qStyle;
+field int qCount;
+field int sceneBase;
+field String[] lines;
+field int wx;
+field int wy;
+field int ww;
+field int wh;
+field int wstyle;
+field int MAX_Q;  // static
+field int MAX_LINES;  // static
+field f a;
+field byte[] a;
+field short[] a;
+field byte[] b;
+field short[] b;
+field byte[] c;
+field short[] c;
+field byte[][] a;
+field short[][] a;
+field String[] a;
+field byte[][] b;
+field byte[][] c;
+field byte[] d;
+field short[] d;
+field short[] e;
+field short[] f;
+field byte[] e;
+field byte a;
+field byte b;
+field byte c;
+field byte[] f;
+field int a;
+field InputStream a;
+field int b;
+field int c;
+field int d;
+field int e;
+field int f;
+field int g;
+field int h;
+field byte d;
+field int i;
+field int j;
+field int k;
+field int l;
+field int m;
+field int n;
+field int o;
+field int p;
+field int q;
+field short[] g;
+field short[] h;
+field int r;
+field int s;
+field int t;
+field int u;
+field int v;
+field int w;
+field int x;
+field int y;
+field int z;
+field int A;
+
+void <init>(f p1) {   // <init>(Lf;)V
+    super.<init>();
+    this.owner = p1;
+    this.qText = new String[96];
+    this.qX = new int[96];
+    this.qY = new int[96];
+    this.qAlign = new int[96];
+    this.qStyle = new int[96];
+    this.shortText = this.loadParts("/0/s");
+    this.helpText = this.loadParts("/0/t");
+    this.sceneText = this.loadParts("/0/d0");
+    this.lines = new String[0];
+    this.qCount = 0;
+    this.sceneBase = 0;
+    return;
+}
+
+void a() {   // a()V
+    this.qCount = 0;
+    return;
+}
+
+void a(int p1) {   // a(I)V
+    this.sceneBase = c.sceneBaseFor(p1);
+    if (this.sceneText == null) goto L23;
+    if (this.sceneText.length != 0) goto L33;
+  L23:
+    this.sceneText = this.loadParts("/0/d0");
+  L33:
+    return;
+}
+
+void b(int p1) {   // b(I)V
+    if (p1 != 0) goto L17;
+    this.shortText = this.loadParts("/0/s");
+    goto L55;
+  L17:
+    if (p1 != 1) goto L35;
+    this.helpText = this.loadParts("/0/t");
+    goto L55;
+  L35:
+    if (p1 != 2) goto L55;
+    this.sceneText = this.loadParts("/0/d0");
+    this.sceneBase = 0;
+  L55:
+    return;
+}
+
+void a(int p1, int p2, int p3, String p4, int p5) {   // a(IIILjava/lang/String;I)V
+    this.enqueue(p1, p2, p3, p4, p5);
+    return;
+}
+
+void a(int p1, int p2, int p3, int p4, int p5) {   // a(IIIII)V
+    this.enqueue(p1, p2, p3, this.lookupShort(p4), p5);
+    return;
+}
+
+void a(int p1, int p2, int p3, int p4, int p5, int p6, int p7) {   // a(IIIIIII)V
+    v8 = p1;
+    if (p4 < 0) goto L41;
+    v9 = this.lookupShort(p4);
+    this.enqueue(v8, p2, 0, v9, p7);
+    v8 = (v8 + (this.textWidth(v9) + 2));
+  L41:
+    if (p5 < 0) goto L79;
+    v9 = this.lookupShort(p5);
+    this.enqueue(v8, p2, 0, v9, p7);
+    v8 = (v8 + (this.textWidth(v9) + 2));
+  L79:
+    if (p6 < 0) goto L104;
+    v9 = this.lookupShort(p6);
+    this.enqueue(v8, p2, 0, v9, p7);
+  L104:
+    return;
+}
+
+void a(Graphics p1) {   // a(Ljavax/microedition/lcdui/Graphics;)V
+    this.prepareFont(p1);
+    v2 = 0;
+  L7:
+    if (v2 >= this.qCount) goto L56;
+    this.drawOutlined(p1, this.qText[v2], this.qX[v2], this.qY[v2], this.qAlign[v2], this.qStyle[v2]);
+    v2 += 1;
+    goto L7;
+  L56:
+    this.qCount = 0;
+    return;
+}
+
+void b() {   // b()V
+    return;
+}
+
+void a(int p1, int p2, int p3) {   // a(III)V
+    return;
+}
+
+void b(int p1, int p2, int p3, int p4, int p5, int p6, int p7) {   // b(IIIIIII)V
+    this.wx = p1;
+    this.wy = p2;
+    this.ww = p3;
+    this.wh = p4;
+    this.wstyle = p7;
+    v8 = this.lookupLong(p5);
+    s0 = this;
+    s1 = this;
+    s2 = v8;
+    if (p3 > 0) goto L49;
+    s3 = 300;
+    goto L50;
+  L49:
+    s3 = p3;
+  L50:
+    s0.lines = s1.wrapText(s2, s3);
+    return;
+}
+
+void a(Graphics p1, int p2) {   // a(Ljavax/microedition/lcdui/Graphics;I)V
+    // try [L114..L215) catch any -> L230
+    // try [L230..L232) catch any -> L230
+    this.prepareFont(p1);
+    v3 = p1.getFont();
+    v4 = v3.getHeight();
+    v5 = (v4 + 1);
+    v6 = 1;
+    v7 = 1;
+    if (this.wh <= (v6 + v7)) goto L53;
+    s0 = ((this.wh - v6) - v7);
+    goto L57;
+  L53:
+    s0 = this.wh;
+  L57:
+    v8 = s0;
+    if (this.wh > 0) goto L74;
+    s0 = this.lines.length;
+    goto L79;
+  L74:
+    s0 = (v8 / v5);
+  L79:
+    v9 = s0;
+    if (v9 >= 1) goto L90;
+    v9 = 1;
+  L90:
+    v10 = p1.getClipX();
+    v11 = p1.getClipY();
+    v12 = p1.getClipWidth();
+    v13 = p1.getClipHeight();
+    if (this.ww <= 0) goto L148;
+    if (this.wh <= 0) goto L148;
+    p1.setClip(this.wx, this.wy, this.ww, this.wh);
+  L148:
+    v14 = (this.wy + v6);
+    v15 = p2;
+  L160:
+    if (v15 >= this.lines.length) goto L215;
+    if (v15 >= (p2 + v9)) goto L215;
+    this.drawOutlined(p1, this.lines[v15], this.wx, v14, 0, this.wstyle);
+    v14 = (v14 + v5);
+    v15 += 1;
+    goto L160;
+  L215:
+    p1.setClip(v10, v11, v12, v13);
+    goto L247;
+  L230:
+    v16 = <exception>;
+    p1.setClip(v10, v11, v12, v13);
+    throw v16;
+  L247:
+    return;
+}
+
+void enqueue(int p1, int p2, int p3, String p4, int p5) {   // enqueue(IIILjava/lang/String;I)V
+    if (p4 != null) goto L9;
+    p4 = "";
+  L9:
+    p4 = this.cleanInline(p4);
+    if (this.qCount < 96) goto L27;
+    return;
+  L27:
+    this.qText[this.qCount] = p4;
+    this.qX[this.qCount] = p1;
+    this.qY[this.qCount] = p2;
+    this.qAlign[this.qCount] = p3;
+    this.qStyle[this.qCount] = p5;
+    this.qCount = (this.qCount + 1);
+    return;
+}
+
+String lookupShort(int p1) {   // lookupShort(I)Ljava/lang/String;
+    if (p1 < 0) goto L20;
+    if (p1 >= this.shortText.length) goto L20;
+    return this.shortText[p1];
+  L20:
+    if (p1 < 0) goto L40;
+    if (p1 >= this.helpText.length) goto L40;
+    return this.helpText[p1];
+  L40:
+    return "";
+}
+
+String lookupLong(int p1) {   // lookupLong(I)Ljava/lang/String;
+    if (p1 < 71) goto L43;
+    v2 = ((p1 - 71) + this.sceneBase);
+    if (v2 < 0) goto L43;
+    if (this.sceneText == null) goto L43;
+    if (v2 >= this.sceneText.length) goto L43;
+    return this.sceneText[v2];
+  L43:
+    if (p1 < 0) goto L63;
+    if (p1 >= this.helpText.length) goto L63;
+    return this.helpText[p1];
+  L63:
+    if (p1 < 0) goto L90;
+    if (this.sceneText == null) goto L90;
+    if (p1 >= this.sceneText.length) goto L90;
+    return this.sceneText[p1];
+  L90:
+    return "";
+}
+
+static int sceneBaseFor(int p0) {   // sceneBaseFor(I)I
+    t1 = new int[76];
+    t2 = t1;
+    t1[0] = 0;
+    t3 = t2;
+    t4 = t3;
+    t3[1] = 3;
+    t5 = t4;
+    t6 = t5;
+    t5[2] = 15;
+    t7 = t6;
+    t8 = t7;
+    t7[3] = 18;
+    t9 = t8;
+    t10 = t9;
+    t9[4] = 20;
+    t11 = t10;
+    t12 = t11;
+    t11[5] = 22;
+    t13 = t12;
+    t14 = t13;
+    t13[6] = 24;
+    t15 = t14;
+    t16 = t15;
+    t15[7] = 26;
+    t17 = t16;
+    t18 = t17;
+    t17[8] = 28;
+    t19 = t18;
+    t20 = t19;
+    t19[9] = 29;
+    t21 = t20;
+    t22 = t21;
+    t21[10] = 30;
+    t23 = t22;
+    t24 = t23;
+    t23[11] = 31;
+    t25 = t24;
+    t26 = t25;
+    t25[12] = 33;
+    t27 = t26;
+    t28 = t27;
+    t27[13] = 34;
+    t29 = t28;
+    t30 = t29;
+    t29[14] = 35;
+    t31 = t30;
+    t32 = t31;
+    t31[15] = 36;
+    t33 = t32;
+    t34 = t33;
+    t33[16] = 44;
+    t35 = t34;
+    t36 = t35;
+    t35[17] = 45;
+    t37 = t36;
+    t38 = t37;
+    t37[18] = 46;
+    t39 = t38;
+    t40 = t39;
+    t39[19] = 57;
+    t41 = t40;
+    t42 = t41;
+    t41[20] = 58;
+    t43 = t42;
+    t44 = t43;
+    t43[21] = 59;
+    t45 = t44;
+    t46 = t45;
+    t45[22] = 62;
+    t47 = t46;
+    t48 = t47;
+    t47[23] = 64;
+    t49 = t48;
+    t50 = t49;
+    t49[24] = 65;
+    t51 = t50;
+    t52 = t51;
+    t51[25] = 67;
+    t53 = t52;
+    t54 = t53;
+    t53[26] = 68;
+    t55 = t54;
+    t56 = t55;
+    t55[27] = 70;
+    t57 = t56;
+    t58 = t57;
+    t57[28] = 72;
+    t59 = t58;
+    t60 = t59;
+    t59[29] = 77;
+    t61 = t60;
+    t62 = t61;
+    t61[30] = 81;
+    t63 = t62;
+    t64 = t63;
+    t63[31] = 84;
+    t65 = t64;
+    t66 = t65;
+    t65[32] = 85;
+    t67 = t66;
+    t68 = t67;
+    t67[33] = 86;
+    t69 = t68;
+    t70 = t69;
+    t69[34] = 97;
+    t71 = t70;
+    t72 = t71;
+    t71[35] = 102;
+    t73 = t72;
+    t74 = t73;
+    t73[36] = 108;
+    t75 = t74;
+    t76 = t75;
+    t75[37] = 109;
+    t77 = t76;
+    t78 = t77;
+    t77[38] = 111;
+    t79 = t78;
+    t80 = t79;
+    t79[39] = 116;
+    t81 = t80;
+    t82 = t81;
+    t81[40] = 117;
+    t83 = t82;
+    t84 = t83;
+    t83[41] = 119;
+    t85 = t84;
+    t86 = t85;
+    t85[42] = 123;
+    t87 = t86;
+    t88 = t87;
+    t87[43] = 128;
+    t89 = t88;
+    t90 = t89;
+    t89[44] = 137;
+    t91 = t90;
+    t92 = t91;
+    t91[45] = 143;
+    t93 = t92;
+    t94 = t93;
+    t93[46] = 145;
+    t95 = t94;
+    t96 = t95;
+    t95[47] = 148;
+    t97 = t96;
+    t98 = t97;
+    t97[48] = 149;
+    t99 = t98;
+    t100 = t99;
+    t99[49] = 165;
+    t101 = t100;
+    t102 = t101;
+    t101[50] = 167;
+    t103 = t102;
+    t104 = t103;
+    t103[51] = 181;
+    t105 = t104;
+    t106 = t105;
+    t105[52] = 184;
+    t107 = t106;
+    t108 = t107;
+    t107[53] = 190;
+    t109 = t108;
+    t110 = t109;
+    t109[54] = 197;
+    t111 = t110;
+    t112 = t111;
+    t111[55] = 203;
+    t113 = t112;
+    t114 = t113;
+    t113[56] = 204;
+    t115 = t114;
+    t116 = t115;
+    t115[57] = 207;
+    t117 = t116;
+    t118 = t117;
+    t117[58] = 208;
+    t119 = t118;
+    t120 = t119;
+    t119[59] = 211;
+    t121 = t120;
+    t122 = t121;
+    t121[60] = 212;
+    t123 = t122;
+    t124 = t123;
+    t123[61] = 216;
+    t125 = t124;
+    t126 = t125;
+    t125[62] = 219;
+    t127 = t126;
+    t128 = t127;
+    t127[63] = 222;
+    t129 = t128;
+    t130 = t129;
+    t129[64] = 223;
+    t131 = t130;
+    t132 = t131;
+    t131[65] = 224;
+    t133 = t132;
+    t134 = t133;
+    t133[66] = 225;
+    t135 = t134;
+    t136 = t135;
+    t135[67] = 226;
+    t137 = t136;
+    t138 = t137;
+    t137[68] = 227;
+    t139 = t138;
+    t140 = t139;
+    t139[69] = 228;
+    t141 = t140;
+    t142 = t141;
+    t141[70] = 229;
+    t143 = t142;
+    t144 = t143;
+    t143[71] = 230;
+    t145 = t144;
+    t146 = t145;
+    t145[72] = 231;
+    t147 = t146;
+    t148 = t147;
+    t147[73] = 232;
+    t149 = t148;
+    t150 = t149;
+    t149[74] = 233;
+    t151 = t150;
+    t152 = t151;
+    t151[75] = 234;
+    v1 = t152;
+    if (p0 >= 0) goto L492;
+    return 0;
+  L492:
+    if (p0 < v1.length) goto L505;
+    return v1[(v1.length - 1)];
+  L505:
+    return v1[p0];
+}
+
+String[] loadParts(String p1) {   // loadParts(Ljava/lang/String;)[Ljava/lang/String;
+    // try [L0..L17) catch java/lang/Exception -> L74
+    // try [L18..L73) catch java/lang/Exception -> L74
+    v2 = this.getClass().getResourceAsStream(p1);
+    if (v2 != null) goto L18;
+    return new String[0];
+  L18:
+    v3 = new ByteArrayOutputStream();
+    v4 = new byte[512];
+  L33:
+    t2 = v2.read(v4);
+    t3 = t2;
+    v5 = t2;
+    if (t3 <= 0) goto L57;
+    v3.write(v4, 0, v5);
+    goto L33;
+  L57:
+    v2.close();
+    return c.split(c.decodeUtf8(v3.toByteArray()), 124);
+  L74:
+    v2 = <exception>;
+    return new String[0];
+}
+
+static String decodeUtf8(byte[] p0) {   // decodeUtf8([B)Ljava/lang/String;
+    v1 = new char[p0.length];
+    v2 = 0;
+    v3 = 0;
+  L9:
+    if (v3 >= p0.length) goto L177;
+    t1 = v3;
+    v3 += 1;
+    v4 = (p0[t1] & 255);
+    if (v4 >= 128) goto L47;
+    t2 = v2;
+    v2 += 1;
+    v1[t2] = (char)v4;
+    goto L174;
+  L47:
+    if ((v4 & 224) != 192) goto L97;
+    if (v3 >= p0.length) goto L97;
+    t3 = v3;
+    v3 += 1;
+    v5 = (p0[t3] & 63);
+    t4 = v2;
+    v2 += 1;
+    v1[t4] = (char)(((v4 & 31) << 6) | v5);
+    goto L174;
+  L97:
+    if ((v4 & 240) != 224) goto L166;
+    if ((v3 + 1) >= p0.length) goto L166;
+    t5 = v3;
+    v3 += 1;
+    v5 = (p0[t5] & 63);
+    t6 = v3;
+    v3 += 1;
+    v6 = (p0[t6] & 63);
+    t7 = v2;
+    v2 += 1;
+    v1[t7] = (char)((((v4 & 15) << 12) | (v5 << 6)) | v6);
+    goto L174;
+  L166:
+    t8 = v2;
+    v2 += 1;
+    v1[t8] = 63;
+  L174:
+    goto L9;
+  L177:
+    return new String(v1, 0, v2);
+}
+
+static String[] split(String p0, char p1) {   // split(Ljava/lang/String;C)[Ljava/lang/String;
+    v2 = 1;
+    v3 = 0;
+  L4:
+    if (v3 >= p0.length()) goto L30;
+    if (p0.charAt(v3) != p1) goto L24;
+    v2 += 1;
+  L24:
+    v3 += 1;
+    goto L4;
+  L30:
+    v3 = new String[v2];
+    v4 = 0;
+    v5 = 0;
+    v6 = 0;
+  L44:
+    if (v6 >= p0.length()) goto L90;
+    if (p0.charAt(v6) != p1) goto L84;
+    t1 = v5;
+    v5 += 1;
+    v3[t1] = p0.substring(v4, v6);
+    v4 = (v6 + 1);
+  L84:
+    v6 += 1;
+    goto L44;
+  L90:
+    v3[v5] = p0.substring(v4);
+    return v3;
+}
+
+void prepareFont(Graphics p1) {   // prepareFont(Ljavax/microedition/lcdui/Graphics;)V
+    // try [L0..L11) catch java/lang/Exception -> L14
+    p1.setFont(Font.getFont(0, 0, 8));
+    goto L15;
+  L14:
+    v2 = <exception>;
+  L15:
+    return;
+}
+
+int textWidth(String p1) {   // textWidth(Ljava/lang/String;)I
+    // try [L0..L11) catch java/lang/Exception -> L12
+    return Font.getFont(0, 0, 8).stringWidth(p1);
+  L12:
+    v2 = <exception>;
+    return (p1.length() * 6);
+}
+
+void drawOutlined(Graphics p1, String p2, int p3, int p4, int p5, int p6) {   // drawOutlined(Ljavax/microedition/lcdui/Graphics;Ljava/lang/String;IIII)V
+    if (p2 == null) goto L11;
+    if (p2.length() != 0) goto L12;
+  L11:
+    return;
+  L12:
+    v7 = p1.getFont();
+    v8 = v7.stringWidth(p2);
+    v9 = (p3 - ((v8 * p5) / 2));
+    p1.setColor(0);
+    p1.drawString(p2, (v9 - 1), p4, 20);
+    p1.drawString(p2, (v9 + 1), p4, 20);
+    p1.drawString(p2, v9, (p4 - 1), 20);
+    p1.drawString(p2, v9, (p4 + 1), 20);
+    if (p6 != 1) goto L109;
+    p1.setColor(16776960);
+    goto L130;
+  L109:
+    if (p6 != 2) goto L124;
+    p1.setColor(16744448);
+    goto L130;
+  L124:
+    p1.setColor(16777215);
+  L130:
+    p1.drawString(p2, v9, p4, 20);
+    return;
+}
+
+String cleanInline(String p1) {   // cleanInline(Ljava/lang/String;)Ljava/lang/String;
+    v2 = new StringBuffer();
+    v3 = 0;
+  L10:
+    if (v3 >= p1.length()) goto L69;
+    v4 = p1.charAt(v3);
+    if (v4 < 32) goto L49;
+    if (v4 == 38) goto L49;
+    v2.append(v4);
+    goto L63;
+  L49:
+    if (v4 != 38) goto L63;
+    v2.append(32);
+  L63:
+    v3 += 1;
+    goto L10;
+  L69:
+    return v2.toString();
+}
+
+String[] wrapText(String p1, int p2) {   // wrapText(Ljava/lang/String;I)[Ljava/lang/String;
+    p1 = c.normalizeLong(p1);
+    v3 = new String[160];
+    v4 = 0;
+    v5 = 0;
+  L18:
+    if (v5 > p1.length()) goto L112;
+    if (v4 >= 160) goto L112;
+    v6 = c.indexOf(p1, 10, v5);
+    if (v6 >= 0) goto L56;
+    v6 = p1.length();
+  L56:
+    v4 = this.wrapPara(p1.substring(v5, v6), p2, v3, v4);
+    if (v6 != p1.length()) goto L86;
+    goto L112;
+  L86:
+    if (v4 >= 160) goto L103;
+    t1 = v4;
+    v4 += 1;
+    v3[t1] = "";
+  L103:
+    v5 = (v6 + 1);
+    goto L18;
+  L112:
+    v6 = new String[v4];
+    v7 = 0;
+  L122:
+    if (v7 >= v4) goto L144;
+    v6[v7] = v3[v7];
+    v7 += 1;
+    goto L122;
+  L144:
+    return v6;
+}
+
+int wrapPara(String p1, int p2, String[] p3, int p4) {   // wrapPara(Ljava/lang/String;I[Ljava/lang/String;I)I
+    p1 = c.trim(p1);
+    if (p1.length() != 0) goto L32;
+    if (p4 >= 160) goto L29;
+    t1 = p4;
+    p4 += 1;
+    p3[t1] = "";
+  L29:
+    return p4;
+  L32:
+    v5 = Font.getFont(0, 0, 8);
+    v6 = new StringBuffer();
+    v7 = 0;
+  L53:
+    if (v7 >= p1.length()) goto L293;
+    if (p4 >= 160) goto L293;
+  L70:
+    if (v7 >= p1.length()) goto L96;
+    if (p1.charAt(v7) != 32) goto L96;
+    v7 += 1;
+    goto L70;
+  L96:
+    v8 = v7;
+  L100:
+    if (v8 >= p1.length()) goto L126;
+    if (p1.charAt(v8) == 32) goto L126;
+    v8 += 1;
+    goto L100;
+  L126:
+    v9 = p1.substring(v7, v8);
+    if (v6.length() != 0) goto L151;
+    v10 = v9;
+    goto L194;
+  L151:
+    v11 = new StringBuffer();
+    v11.append(v6.toString());
+    v11.append(32);
+    v11.append(v9);
+    v10 = v11.toString();
+  L194:
+    if (v6.length() <= 0) goto L234;
+    if (v5.stringWidth(v10) <= p2) goto L234;
+    t4 = p4;
+    p4 += 1;
+    p3[t4] = v6.toString();
+    v6.setLength(0);
+    goto L262;
+  L234:
+    if (v6.length() <= 0) goto L250;
+    v6.append(32);
+  L250:
+    v6.append(v9);
+    v7 = v8;
+  L262:
+    if (v6.length() != 0) goto L290;
+    if (v9.length() <= 0) goto L290;
+    v6.append(v9);
+    v7 = v8;
+  L290:
+    goto L53;
+  L293:
+    if (v6.length() <= 0) goto L321;
+    if (p4 >= 160) goto L321;
+    t5 = p4;
+    p4 += 1;
+    p3[t5] = v6.toString();
+  L321:
+    return p4;
+}
+
+static String normalizeLong(String p0) {   // normalizeLong(Ljava/lang/String;)Ljava/lang/String;
+    v1 = new StringBuffer();
+    v2 = 0;
+  L10:
+    if (v2 >= p0.length()) goto L68;
+    v3 = p0.charAt(v2);
+    if (v3 != 38) goto L40;
+    v1.append(10);
+    goto L62;
+  L40:
+    if (v3 < 32) goto L55;
+    v1.append(v3);
+    goto L62;
+  L55:
+    v1.append(32);
+  L62:
+    v2 += 1;
+    goto L10;
+  L68:
+    return v1.toString();
+}
+
+static int indexOf(String p0, char p1, int p2) {   // indexOf(Ljava/lang/String;CI)I
+    v3 = p2;
+  L2:
+    if (v3 >= p0.length()) goto L27;
+    if (p0.charAt(v3) != p1) goto L21;
+    return v3;
+  L21:
+    v3 += 1;
+    goto L2;
+  L27:
+    return -1;
+}
+
+static String trim(String p0) {   // trim(Ljava/lang/String;)Ljava/lang/String;
+    v1 = 0;
+    v2 = p0.length();
+  L7:
+    if (v1 >= v2) goto L28;
+    if (p0.charAt(v1) > 32) goto L28;
+    v1 += 1;
+    goto L7;
+  L28:
+    if (v2 <= v1) goto L51;
+    if (p0.charAt((v2 - 1)) > 32) goto L51;
+    v2 -= 1;
+    goto L28;
+  L51:
+    return p0.substring(v1, v2);
+}

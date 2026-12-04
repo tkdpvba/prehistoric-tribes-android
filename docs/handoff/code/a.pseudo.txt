@@ -1,0 +1,106 @@
+// === class a extends java/lang/Object ===
+// goto-style pseudo code generated from bytecode: L<n> labels are bytecode offsets;
+// s<k>/t<k> are stack temporaries; p<k>/v<k> are parameters/locals (JVM slot numbers).
+
+field VolumeControl a;
+field Player a;
+
+void <init>(String p1) {   // <init>(Ljava/lang/String;)V
+    // try [L4..L61) catch java/lang/Exception -> L62
+    super.<init>();
+    v2 = new ByteArrayInputStream(f.w:[B, f.f:[S[f.f:B], f.e:[S[f.f:B]);
+    this.a:Ljavax/microedition/media/Player; = Manager.createPlayer(v2, p1);
+    v2.close();
+    this.a:Ljavax/microedition/media/Player;.realize();
+    this.a:Ljavax/microedition/media/Player;.addPlayerListener(this);
+    return;
+  L62:
+    <exception>;
+    return;
+}
+
+void c() {   // c()V
+    // try [L0..L7) catch java/lang/Exception -> L71
+    // try [L8..L70) catch java/lang/Exception -> L71
+    if (this.a:Ljavax/microedition/media/Player; != null) goto L8;
+    return;
+  L8:
+    if (this.a:Ljavax/microedition/media/Player;.getState() != 300) goto L27;
+    this.a/*()V*/();
+  L27:
+    if (this.a:Ljavax/microedition/media/Player;.getState() == 400) goto L70;
+    this.a:Ljavax/microedition/media/Player;.getState();
+    this.a:Ljavax/microedition/media/Player;.prefetch();
+    this.a:Ljavax/microedition/media/Player;.start();
+  L70:
+    return;
+  L71:
+    <exception>;
+    return;
+}
+
+void a() {   // a()V
+    // try [L0..L7) catch java/lang/Exception -> L44
+    // try [L8..L43) catch java/lang/Exception -> L44
+    if (this.a:Ljavax/microedition/media/Player; != null) goto L8;
+    return;
+  L8:
+    if (this.a:Ljavax/microedition/media/Player;.getState() != 400) goto L43;
+    this.a:Ljavax/microedition/media/Player;.setMediaTime(0L);
+    this.a:Ljavax/microedition/media/Player;.stop();
+  L43:
+    return;
+  L44:
+    <exception>;
+    return;
+}
+
+int a() {   // a()I
+    if (this.a:Ljavax/microedition/media/Player; != null) goto L9;
+    return -1;
+  L9:
+    return this.a:Ljavax/microedition/media/Player;.getState();
+}
+
+void b() {   // b()V
+    if (this.a:Ljavax/microedition/media/Player; != null) goto L8;
+    return;
+  L8:
+    if (this.a:Ljavax/microedition/media/Player;.getState() == 0) goto L29;
+    this.a:Ljavax/microedition/media/Player;.close();
+  L29:
+    return;
+}
+
+void a(int p1) {   // a(I)V
+    // try [L0..L7) catch java/lang/Exception -> L71
+    // try [L8..L70) catch java/lang/Exception -> L71
+    if (this.a:Ljavax/microedition/media/Player; != null) goto L8;
+    return;
+  L8:
+    this.a:Ljavax/microedition/media/control/VolumeControl; = ((VolumeControl)this.a:Ljavax/microedition/media/Player;.getControl("VolumeControl"));
+    if (p1 != 0) goto L37;
+    this.a/*()V*/();
+    goto L72;
+  L37:
+    this.a:Ljavax/microedition/media/control/VolumeControl;.setLevel((p1 * 20));
+    if (this.a:Ljavax/microedition/media/Player;.getState() == 400) goto L70;
+    this.c();
+  L70:
+    return;
+  L71:
+    <exception>;
+  L72:
+    return;
+}
+
+void playerUpdate(Player p1, String p2, Object p3) {   // playerUpdate(Ljavax/microedition/media/Player;Ljava/lang/String;Ljava/lang/Object;)V
+    if (p2.equals("deviceUnavailable") == 0) goto L17;
+    this.a/*()V*/();
+    System.currentTimeMillis();
+  L17:
+    if (p2.equals("deviceAvailable") == 0) goto L30;
+    this.c();
+  L30:
+    return;
+}

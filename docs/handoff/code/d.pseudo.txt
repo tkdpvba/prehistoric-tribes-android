@@ -1,0 +1,47 @@
+// === class d extends javax/microedition/lcdui/Canvas ===
+// goto-style pseudo code generated from bytecode: L<n> labels are bytecode offsets;
+// s<k>/t<k> are stack temporaries; p<k>/v<k> are parameters/locals (JVM slot numbers).
+
+field byte a;
+field boolean a;
+
+void <init>(tribes p1) {   // <init>(Ltribes;)V
+    super.<init>();
+    this.a:B = 0;
+    this.setFullScreenMode(1);
+    return;
+}
+
+void paint(Graphics p1) {   // paint(Ljavax/microedition/lcdui/Graphics;)V
+    p1.drawImage(f.a:[Ljavax/microedition/lcdui/Image;[0], 0, 0, 0);
+    return;
+}
+
+void a() {   // a()V
+    // try [L39..L99) catch java/lang/Exception -> L102
+    if (this.a:Z != 0) goto L39;
+    this.a:Z = 1;
+    f.a:[Ljavax/microedition/lcdui/Image;[0] = Image.createImage(350, 272);
+    f.a:[Ljavax/microedition/lcdui/Graphics;[0] = f.a:[Ljavax/microedition/lcdui/Image;[0].getGraphics();
+  L39:
+    if (this.a:B >= 4) goto L99;
+    f.a:[Ljavax/microedition/lcdui/Graphics;[0].setColor(16777215);
+    d.b();
+    f.a:[Ljavax/microedition/lcdui/Graphics;[0].drawImage(Image.createImage(new StringBuffer().append("/l").append(this.a:B).toString()), 160, 120, 3);
+  L99:
+    goto L103;
+  L102:
+    <exception>;
+  L103:
+    this.repaint();
+    return;
+}
+
+static void b() {   // b()V
+    f.a:[Ljavax/microedition/lcdui/Graphics;[0].fillRect(0, 0, 320, 241);
+    return;
+}
+
+void keyPressed(int p1) {   // keyPressed(I)V
+    return;
+}

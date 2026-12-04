@@ -1,0 +1,145 @@
+package vn.bolac.host;
+
+import java.util.ArrayDeque;
+import javax.microedition.lcdui.Canvas;
+import javax.microedition.lcdui.Displayable;
+import javax.microedition.lcdui.Graphics;
+import javax.microedition.lcdui.Image;
+import javax.microedition.midlet.MIDlet;
+
+/**
+ * Trạng thái chung của lớp tương thích: kích thước màn hình logic, màn hình đang hiển thị
+ * và một luồng sự kiện duy nhất (vẽ + phím), giống mô hình luồng của MIDP.
+ */
+public final class Runtime2d {
+    public static volatile Host host;
+    private static volatile int width = 320;
+    private static volatile int height = 240;
+
+    private static final Object lock = new Object();
+    private static final ArrayDeque<Runnable> queue = new ArrayDeque<Runnable>();
+    private static volatile Displayable current;
+    private static boolean repaintPending;
+    private static volatile boolean running;
+    private static volatile boolean paused;
+    private static Thread eventThread;
+    private static Image screen;
+    private static MIDlet midlet;
+    private static volatile Throwable lastError;
+
+    private Runtime2d() {}
+
+    public static void start(Host h, String midletClass, int w, int h2) throws Exception {
+        host = h;
+        width = w;
+        height = h2;
+        screen = Image.createImage(w, h2);
+        running = true;
+        paused = false;
+        eventThread = new Thread(new Runnable() {
+            @Override public void run() { eventLoop(); }
+        }, "midp-events");
+        eventThread.start();
+        midlet = (MIDlet) Class.forName(midletClass).getDeclaredConstructor().newInstance();
+        post(new Runnable() {
+            @Override public void run() { midlet.hostStart(); }
+        });
+    }
+
+    public static int width() { return width; }
+    public static int height() { return height; }
+    public static Displayable current() { return current; }
+    public static MIDlet midlet() { return midlet; }
+    public static Throwable lastError() { return lastError; }
+
+    public static void setCurrent(Displayable d) {
+        current = d;
+        requestRepaint(d);
+    }
+
+    public static void requestRepaint(Displayable d) {
+        synchronized (lock) {
+            if (d != current) return;
+            repaintPending = true;
+            lock.notifyAll();
+        }
+    }
+
+    public static void post(Runnable r) {
+        synchronized (lock) {
+            queue.add(r);
+            lock.notifyAll();
+        }
+    }
+
+    public static void key(final int code, final boolean down) {
+        post(new Runnable() {
+            @Override public void run() {
+                Displayable d = current;
+                if (d instanceof Canvas) ((Canvas) d).hostKey(code, down);
+            }
+        });
+    }
+
+    public static void pause() {
+        post(new Runnable() {
+            @Override public void run() {
+                if (midlet != null) midlet.hostPause();
+                synchronized (lock) { paused = true; }
+            }
+        });
+    }
+
+    public static void resume() {
+        synchronized (lock) {
+            if (!paused) return;
+            paused = false;
+            lock.notifyAll();
+        }
+        post(new Runnable() {
+            @Override public void run() {
+                if (midlet != null) midlet.hostStart();
+                requestRepaint(current);
+            }
+        });
+    }
+
+    public static void stop() {
+        running = false;
+        synchronized (lock) { lock.notifyAll(); }
+    }
+
+    private static void eventLoop() {
+        while (running) {
+            Runnable task;
+            boolean paint = false;
+            synchronized (lock) {
+                while (running && queue.isEmpty() && !(repaintPending && !paused)) {
+                    try { lock.wait(); } catch (InterruptedException e) { return; }
+                }
+                task = queue.poll();
+                if (task == null && repaintPending && !paused) {
+                    repaintPending = false;
+                    paint = true;
+                }
+            }
+            try {
+                if (task != null) task.run();
+                else if (paint) paintNow();
+            } catch (Throwable t) {
+                lastError = t;
+                t.printStackTrace();
+            }
+        }
+    }
+
+    private static void paintNow() {
+        Displayable d = current;
+        if (!(d instanceof Canvas)) return;
+        Graphics g = screen.getGraphics();
+        ((Canvas) d).hostPaint(g);
+        Layout.afterPaint(screen);
+        Touch.presented(screen.hostPixels());
+        host.present(screen.hostPixels(), width, height);
+    }
+}

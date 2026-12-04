@@ -1,0 +1,1129 @@
+{
+ "note": "tables indexed by the current map slot f.q (0..11). tables[rec].values[slot]. slot->map file in maps.json. Meaning of each table: see evidence lines (mostly campaign/tutorial script: start stock, goals, scripted events).",
+ "slot_to_file": [
+  [
+   0,
+   0
+  ],
+  [
+   1,
+   0
+  ],
+  [
+   2,
+   1
+  ],
+  [
+   3,
+   2
+  ],
+  [
+   4,
+   3
+  ],
+  [
+   5,
+   4
+  ],
+  [
+   6,
+   4
+  ],
+  [
+   7,
+   5
+  ],
+  [
+   8,
+   6
+  ],
+  [
+   9,
+   7
+  ],
+  [
+   10,
+   8
+  ],
+  [
+   11,
+   9
+  ]
+ ],
+ "tables": {
+  "201": {
+   "values": [
+    0,
+    1,
+    2,
+    5,
+    11,
+    15,
+    17,
+    19,
+    21,
+    23,
+    25,
+    27
+   ],
+   "methods": [
+    "b.e(Z)V"
+   ],
+   "evidence": [
+    "b.pseudo.txt:7559  this.w:I = (this.b:[B[(this.a:[S[201] + this.a:Lf;.q:B)] + this.a:[B[(9469 + this.v:I)]);"
+   ]
+  },
+  "202": {
+   "values": [
+    1,
+    1,
+    3,
+    0,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    1
+   ],
+   "methods": [
+    "b.h()V",
+    "b.l(I)V"
+   ],
+   "evidence": [
+    "b.pseudo.txt:6154  if (this.a:[B[(9469 + p1)] >= this.b:[B[(this.a:[S[202] + this.a:Lf;.q:B)]) goto L340;",
+    "b.pseudo.txt:7283  if (this.b:[B[(this.a:[S[202] + this.a:Lf;.q:B)] <= 0) goto L604;"
+   ]
+  },
+  "203": {
+   "values": [
+    8,
+    8,
+    8,
+    1,
+    5,
+    4,
+    4,
+    7,
+    6,
+    5,
+    5,
+    4
+   ],
+   "methods": [
+    "b.e(Z)V"
+   ],
+   "evidence": [
+    "b.pseudo.txt:7560  this.B:I = this.b:[B[(this.a:[S[203] + this.a:Lf;.q:B)];"
+   ]
+  },
+  "204": {
+   "values": [
+    40,
+    40,
+    35,
+    100,
+    25,
+    35,
+    30,
+    30,
+    30,
+    30,
+    30,
+    40
+   ],
+   "methods": [
+    "b.h()V"
+   ],
+   "evidence": [
+    "b.pseudo.txt:7284  if ((this.a:Lf;.c:I % (this.b:[B[(this.a:[S[204] + this.a:Lf;.q:B)] * 40)) != 10) goto L604;"
+   ]
+  },
+  "205": {
+   "values": [
+    2,
+    3,
+    3,
+    0,
+    6,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3
+   ],
+   "methods": [
+    "b.h()V"
+   ],
+   "evidence": [
+    "b.pseudo.txt:7292  if (t2[t3] < this.b:[B[(this.a:[S[205] + this.a:Lf;.q:B)]) goto L238;",
+    "b.pseudo.txt:7296  if (this.a:Lf;.t:[B[this.u:I] >= this.b:[B[(this.a:[S[205] + this.a:Lf;.q:B)]) goto L225;"
+   ]
+  },
+  "214": {
+   "values": [
+    40,
+    40,
+    30,
+    10,
+    45,
+    30,
+    25,
+    30,
+    30,
+    30,
+    30,
+    28
+   ],
+   "methods": [
+    "b.as()V"
+   ],
+   "evidence": [
+    "b.pseudo.txt:8713  this.aQ = ((this.b:[B[(this.a:[S[214] + this.a:Lf;.q:B)] - (this.b:[B[(this.a:[S[215] + this.a:Lf;.q:B)] * this.a:Lf;.b:B)) * 100);"
+   ]
+  },
+  "215": {
+   "values": [
+    10,
+    10,
+    5,
+    0,
+    7,
+    5,
+    5,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "methods": [
+    "b.as()V"
+   ],
+   "evidence": [
+    "b.pseudo.txt:8713  this.aQ = ((this.b:[B[(this.a:[S[214] + this.a:Lf;.q:B)] - (this.b:[B[(this.a:[S[215] + this.a:Lf;.q:B)] * this.a:Lf;.b:B)) * 100);"
+   ]
+  },
+  "216": {
+   "values": [
+    16,
+    0,
+    50,
+    100,
+    60,
+    60,
+    15,
+    60,
+    60,
+    60,
+    60,
+    60
+   ],
+   "methods": [
+    "b.aq()V"
+   ],
+   "evidence": [
+    "b.pseudo.txt:8553  this.A:I = (this.b:[B[(this.a:[S[216] + this.a:Lf;.q:B)] * 500);"
+   ]
+  },
+  "217": {
+   "values": [
+    3,
+    0,
+    0,
+    9,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "methods": [
+    "b.as()V"
+   ],
+   "evidence": [
+    "b.pseudo.txt:8716  if (this.f:B < this.b:[B[(this.a:[S[217] + this.a:Lf;.q:B)]) goto L891;"
+   ]
+  },
+  "220": {
+   "values": [
+    0,
+    9,
+    14,
+    0,
+    16,
+    19,
+    29,
+    25,
+    20,
+    24,
+    21,
+    19
+   ],
+   "methods": [
+    "b.aq()V"
+   ],
+   "evidence": [
+    "b.pseudo.txt:8552  this.M:B = this.b:[B[(this.a:[S[220] + this.a:Lf;.q:B)];"
+   ]
+  },
+  "233": {
+   "values": [
+    24,
+    44,
+    52,
+    58,
+    47,
+    35,
+    68,
+    29,
+    24,
+    26,
+    20,
+    41
+   ],
+   "methods": [
+    "b.at()V",
+    "b.au()V",
+    "b.av()V"
+   ],
+   "evidence": [
+    "b.pseudo.txt:8845  this.a:[B[(3131 + this.v:I)] = this.b:[B[(this.a:[S[233] + this.a:Lf;.q:B)];",
+    "b.pseudo.txt:8907  this.C:I = (this.a:[B[(0 + this.v:I)] - this.b:[B[(this.a:[S[233] + this.a:Lf;.q:B)]);"
+   ]
+  },
+  "234": {
+   "values": [
+    28,
+    36,
+    20,
+    17,
+    27,
+    27,
+    34,
+    41,
+    21,
+    15,
+    19,
+    25
+   ],
+   "methods": [
+    "b.at()V",
+    "b.au()V",
+    "b.av()V"
+   ],
+   "evidence": [
+    "b.pseudo.txt:8846  this.a:[B[(3232 + this.v:I)] = this.b:[B[(this.a:[S[234] + this.a:Lf;.q:B)];",
+    "b.pseudo.txt:8908  this.D:I = (this.a:[B[(101 + this.v:I)] - this.b:[B[(this.a:[S[234] + this.a:Lf;.q:B)]);"
+   ]
+  },
+  "235": {
+   "values": [
+    1,
+    1,
+    4,
+    0,
+    3,
+    3,
+    3,
+    2,
+    4,
+    4,
+    3,
+    3
+   ],
+   "methods": [
+    "b.av()V"
+   ],
+   "evidence": [
+    "b.pseudo.txt:9016  this.N:B = (byte)this.a:Lf;.a/*(II)I*/(65535, this.b:[B[(this.a:[S[235] + this.a:Lf;.q:B)]);"
+   ]
+  },
+  "241": {
+   "values": [
+    100,
+    100,
+    70,
+    10,
+    60,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50
+   ],
+   "methods": [
+    "b.ar()V"
+   ],
+   "evidence": [
+    "b.pseudo.txt:8674  if ((this.a:Lf;.c:I % (this.b:[B[(this.a:[S[241] + this.a:Lf;.q:B)] * 10)) == 0) goto L49;"
+   ]
+  },
+  "242": {
+   "values": [
+    0,
+    3,
+    4,
+    0,
+    5,
+    5,
+    6,
+    7,
+    6,
+    6,
+    6,
+    7
+   ],
+   "methods": [
+    "b.ae()V",
+    "b.at()V"
+   ],
+   "evidence": [
+    "b.pseudo.txt:7199  if (this.j:[B[((this.aL - (this.u:I * 50)) - 1)] >= this.b:[B[(this.a:[S[242] + this.a:Lf;.q:B)]) goto L776;",
+    "b.pseudo.txt:8805  if (this.aT >= this.b:[B[(this.a:[S[242] + this.a:Lf;.q:B)]) goto L130;"
+   ]
+  },
+  "247": {
+   "values": [
+    0,
+    0,
+    7,
+    16,
+    16,
+    29,
+    44,
+    63,
+    80,
+    96,
+    111,
+    125
+   ],
+   "methods": [
+    "b.ar()V"
+   ],
+   "evidence": [
+    "b.pseudo.txt:8677  this.aS = (this.b:[B[(this.a:[S[247] + this.a:Lf;.q:B)] & 255);",
+    "b.pseudo.txt:8679  if (this.aS >= (this.b:[B[((this.a:[S[247] + this.a:Lf;.q:B) + 1)] & 255)) goto L401;"
+   ]
+  },
+  "248": {
+   "values": [
+    0,
+    0,
+    1,
+    2,
+    3,
+    4,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+   ],
+   "methods": [
+    "f.aN()V",
+    "f.aq()V",
+    "f.au()V",
+    "f.c()Z"
+   ],
+   "evidence": [
+    "f.pseudo.txt:3289  s3 = this.a:[B[(this.a:[S[248] + this.q:B)];",
+    "f.pseudo.txt:6794  this.s:B = this.a:[B[(this.a:[S[248] + this.q:B)];"
+   ]
+  },
+  "262": {
+   "values": [
+    10,
+    27,
+    52,
+    35,
+    60,
+    67,
+    60,
+    70,
+    62,
+    65,
+    61,
+    60
+   ],
+   "methods": [
+    "f.aP()V"
+   ],
+   "evidence": [
+    "f.pseudo.txt:9060  v2 = this.a:[B[(this.a:[S[262] + this.q:B)];"
+   ]
+  },
+  "264": {
+   "values": [
+    100,
+    20,
+    20,
+    100,
+    20,
+    15,
+    20,
+    20,
+    20,
+    20,
+    20,
+    20
+   ],
+   "methods": [
+    "b.aq()V"
+   ],
+   "evidence": [
+    "b.pseudo.txt:8559  if ((this.a:Lf;.c:I % (this.b:[B[(this.a:[S[264] + this.a:Lf;.q:B)] * 50)) != 50) goto L751;"
+   ]
+  },
+  "268": {
+   "values": [
+    0,
+    2,
+    6,
+    0,
+    6,
+    10,
+    12,
+    6,
+    8,
+    8,
+    6,
+    5
+   ],
+   "methods": [
+    "b.aq()V"
+   ],
+   "evidence": [
+    "b.pseudo.txt:8598  if ((this.R:B & 63) >= this.b:[B[(this.a:[S[268] + this.a:Lf;.q:B)]) goto L738;"
+   ]
+  },
+  "269": {
+   "values": [
+    100,
+    100,
+    100,
+    100,
+    40,
+    30,
+    30,
+    30,
+    30,
+    30,
+    30,
+    30
+   ],
+   "methods": [
+    "b.aq()V"
+   ],
+   "evidence": [
+    "b.pseudo.txt:8630  if ((this.a:Lf;.c:I % (this.b:[B[(this.a:[S[269] + this.a:Lf;.q:B)] * 50)) != 50) goto L1086;"
+   ]
+  },
+  "270": {
+   "values": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    2,
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "methods": [
+    "b.aq()V"
+   ],
+   "evidence": [
+    "b.pseudo.txt:8641  if (this.aS >= this.b:[B[(this.a:[S[270] + this.a:Lf;.q:B)]) goto L1073;"
+   ]
+  },
+  "277": {
+   "values": [
+    255,
+    255,
+    20,
+    255,
+    15,
+    15,
+    10,
+    15,
+    15,
+    15,
+    15,
+    15
+   ],
+   "methods": [
+    "b.s()V"
+   ],
+   "evidence": [
+    "b.pseudo.txt:1762  if (this.a:Lf;.c:I != (this.b:[B[(this.a:[S[277] + this.a:Lf;.q:B)] * (1000 / (1 + (this.a:Lf;.b:B * 3))))) goto L113;"
+   ]
+  },
+  "278": {
+   "values": [
+    255,
+    255,
+    255,
+    255,
+    30,
+    25,
+    25,
+    30,
+    30,
+    30,
+    30,
+    30
+   ],
+   "methods": [
+    "b.s()V"
+   ],
+   "evidence": [
+    "b.pseudo.txt:1765  if (this.a:Lf;.c:I != (this.b:[B[(this.a:[S[278] + this.a:Lf;.q:B)] * (1000 / (1 + (this.a:Lf;.b:B * 3))))) goto L184;"
+   ]
+  },
+  "279": {
+   "values": [
+    2,
+    3,
+    2,
+    4,
+    3,
+    2,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3
+   ],
+   "methods": [
+    "b.ak()V"
+   ],
+   "evidence": [
+    "b.pseudo.txt:8005  if ((this.b:[B[(this.a:[S[279] + this.a:Lf;.q:B)] & 1) == 0) goto L59;",
+    "b.pseudo.txt:8012  if ((this.b:[B[(this.a:[S[279] + this.a:Lf;.q:B)] & 2) == 0) goto L127;"
+   ]
+  },
+  "291": {
+   "values": [
+    3,
+    5,
+    3,
+    6,
+    1,
+    1,
+    2,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "methods": [
+    "b.H()V",
+    "b.a(IIIB)V",
+    "b.v()Z"
+   ],
+   "evidence": [
+    "b.pseudo.txt:3937  if (this.f:B >= this.b:[B[(this.a:[S[291] + this.a:Lf;.q:B)]) goto L1392;",
+    "b.pseudo.txt:6133  if (this.f:B >= this.b:[B[(this.a:[S[291] + this.a:Lf;.q:B)]) goto L547;"
+   ]
+  }
+ },
+ "multi_stride_tables": {
+  "149": {
+   "length": 24,
+   "values": [
+    64,
+    48,
+    64,
+    48,
+    64,
+    80,
+    64,
+    64,
+    64,
+    96,
+    96,
+    96,
+    96,
+    96,
+    96,
+    64,
+    80,
+    80,
+    96,
+    48,
+    48,
+    96,
+    64,
+    64
+   ],
+   "methods": [
+    "f.aN()V"
+   ],
+   "evidence": [
+    "f.pseudo.txt:8908  t1 = (short)this.a:[B[(this.a:[S[149] + (this.q:B * 2))];",
+    "f.pseudo.txt:8912  t3 = (short)this.a:[B[((this.a:[S[149] + (this.q:B * 2)) + 1)];"
+   ]
+  },
+  "150": {
+   "length": 24,
+   "values": [
+    15,
+    5,
+    15,
+    5,
+    8,
+    69,
+    39,
+    61,
+    24,
+    86,
+    10,
+    87,
+    10,
+    87,
+    85,
+    44,
+    69,
+    71,
+    87,
+    24,
+    4,
+    83,
+    14,
+    44
+   ],
+   "methods": [
+    "f.aO()V"
+   ],
+   "evidence": [
+    "f.pseudo.txt:9038  t1 = (byte)(this.a:[B[(this.a:[S[150] + (this.q:B * 2))] - this.y:B);",
+    "f.pseudo.txt:9042  t3 = (byte)(this.a:[B[((this.a:[S[150] + (this.q:B * 2)) + 1)] - this.A:B);"
+   ]
+  },
+  "154": {
+   "length": 9,
+   "values": [
+    0,
+    0,
+    3,
+    4,
+    6,
+    8,
+    9,
+    10,
+    5
+   ],
+   "methods": [
+    "f.U()V",
+    "f.b(I)V"
+   ],
+   "evidence": [
+    "f.pseudo.txt:4423  this.o:B = (byte)(this.a:[B[(this.a:[S[154] + this.q:B)] + this.ak:B);",
+    "f.pseudo.txt:4734  this.o:B = this.a:[B[(this.a:[S[154] + 8)];"
+   ]
+  },
+  "263": {
+   "length": 264,
+   "values": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    50,
+    100,
+    100,
+    100,
+    100,
+    100,
+    0,
+    100,
+    0,
+    0,
+    0,
+    0,
+    40,
+    30,
+    30,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    50,
+    50,
+    50,
+    127,
+    10,
+    0,
+    10,
+    0,
+    0,
+    0,
+    0,
+    30,
+    20,
+    20,
+    0,
+    2,
+    0,
+    2,
+    0,
+    0,
+    0,
+    50,
+    100,
+    100,
+    100,
+    100,
+    100,
+    0,
+    100,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    50,
+    100,
+    100,
+    100,
+    100,
+    100,
+    0,
+    100,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    50,
+    100,
+    100,
+    100,
+    100,
+    100,
+    0,
+    100,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    50,
+    100,
+    100,
+    100,
+    100,
+    100,
+    0,
+    100,
+    0,
+    0,
+    0,
+    0,
+    10,
+    20,
+    10,
+    5,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    50,
+    100,
+    100,
+    100,
+    100,
+    100,
+    0,
+    100,
+    0,
+    0,
+    0,
+    0,
+    10,
+    20,
+    10,
+    5,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    50,
+    100,
+    100,
+    100,
+    100,
+    100,
+    0,
+    100,
+    0,
+    0,
+    0,
+    0,
+    10,
+    20,
+    10,
+    5,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    50,
+    100,
+    100,
+    100,
+    100,
+    100,
+    0,
+    100,
+    0,
+    0,
+    0,
+    0,
+    10,
+    20,
+    10,
+    5,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    50,
+    100,
+    100,
+    100,
+    100,
+    100,
+    0,
+    100,
+    0,
+    0,
+    0,
+    0,
+    10,
+    20,
+    10,
+    5,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    50,
+    100,
+    100,
+    100,
+    100,
+    100,
+    0,
+    100,
+    0,
+    0,
+    0
+   ],
+   "methods": [
+    "f.aP()V"
+   ],
+   "evidence": [
+    "f.pseudo.txt:9093  this.a:[[S[0][v3] = (short)this.a:[B[((this.a:[S[263] + ((11 * this.q:B) * 2)) + v3)];",
+    "f.pseudo.txt:9094  this.a:[[S[1][v3] = (short)(this.a:[B[((this.a:[S[263] + (11 * ((this.q:B * 2) + 1))) + v3)] * 20);"
+   ]
+  },
+  "265": {
+   "length": 60,
+   "values": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    2,
+    2,
+    0,
+    0,
+    1,
+    2,
+    2,
+    1,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    2,
+    2,
+    1,
+    1,
+    0,
+    1,
+    1,
+    1,
+    2,
+    0,
+    1,
+    1,
+    1,
+    2,
+    0,
+    1,
+    1,
+    1,
+    1,
+    0,
+    1,
+    1,
+    1,
+    1,
+    0,
+    1,
+    1,
+    1,
+    1,
+    0,
+    1,
+    1,
+    1,
+    1,
+    0,
+    1,
+    1,
+    1,
+    1,
+    0
+   ],
+   "methods": [
+    "b.aq()V"
+   ],
+   "evidence": [
+    "b.pseudo.txt:8588  this.a:Lf;.a:[[[B[this.u:I][this.aN][this.b:[B[(this.a:[S[109] + this.v:I)]] = this.b:[B[((this.a:[S[265] + (this.a:Lf;.q:B * 5)) + this.aO)];",
+    "b.pseudo.txt:8602  this.a:Lf;.a:[[[B[this.u:I][this.aN][(this.aO + 4)] = this.b:[B[((this.a:[S[265] + (this.a:Lf;.q:B * 5)) + this.aO)];"
+   ]
+  },
+  "302": {
+   "length": 6,
+   "values": [
+    0,
+    0,
+    0,
+    4,
+    4,
+    9
+   ],
+   "methods": [
+    "b.i()V",
+    "b.j()V"
+   ],
+   "evidence": [
+    "b.pseudo.txt:7680  this.v:I = (this.b:[B[(this.a:[S[302] + this.a:Lf;.q:B)] + this.L:B);",
+    "b.pseudo.txt:7682  if (this.v:I >= this.b:[B[((this.a:[S[302] + this.a:Lf;.q:B) + 1)]) goto L635;"
+   ]
+  },
+  "303": {
+   "length": 8,
+   "values": [
+    0,
+    0,
+    32,
+    39,
+    49,
+    55,
+    55,
+    59
+   ],
+   "methods": [
+    "f.am()V"
+   ],
+   "evidence": [
+    "f.pseudo.txt:6399  this.b/*(I)V*/(this.a:[B[(this.a:[S[303] + this.q:B)]);"
+   ]
+  }
+ }
+}

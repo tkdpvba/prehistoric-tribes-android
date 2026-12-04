@@ -1,0 +1,149 @@
+{
+ "note": "Menu entry order = order of the map-name labels (game_dictionary.map_names). Mapping from f.au()/f.aN() (records 249,248,149,150). Confidence: medium-high (names order assumed equal to menu order). Slots not reachable from the menu are scripted stages (tutorial / story).",
+ "maps": [
+  {
+   "menu_entry": 0,
+   "name": "bên ngoài",
+   "slot": 0,
+   "map_file": 0,
+   "width": 64,
+   "height": 48,
+   "start_view_tile_xy": [
+    15,
+    5
+   ],
+   "image": "images/maps/map_file0_64x48.png"
+  },
+  {
+   "menu_entry": 1,
+   "name": "báo thù",
+   "slot": 2,
+   "map_file": 1,
+   "width": 64,
+   "height": 80,
+   "start_view_tile_xy": [
+    8,
+    69
+   ],
+   "image": "images/maps/map_file1_64x80.png"
+  },
+  {
+   "menu_entry": 2,
+   "name": "đào thoát",
+   "slot": 3,
+   "map_file": 2,
+   "width": 64,
+   "height": 64,
+   "start_view_tile_xy": [
+    39,
+    61
+   ],
+   "image": "images/maps/map_file2_64x64.png"
+  },
+  {
+   "menu_entry": 3,
+   "name": "đất hoang",
+   "slot": 4,
+   "map_file": 3,
+   "width": 64,
+   "height": 96,
+   "start_view_tile_xy": [
+    24,
+    86
+   ],
+   "image": "images/maps/map_file3_64x96.png"
+  },
+  {
+   "menu_entry": 4,
+   "name": "nhà mới",
+   "slot": 5,
+   "map_file": 4,
+   "width": 96,
+   "height": 96,
+   "start_view_tile_xy": [
+    10,
+    87
+   ],
+   "image": "images/maps/map_file4_96x96.png"
+  },
+  {
+   "menu_entry": 5,
+   "name": "hồ lớn",
+   "slot": 7,
+   "map_file": 5,
+   "width": 96,
+   "height": 64,
+   "start_view_tile_xy": [
+    85,
+    44
+   ],
+   "image": "images/maps/map_file5_96x64.png"
+  },
+  {
+   "menu_entry": 6,
+   "name": "đèo sa mạc",
+   "slot": 8,
+   "map_file": 6,
+   "width": 80,
+   "height": 80,
+   "start_view_tile_xy": [
+    69,
+    71
+   ],
+   "image": "images/maps/map_file6_80x80.png"
+  },
+  {
+   "menu_entry": 7,
+   "name": "bìa rừng",
+   "slot": 9,
+   "map_file": 7,
+   "width": 96,
+   "height": 48,
+   "start_view_tile_xy": [
+    87,
+    24
+   ],
+   "image": "images/maps/map_file7_96x48.png"
+  },
+  {
+   "menu_entry": 8,
+   "name": "thảm sát",
+   "slot": 10,
+   "map_file": 8,
+   "width": 48,
+   "height": 96,
+   "start_view_tile_xy": [
+    4,
+    83
+   ],
+   "image": "images/maps/map_file8_48x96.png"
+  },
+  {
+   "menu_entry": 9,
+   "name": "vùng đất",
+   "slot": 11,
+   "map_file": 9,
+   "width": 64,
+   "height": 64,
+   "start_view_tile_xy": [
+    14,
+    44
+   ],
+   "image": "images/maps/map_file9_64x64.png"
+  }
+ ],
+ "scripted_slots": [
+  {
+   "slot": 1,
+   "map_file": 0,
+   "width": 64,
+   "height": 48
+  },
+  {
+   "slot": 6,
+   "map_file": 4,
+   "width": 96,
+   "height": 96
+  }
+ ]
+}

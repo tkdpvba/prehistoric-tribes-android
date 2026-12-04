@@ -1,0 +1,72 @@
+// === class tribes extends javax/microedition/midlet/MIDlet ===
+// goto-style pseudo code generated from bytecode: L<n> labels are bytecode offsets;
+// s<k>/t<k> are stack temporaries; p<k>/v<k> are parameters/locals (JVM slot numbers).
+
+field f a;
+field d a;
+field Display a;
+
+void <init>() {   // <init>()V
+    super.<init>();
+    return;
+}
+
+void startApp() {   // startApp()V
+    if (this.a:Lf; == null) goto L15;
+    this.a:Lf;.e/*()V*/();
+    return;
+  L15:
+    this.a:Ljavax/microedition/lcdui/Display; = Display.getDisplay(this);
+    t2 = new Thread(this);
+    t3 = t2;
+    v1 = t2;
+    t3.start();
+    return;
+}
+
+void pauseApp() {   // pauseApp()V
+    if (this.a:Lf; == null) goto L14;
+    this.a:Lf;.d/*()V*/();
+  L14:
+    return;
+}
+
+void destroyApp(boolean p1) {   // destroyApp(Z)V
+    if (this.a:Lf; == null) goto L14;
+    this.a:Lf;.b/*()V*/();
+  L14:
+    return;
+}
+
+void run() {   // run()V
+    System.gc();
+    Thread.yield();
+    this.a:Ld; = new d(this);
+    this.a:Ld;.a();
+    this.a:Ld;.a:B = 0;
+    this.a:Ljavax/microedition/lcdui/Display;.setCurrent(this.a:Ld;);
+    tribes.a(1000);
+    this.a:Ld;.a();
+    tribes.a(2000);
+    this.a:Ld;.a:B = 1;
+    this.a:Ld;.a();
+    System.gc();
+    Thread.yield();
+    tribes.a(2000);
+    this.a:Ld;.a:B = 2;
+    this.a:Ld;.a();
+    Thread.yield();
+    this.a:Ld;.a:B = 5;
+    this.a:Lf; = new f(this);
+    this.a:Lf;.a/*()V*/();
+    return;
+}
+
+static void a(int p0) {   // a(I)V
+    // try [L0..L5) catch java/lang/InterruptedException -> L6
+    Thread.sleep(p0);
+    return;
+  L6:
+    <exception>;
+    return;
+}

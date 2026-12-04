@@ -1,0 +1,33 @@
+plugins {
+    id "com.android.application"
+}
+
+android {
+    namespace "vn.bolac.thoitiensu"
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "vn.bolac.thoitiensu"
+        minSdk 21
+        targetSdk 35
+        versionCode 1
+        versionName "0.1"
+    }
+
+    buildTypes {
+        // Lớp game được gọi bằng reflection nên tuyệt đối không rút gọn / làm rối mã.
+        release {
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+}
+
+dependencies {
+    // Mã game J2ME đã vá cho 16:9, sinh bởi tools/build_game_jar.py
+    implementation files("libs/tribes-game.jar")
+}
