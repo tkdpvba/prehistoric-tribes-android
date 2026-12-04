@@ -6,6 +6,7 @@ package vn.bolac.host;
  */
 public final class Saver {
     public static final long INTERVAL = 30000;
+    private static final long RETRY = 10000;
 
     private static long played, last;
     private static volatile boolean requested;
@@ -24,11 +25,21 @@ public final class Saver {
         boolean asked = requested;
         // đang chọn quân, mở bảng xây hay đặt công trình thì đợi xong rồi mới tự lưu
         if (!asked && GameState.getByte("w", 0) != 0) return;
-        if (playing && canSave()) {
-            if (save() && !asked) Hud.toast("Đã tự động lưu");
+        boolean failed = false;
+        if ((playing || asked && inPauseMenu()) && canSave()) {
+            if (!save()) failed = true;
+            else if (!asked) Hud.toast("Đã tự động lưu");
         }
-        played = 0;
+        if (failed) Hud.toast("Chưa lưu được ván chơi");
+        played = failed ? INTERVAL - RETRY : 0;          // hỏng thì sớm thử lại
         requested = false;
+    }
+
+    /** Đang ở menu tạm dừng mở từ trong trận (chính là chỗ game cho bấm "lưu"). */
+    private static boolean inPauseMenu() {
+        int screen = GameState.getByte("Q", -1);
+        return GameState.getByte("v", -1) == 0 && GameState.getByte("R", -1) == 28
+                && (screen == 10 || screen == 11);
     }
 
     private static boolean canSave() {
@@ -39,7 +50,7 @@ public final class Saver {
     private static boolean save() {
         int slot = GameState.getByte("q", 0) < 7 ? 1 : 2;    // chiến dịch : tùy chỉnh
         if (!GameState.save(slot)) return false;
-        GameState.save(0);                                    // ghi luôn thiết lập đi kèm
+        if (!GameState.save(0)) return false;                 // ghi luôn thiết lập đi kèm
         saves++;
         return true;
     }
@@ -48,7 +59,7 @@ public final class Saver {
 
     /** Từ luồng giao diện khi app sắp bị đưa xuống nền: nhờ luồng game lưu và chờ một chút. */
     static void saveNow() {
-        if (GameState.getByte("v", 0) != 1) return;
+        if (GameState.getByte("v", 0) != 1 && !inPauseMenu()) return;
         requested = true;
         long end = System.currentTimeMillis() + 400;
         while (requested && System.currentTimeMillis() < end) {

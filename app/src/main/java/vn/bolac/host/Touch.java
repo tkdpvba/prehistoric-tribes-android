@@ -1,6 +1,7 @@
 package vn.bolac.host;
 
-import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.ArrayList;
+import java.util.concurrent.ConcurrentLinkedDeque;
 import javax.microedition.lcdui.Displayable;
 
 /**
@@ -34,7 +35,9 @@ public final class Touch {
         boolean run();
     }
 
-    private static final ConcurrentLinkedQueue<Step> steps = new ConcurrentLinkedQueue<Step>();
+    private static final ConcurrentLinkedDeque<Step> steps = new ConcurrentLinkedDeque<Step>();
+    private static final ArrayList<Step> followUps = new ArrayList<Step>();   // của bước đang chạy
+    private static volatile Thread runner;
     private static int waited;
     private static volatile int[] frame;
 
@@ -67,8 +70,14 @@ public final class Touch {
         Saver.tick();
         Step step = steps.peek();
         if (step != null) {
-            if (step.run()) {
+            runner = Thread.currentThread();
+            boolean done = step.run();
+            runner = null;
+            if (done) {
                 steps.poll();
+                // việc do bước này sinh ra (bấm phím...) chạy ngay, không xếp sau lần chạm kế tiếp
+                for (int i = followUps.size() - 1; i >= 0; i--) steps.addFirst(followUps.get(i));
+                followUps.clear();
                 waited = 0;
             } else if (++waited > 25) {                // game không phản hồi như mong đợi
                 steps.clear();
@@ -111,12 +120,17 @@ public final class Touch {
     // ------------------------------------------------------------------ gửi phím
 
     private static void once(final Runnable action) {
-        steps.add(new Step() {
+        add(new Step() {
             @Override public boolean run() {
                 action.run();
                 return true;
             }
         });
+    }
+
+    private static void add(Step step) {
+        if (Thread.currentThread() == runner) followUps.add(step);
+        else steps.add(step);
     }
 
     private static void tapKey(final int code) {
@@ -362,7 +376,7 @@ public final class Touch {
     /** Hủy đặt công trình / chọn vị trí: thoát hẳn, không quay lại thanh lệnh. */
     private static void cancelPlacement() {
         tapKey(SOFT_BACK);
-        steps.add(new Step() {
+        add(new Step() {
             @Override public boolean run() { return GameState.getByte("w", 0) != 3; }
         });
         once(new Runnable() {
@@ -388,7 +402,7 @@ public final class Touch {
     private static void clearSelection() {
         if (GameState.getByte("w", 0) != 1) return;
         tapKey(SOFT_BACK);
-        steps.add(new Step() {
+        add(new Step() {
             @Override public boolean run() { return GameState.getByte("w", 0) == 0; }
         });
     }
@@ -398,7 +412,7 @@ public final class Touch {
         if (!steps.isEmpty()) return;
         clearSelection();
         tapKey(SOFT_OK);
-        steps.add(new Step() {
+        add(new Step() {
             @Override public boolean run() { return GameState.getByte("w", 0) == 2; }
         });
         once(new Runnable() {

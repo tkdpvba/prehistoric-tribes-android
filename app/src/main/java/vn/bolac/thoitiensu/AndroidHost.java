@@ -15,8 +15,7 @@ import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.util.ArrayList;
-import java.util.List;
+import vn.bolac.host.Clips;
 import vn.bolac.host.Host;
 import vn.bolac.host.Png;
 import vn.bolac.host.Runtime2d;
@@ -25,12 +24,11 @@ import vn.bolac.host.Runtime2d;
 class AndroidHost implements Host {
     private final Context context;
     private final Handler main = new Handler(Looper.getMainLooper());
-    private final List<Clip> clips = new ArrayList<Clip>();
+    private final Clips clips = new Clips();
     private volatile GameView view;
     private Activity activity;
     private int[] last;
     private int lastW, lastH;
-    private int clipCount;
 
     AndroidHost(Context context) {
         this.context = context;
@@ -136,48 +134,46 @@ class AndroidHost implements Host {
 
     @Override
     public MidiClip createMidi(byte[] data) {
+        MidiVoice voice = null;
         try {
-            File file;
-            synchronized (clips) {
-                file = new File(context.getCacheDir(), "clip" + (clipCount++) + ".mid");
-            }
-            FileOutputStream out = new FileOutputStream(file);
+            File file = File.createTempFile("clip", ".mid", context.getCacheDir());
             try {
-                out.write(data);
+                FileOutputStream out = new FileOutputStream(file);
+                try {
+                    out.write(data);
+                } finally {
+                    out.close();
+                }
+                voice = MidiVoice.open(file);
             } finally {
-                out.close();
+                file.delete();              // MediaPlayer đã giữ file đang mở, khỏi để rác lại
             }
-            Clip clip = new Clip(file);
-            synchronized (clips) {
-                clips.add(clip);
-            }
-            return clip;
         } catch (IOException e) {
-            return new Clip(null);          // thiết bị không phát được thì chơi không nhạc
+            // thiết bị không phát được thì chơi không nhạc
         }
+        Clips.Clip clip = clips.add(voice);
+        if (voice != null) voice.notify(clip);
+        return clip;
     }
 
     void pauseAudio() {
-        synchronized (clips) {
-            for (Clip c : clips) c.suspend();
-        }
+        clips.pauseAll();
     }
 
     void resumeAudio() {
-        synchronized (clips) {
-            for (Clip c : clips) c.unsuspend();
-        }
+        clips.resumeAll();
     }
 
-    private final class Clip implements MidiClip {
-        private MediaPlayer player;
-        private boolean suspended;
-        private boolean resumeLater;
-        private Runnable onEnd;
+    private static final class MidiVoice implements Clips.Voice {
+        private final MediaPlayer player;
 
-        Clip(File file) {
-            if (file == null) return;
+        private MidiVoice(MediaPlayer player) {
+            this.player = player;
+        }
+
+        static MidiVoice open(File file) throws IOException {
             MediaPlayer p = new MediaPlayer();
+            boolean ready = false;
             try {
                 if (Build.VERSION.SDK_INT >= 21) {
                     p.setAudioAttributes(new AudioAttributes.Builder()
@@ -192,58 +188,28 @@ class AndroidHost implements Host {
                     in.close();
                 }
                 p.prepare();
-                p.setOnCompletionListener(new MediaPlayer.OnCompletionListener() {
-                    @Override public void onCompletion(MediaPlayer mp) {
-                        Runnable r = onEnd;
-                        if (r != null) r.run();
-                    }
-                });
-                player = p;
-            } catch (IOException e) {
-                p.release();
+                ready = true;
+                return new MidiVoice(p);
             } catch (IllegalStateException e) {
-                p.release();
+                throw new IOException(e);
+            } finally {
+                if (!ready) p.release();
             }
         }
 
-        @Override public synchronized void start(Runnable end) {
-            onEnd = end;
-            if (player != null && !suspended) player.start();
+        void notify(final Clips.Clip clip) {
+            player.setOnCompletionListener(new MediaPlayer.OnCompletionListener() {
+                @Override public void onCompletion(MediaPlayer mp) {
+                    clip.ended();
+                }
+            });
         }
 
-        @Override public synchronized void stop() {
-            onEnd = null;
-            if (player != null && player.isPlaying()) player.pause();
-        }
-
-        @Override public synchronized void rewind() {
-            if (player != null) player.seekTo(0);
-        }
-
-        @Override public synchronized void setVolume(int level) {
-            float v = Math.max(0, Math.min(100, level)) / 100f;
-            if (player != null) player.setVolume(v, v);
-        }
-
-        @Override public synchronized void close() {
-            onEnd = null;
-            if (player != null) player.release();
-            player = null;
-            synchronized (clips) {
-                clips.remove(this);
-            }
-        }
-
-        synchronized void suspend() {
-            suspended = true;
-            resumeLater = player != null && player.isPlaying();
-            if (resumeLater) player.pause();
-        }
-
-        synchronized void unsuspend() {
-            suspended = false;
-            if (resumeLater && player != null) player.start();
-            resumeLater = false;
-        }
+        @Override public void start() { player.start(); }
+        @Override public void pause() { player.pause(); }
+        @Override public boolean isPlaying() { return player.isPlaying(); }
+        @Override public void rewind() { player.seekTo(0); }
+        @Override public void volume(float v) { player.setVolume(v, v); }
+        @Override public void release() { player.release(); }
     }
 }

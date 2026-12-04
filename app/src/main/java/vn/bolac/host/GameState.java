@@ -4,6 +4,7 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.concurrent.ConcurrentHashMap;
 import javax.microedition.lcdui.Displayable;
 
 /**
@@ -13,10 +14,17 @@ import javax.microedition.lcdui.Displayable;
 public final class GameState {
     private GameState() {}
 
+    // Nhớ biến đã tìm: mỗi khung hình đọc hàng chục lần, từ ba luồng khác nhau.
+    private static final ConcurrentHashMap<String, Field> FIELDS = new ConcurrentHashMap<String, Field>();
+
     private static Field find(Class<?> owner, String name, Class<?> type) {
+        String key = owner.getName() + '.' + name + ':' + type.getName();
+        Field cached = FIELDS.get(key);
+        if (cached != null) return cached;
         for (Field f : owner.getDeclaredFields()) {
             if (f.getName().equals(name) && f.getType() == type) {
                 f.setAccessible(true);
+                FIELDS.put(key, f);
                 return f;
             }
         }
@@ -191,9 +199,12 @@ public final class GameState {
     // ------------------------------------------------------------------ menu của bản mod (lớp H)
 
     private static Field mod(String name) {
+        Field cached = FIELDS.get("H." + name);
+        if (cached != null) return cached;
         try {
             Field f = Class.forName("H").getDeclaredField(name);
             f.setAccessible(true);
+            FIELDS.put("H." + name, f);
             return f;
         } catch (ClassNotFoundException e) {
             return null;

@@ -64,7 +64,8 @@ def shot(name):
     w, h, raw = size()
     from PIL import Image
     small = io.BytesIO()
-    Image.open(io.BytesIO(raw)).convert("RGB").resize((640, 360)).quantize(96).save(small, "PNG")
+    image = Image.open(io.BytesIO(raw)).convert("RGB")
+    image.resize((round(360 * image.width / image.height), 360)).quantize(96).save(small, "PNG")
     text = base64.b64encode(small.getvalue()).decode()
     alive = sh("pidof", PKG)
     print("SHOT %s %dx%d pid=%s" % (name, w, h, alive or "KHONG CHAY"))
@@ -89,6 +90,85 @@ def log(title):
         print("LOG", line[:300])
 
 
+def check(what, ok):
+    print("KIEMTRA", "dat " if ok else "HONG", what)
+    if not ok:
+        failures.append(what)
+    sys.stdout.flush()
+
+
+def pid():
+    return sh("pidof", PKG)
+
+
+def frame():
+    from PIL import Image
+    return Image.open(io.BytesIO(size()[2])).convert("RGB").resize((320, 180))
+
+
+def moving(seconds=4):
+    """Thế giới trong game có chuyển động (dân đi lại, lửa cháy) giữa hai lần chụp."""
+    from PIL import ImageChops
+    first = frame()
+    for _ in range(3):
+        time.sleep(seconds)
+        if ImageChops.difference(first, frame()).getbbox():
+            return True
+    return False
+
+
+def save_sum():
+    out = sh("run-as", PKG, "md5sum", "files/rms/t1.rms")
+    return out.split()[0] if out and "No such" not in out else ""
+
+
+def home(wait=3.0):
+    sh("input", "keyevent", "3")
+    time.sleep(wait)
+
+
+def front(wait=6.0):
+    sh("am", "start", "-n", PKG + "/.MainActivity")
+    time.sleep(wait)
+
+
+def game_threads():
+    """Đếm luồng đang chạy mã vòng lặp game (lớp f / tribes) qua bản kê ngăn xếp của ART."""
+    sh("rm -f /data/anr/*")
+    sh("kill", "-3", pid())
+    time.sleep(4)
+    dump = sh("cat /data/anr/* 2>/dev/null")
+    blocks = [b for b in dump.split("\n\n") if b.startswith('"')]
+    n = sum(1 for b in blocks if " at f." in b or " at tribes." in b)
+    print("so luong trong ban ke:", len(blocks), "- luong game:", n)
+    return n
+
+
+def audio(title):
+    uid = sh("dumpsys package %s | grep -m1 userId= | sed 's/.*userId=//'" % PKG)
+    lines = [ln.strip() for ln in sh("dumpsys", "audio").splitlines()
+             if "AudioPlaybackConfiguration" in ln and uid and uid in ln]
+    print("AM THANH", title, "uid", uid, lines[:6])
+
+
+def no_crash(title):
+    out = adb("logcat", "-d", "-v", "brief").decode("utf-8", "replace")
+    bad = [ln for ln in out.splitlines()
+           if ("FATAL EXCEPTION" in ln or "ANR in " + PKG in ln or "VerifyError" in ln
+               or ("System.err" in ln and ("Exception" in ln or "Error" in ln)))]
+    for line in bad[:20]:
+        print("LOG", line[:300])
+    check("khong crash / ANR / ngoai le (%s)" % title, not bad)
+
+
+def continue_campaign():
+    tap(213, 97)
+    tap(20, 224, 4)
+    tap(213, 90)             # chơi
+    tap(213, 119)            # chiến dịch
+    tap(213, 119, 10)        # tiếp tục
+
+
 def main():
     emu = subprocess.Popen([os.path.join(SDK, "emulator", "emulator"), "-avd", "t", "-no-window",
                             "-no-audio", "-no-boot-anim", "-no-snapshot", "-gpu",
@@ -105,7 +185,25 @@ def main():
         time.sleep(20)
         sh("settings", "put", "secure", "immersive_mode_confirmations", "confirmed")
         sh("input", "keyevent", "82")
+        print(adb("root").decode())
+        time.sleep(5)
         print(adb("install", "-r", APK).decode())
+        adb("logcat", "-c")
+
+        # rời app ngay lúc đang tải (hai lần) rồi quay lại: chỉ được có một luồng game
+        sh("am", "start", "-n", PKG + "/.MainActivity")
+        time.sleep(2)
+        home(1)
+        front(1)
+        home(1)
+        front(22)
+        check("app con chay sau khi roi di luc dang tai", bool(pid()))
+        n = game_threads()
+        check("chi co mot luong game (dem duoc %d)" % n, n == 1)
+        no_crash("khoi dong")
+        sh("am", "force-stop", PKG)
+        time.sleep(3)
+        sh("pm", "clear", PKG)
         adb("logcat", "-c")
 
         start()
@@ -138,20 +236,62 @@ def main():
         for _ in range(3):
             tap(376, 17, 1)      # x5, x10, về x1
 
-        sh("input", "keyevent", "3")          # về màn hình chính rồi quay lại
-        time.sleep(5)
-        start(8)
+        check("the gioi dang chay", moving())
+        audio("trong tran")
+
+        before = save_sum()
+        home(4)
+        audio("o nen")
+        after = save_sum()
+        check("roi app thi co ban luu moi", bool(after) and after != before)
+        front(8)
         shot("g_quay_lai_app")
         tap(213, 120, 4)         # chạm để chơi tiếp
         shot("g2_choi_tiep")
+        check("quay lai thi game chay tiep", moving())
+        audio("quay lai")
+
+        for i in range(10):      # chuyển qua lại thật nhanh
+            sh("input", "keyevent", "3")
+            time.sleep(0.15 * (i % 4))
+            sh("am", "start", "-n", PKG + "/.MainActivity")
+            time.sleep(0.1 * (i % 3))
+        time.sleep(8)
+        tap(213, 120, 4)
+        shot("g3_sau_chuyen_nhanh")
+        check("chuyen app don dap khong ket game", moving())
+
+        for _ in range(3):       # tắt / mở màn hình
+            sh("input", "keyevent", "223")
+            time.sleep(2)
+            sh("input", "keyevent", "224")
+            time.sleep(1)
+            sh("wm", "dismiss-keyguard")
+            time.sleep(3)
+        front(4)
+        tap(213, 120, 4)
+        shot("g4_sau_khoa_man_hinh")
+        check("khoa / mo man hinh khong ket game", moving())
+
         tap(409, 17)             # bánh răng
         shot("h_tam_dung")
-        tap(213, 98, 4)          # lưu (đã có mục "tải" vì app tự lưu khi xuống nền)
-        shot("i_da_luu")
+        before = save_sum()
+        home(4)
+        check("roi app khi dang o menu tam dung van luu", save_sum() != before)
+        front(6)
+        tap(213, 120, 4)
+        shot("h2_quay_lai_menu")
+        n = game_threads()
+        check("van chi co mot luong game (dem duoc %d)" % n, n == 1)
         log("phien 1")
+        no_crash("phien 1")
 
-        sh("am", "force-stop", PKG)
+        # hệ thống thu hồi tiến trình khi app ở nền, rồi người chơi mở lại
+        home(5)
+        first = pid()
+        sh("am", "kill", PKG)
         time.sleep(3)
+        check("tien trinh da bi tat (%s)" % first, pid() != first)
         adb("logcat", "-c")
         start()
         tap(213, 97)
@@ -162,14 +302,31 @@ def main():
         shot("l_co_nut_tiep_tuc")
         tap(213, 119, 10)        # tiếp tục (chỉ có khi đã lưu)
         shot("m_van_da_luu")
-        time.sleep(35)
+        check("tiep tuc duoc van da luu", moving())
+        before = save_sum()
+        time.sleep(40)
         shot("n_tu_dong_luu")
-        log("phien 2")
+        check("tu dong luu sau 30 giay", save_sum() != before)
+        no_crash("phien 2")
+
+        sh("am", "force-stop", PKG)          # tắt hẳn
+        time.sleep(3)
+        sh("wm", "size", "1080x2400")        # điện thoại màn dài 20:9
+        time.sleep(5)
+        adb("logcat", "-c")
+        start()
+        continue_campaign()
+        shot("o_man_20x9")
+        check("man 20:9 vao duoc van da luu", moving())
+        tap(18, 101, 3)
+        shot("p_man_20x9_bang_xay")
+        no_crash("man 20:9")
+        log("phien 3")
     finally:
         adb("emu", "kill")
         emu.terminate()
     if failures:
-        raise SystemExit("app khong con chay o: " + ", ".join(failures))
+        raise SystemExit("HONG: " + "; ".join(failures))
     print("XONG")
 
 

@@ -21,7 +21,7 @@ import vn.bolac.host.Screen16x9;
 public class DesktopRunner implements Host {
     private int[] last;
     private int lastW, lastH;
-    private File save;
+    File save;
     private final File assets = new File(System.getProperty("tribes.assets", "app/src/main/assets/game"));
 
     public static void main(String[] args) throws Exception {
@@ -63,7 +63,7 @@ public class DesktopRunner implements Host {
         Thread.sleep(250);
     }
 
-    private synchronized void shot(File f) throws IOException {
+    synchronized void shot(File f) throws IOException {
         if (last == null) return;
         BufferedImage img = new BufferedImage(lastW, lastH, BufferedImage.TYPE_INT_RGB);
         img.setRGB(0, 0, lastW, lastH, last, 0, lastW);

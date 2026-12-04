@@ -41,6 +41,7 @@ public final class Hud {
     private static final int WHITE = 0xFFFFFF, YELLOW = 0xFFE04A;
     private static final int PAUSED = 27;                    // màn "Đã tạm dừng"
     private static final int STORY = 17, TALK = 18;          // cốt truyện, hội thoại
+    private static final int HELP = 15;                      // trang trợ giúp (trang cuối có thể rất ngắn)
     private static final int CARD_W = 300;                   // bề rộng bảng thông báo
     private static final long TICKS_PER_HOUR = 100;          // khoảng 12 giây ở tốc độ x1
     private static final int START_HOUR = 6;
@@ -159,7 +160,7 @@ public final class Hud {
         String[] lines = Text.lines();
         if (screenId == PAUSED) {
             notice(screen, g, new String[] {"Đã tạm dừng"}, "Chạm để chơi tiếp");
-        } else if (screenId != STORY && screenId != TALK && lines.length >= 1
+        } else if (screenId != STORY && screenId != TALK && screenId != HELP && lines.length >= 1
                 && lines.length <= 3 && Touch.arrowRow() < 0) {
             notice(screen, g, lines, null);          // thông báo, câu hỏi ngắn
         }

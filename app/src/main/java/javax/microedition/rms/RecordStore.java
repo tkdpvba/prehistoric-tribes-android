@@ -17,6 +17,8 @@ public final class RecordStore {
 
     private final File file;
     private final ArrayList<byte[]> records = new ArrayList<byte[]>();
+    /** Mở lại một kho vừa "xóa": nếu đóng mà chưa ghi được gì thì coi như chưa từng xóa. */
+    private boolean replacing;
 
     private RecordStore(File file) { this.file = file; }
 
@@ -36,6 +38,7 @@ public final class RecordStore {
         RecordStore rs = new RecordStore(f);
         if (DELETED.contains(f.getPath())) {
             if (!createIfNecessary) throw new RecordStoreNotFoundException(name);
+            rs.replacing = true;
             return rs;                                  // trống, chưa đụng tới file cũ
         }
         if (!f.exists()) {
@@ -46,9 +49,13 @@ public final class RecordStore {
         try {
             DataInputStream in = new DataInputStream(new FileInputStream(f));
             try {
+                long left = f.length();                 // file hỏng không được xin bộ nhớ vô lý
                 int n = in.readInt();
                 for (int i = 0; i < n; i++) {
-                    byte[] b = new byte[in.readInt()];
+                    int length = in.readInt();
+                    if (length < 0 || length > left) throw new IOException("file luu hong");
+                    left -= length;
+                    byte[] b = new byte[length];
                     in.readFully(b);
                     rs.records.add(b);
                 }
@@ -75,7 +82,13 @@ public final class RecordStore {
         byte[] b = new byte[numBytes];
         if (numBytes > 0) System.arraycopy(data, offset, b, 0, numBytes);
         records.add(b);
-        save();
+        try {
+            save();
+        } catch (RecordStoreException e) {
+            records.remove(records.size() - 1);
+            abandon();
+            throw e;
+        }
         return records.size();
     }
 
@@ -86,18 +99,32 @@ public final class RecordStore {
 
     public int getNumRecords() { return records.size(); }
 
-    public void closeRecordStore() {}
+    public void closeRecordStore() {
+        abandon();
+    }
+
+    /** Bỏ lần ghi đè đang dở: bản cũ trên đĩa vẫn là bản đang dùng. */
+    private void abandon() {
+        if (!replacing) return;
+        replacing = false;
+        synchronized (RecordStore.class) {
+            DELETED.remove(file.getPath());
+        }
+    }
 
     private void save() throws RecordStoreException {
         File tmp = new File(file.getPath() + ".tmp");
         try {
-            DataOutputStream out = new DataOutputStream(new FileOutputStream(tmp));
+            FileOutputStream stream = new FileOutputStream(tmp);
+            DataOutputStream out = new DataOutputStream(stream);
             try {
                 out.writeInt(records.size());
                 for (byte[] b : records) {
                     out.writeInt(b.length);
                     out.write(b);
                 }
+                out.flush();
+                stream.getFD().sync();          // dữ liệu xuống đĩa rồi mới thay file cũ
             } finally {
                 out.close();
             }
@@ -105,6 +132,9 @@ public final class RecordStore {
             throw new RecordStoreException(e.toString());
         }
         if (!tmp.renameTo(file)) throw new RecordStoreException("khong ghi duoc file luu");
-        DELETED.remove(file.getPath());
+        replacing = false;
+        synchronized (RecordStore.class) {
+            DELETED.remove(file.getPath());
+        }
     }
 }

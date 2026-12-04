@@ -51,6 +51,7 @@ từ các tệp trong `app/src/main/assets/game/`, nên sửa ảnh PNG ở đó
 python3 tools/build_game_jar.py
 tools/desktop/run.sh out $(python3 tools/desktop/review_shots.py game)
 # ảnh nằm trong out/shots/
+tools/desktop/test.sh      # kiểm thử hành vi, xem docs/KIEM_THU.md
 ```
 
 ## Giấy phép phông chữ
@@ -65,3 +66,4 @@ Chữ trong game dùng **Baloo 2** (ExtraBold), giấy phép SIL OFL 1.1:
 - [TOUCH_CONTROLS.md](docs/TOUCH_CONTROLS.md) — thao tác cảm ứng và vùng chạm
 - [BUILD_AND_INSTALL.md](docs/BUILD_AND_INSTALL.md) — build và cài APK
 - [REVIEW.md](docs/REVIEW.md) — danh sách duyệt
+- [KIEM_THU.md](docs/KIEM_THU.md) — kiểm thử và các lỗi ổn định đã sửa

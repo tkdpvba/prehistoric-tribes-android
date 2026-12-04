@@ -22,6 +22,7 @@ public final class Runtime2d {
     private static boolean repaintPending;
     private static volatile boolean running;
     private static volatile boolean paused;
+    private static boolean midletPaused;           // chỉ dùng trên luồng sự kiện
     private static Thread eventThread;
     private static Image screen;
     private static MIDlet midlet;
@@ -76,17 +77,33 @@ public final class Runtime2d {
         post(new Runnable() {
             @Override public void run() {
                 Displayable d = current;
+                if (System.getProperty("tribes.keylog") != null) {        // dùng cho kiểm thử
+                    System.out.println("phim " + code + (down ? " xuong" : " len") + " @"
+                            + GameState.getByte("y", -1) + "," + GameState.getByte("A", -1));
+                }
                 if (d instanceof Canvas) ((Canvas) d).hostKey(code, down);
             }
         });
     }
 
+    /**
+     * pause() và resume() đổi cờ ngay trên luồng gọi rồi mới xếp việc vào hàng đợi, nên gọi sát nhau
+     * (khóa / mở màn hình liên tục) vẫn chạy đúng thứ tự và không kẹt ở trạng thái tạm dừng.
+     */
     public static void pause() {
         Saver.saveNow();
+        synchronized (lock) {
+            if (paused) return;
+            paused = true;
+        }
         post(new Runnable() {
             @Override public void run() {
-                if (midlet != null) midlet.hostPause();
-                synchronized (lock) { paused = true; }
+                // Chỉ báo cho game khi màn chơi đã dựng xong. Lúc còn ở màn logo, startApp() gọi lại
+                // sẽ tạo thêm một luồng game thứ hai.
+                if (midlet != null && gameReady()) {
+                    midlet.hostPause();
+                    midletPaused = true;
+                }
             }
         });
     }
@@ -99,10 +116,18 @@ public final class Runtime2d {
         }
         post(new Runnable() {
             @Override public void run() {
-                if (midlet != null) midlet.hostStart();
+                if (midletPaused) {
+                    midletPaused = false;
+                    midlet.hostStart();
+                }
                 requestRepaint(current);
             }
         });
+    }
+
+    private static boolean gameReady() {
+        Displayable d = current;
+        return d != null && d.getClass().getName().equals("f");
     }
 
     public static void stop() {

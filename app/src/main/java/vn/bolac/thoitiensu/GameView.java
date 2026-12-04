@@ -12,8 +12,8 @@ import android.os.Build;
 import android.view.MotionEvent;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
+import vn.bolac.host.Gestures;
 import vn.bolac.host.Screen16x9;
-import vn.bolac.host.Touch;
 
 /** Vẽ khung hình logic lên màn hình (phóng đều, nét) và chuyển thao tác chạm cho game. */
 class GameView extends SurfaceView implements SurfaceHolder.Callback {
@@ -26,8 +26,7 @@ class GameView extends SurfaceView implements SurfaceHolder.Callback {
     private volatile float scale = 1;
     private volatile int offsetX, offsetY;
 
-    private boolean twoFingers;
-    private float panX, panY;
+    private final Gestures gestures = new Gestures();
 
     GameView(Context context, AndroidHost host) {
         super(context);
@@ -91,44 +90,34 @@ class GameView extends SurfaceView implements SurfaceHolder.Callback {
     /** Một ngón: chạm, kéo bản đồ, giữ rồi kéo để quét chọn. Hai ngón: cũng kéo bản đồ. */
     @Override
     public boolean onTouchEvent(MotionEvent event) {
+        int n = event.getPointerCount();
+        float[] xs = new float[n], ys = new float[n];
+        for (int i = 0; i < n; i++) {
+            xs[i] = logicalX(event.getX(i));
+            ys[i] = logicalY(event.getY(i));
+        }
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
-                twoFingers = false;
-                Touch.down(logicalX(event.getX()), logicalY(event.getY()));
+                gestures.down(xs[0], ys[0]);
                 break;
             case MotionEvent.ACTION_POINTER_DOWN:
-                Touch.cancel();
-                twoFingers = true;
-                panX = centreX(event);
-                panY = centreY(event);
+                gestures.pointerDown(xs, ys);
+                break;
+            case MotionEvent.ACTION_POINTER_UP:
+                gestures.pointerUp(xs, ys, event.getActionIndex());
                 break;
             case MotionEvent.ACTION_MOVE:
-                if (!twoFingers) {
-                    Touch.move(logicalX(event.getX()), logicalY(event.getY()));
-                } else if (event.getPointerCount() >= 2) {
-                    float x = centreX(event), y = centreY(event);
-                    Touch.pan((x - panX) / scale, (y - panY) / scale);
-                    panX = x;
-                    panY = y;
-                }
+                gestures.move(xs, ys);
                 break;
             case MotionEvent.ACTION_UP:
-                if (!twoFingers) Touch.up(logicalX(event.getX()), logicalY(event.getY()));
+                gestures.up(xs[0], ys[0]);
                 break;
             case MotionEvent.ACTION_CANCEL:
-                Touch.cancel();
+                gestures.cancel();
                 break;
             default:
                 break;
         }
         return true;
-    }
-
-    private static float centreX(MotionEvent e) {
-        return (e.getX(0) + e.getX(1)) / 2;
-    }
-
-    private static float centreY(MotionEvent e) {
-        return (e.getY(0) + e.getY(1)) / 2;
     }
 }
