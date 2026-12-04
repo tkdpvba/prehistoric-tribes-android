@@ -31,8 +31,10 @@ jobs:
         if: failure()
         run: |
           set +e
-          D8="java -cp $(find ~/.gradle/caches -name 'r8-*.jar' | head -1) com.android.tools.r8.D8"
-          find ~/.gradle/caches -name 'r8-*.jar' | head -3
+          BT=$(ls -d $ANDROID_HOME/build-tools/*/ | sort -V | tail -1)
+          AGP_R8=$(find ~/.gradle/caches/modules-2 -name '*.jar' -size +3M | while read j; do unzip -l "$j" com/android/tools/r8/D8.class >/dev/null 2>&1 && echo "$j"; done | head -1)
+          echo "D8DIAG build-tools=$BT agp=$AGP_R8"
+          if [ -n "$AGP_R8" ]; then D8="java -cp $AGP_R8 com.android.tools.r8.D8"; else D8="${BT}d8"; fi
           for src in app/libs/tribes-game.jar game/original; do
             rm -rf /tmp/one && mkdir -p /tmp/one
             if [ -d "$src" ]; then cp $src/*.class /tmp/one/; else unzip -q "$src" -d /tmp/one; fi
