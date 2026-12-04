@@ -226,15 +226,15 @@ def main():
         time.sleep(2)
         swipe(150, 100, 230, 130)
         shot("e2_keo_ban_do")
-        tap(18, 101, 3)          # nút búa
+        tap(15, 104, 3)          # nút búa
         shot("f_bang_xay")
-        tap(20, 224, 3)          # chọn công trình
+        tap(213, 224, 3)         # ✓ ở giữa: chọn công trình
         shot("f2_dat_cong_trinh")
         tap(406, 224, 3)         # hủy
-        tap(376, 17, 3)          # tốc độ x2
+        tap(383, 38, 3)          # tốc độ x2
         shot("f3_tang_toc")
         for _ in range(3):
-            tap(376, 17, 1)      # x5, x10, về x1
+            tap(383, 38, 1)      # x5, x10, về x1
 
         check("the gioi dang chay", moving())
         audio("trong tran")
@@ -273,7 +273,7 @@ def main():
         shot("g4_sau_khoa_man_hinh")
         check("khoa / mo man hinh khong ket game", moving())
 
-        tap(409, 17)             # bánh răng
+        tap(411, 38)             # bánh răng
         shot("h_tam_dung")
         before = save_sum()
         home(4)
@@ -318,7 +318,7 @@ def main():
         continue_campaign()
         shot("o_man_20x9")
         check("man 20:9 vao duoc van da luu", moving())
-        tap(18, 101, 3)
+        tap(15, 104, 3)
         shot("p_man_20x9_bang_xay")
         no_crash("man 20:9")
         log("phien 3")
