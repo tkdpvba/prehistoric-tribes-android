@@ -18,6 +18,7 @@ import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 import vn.bolac.host.Host;
+import vn.bolac.host.Png;
 import vn.bolac.host.Runtime2d;
 
 /** Phần phụ thuộc Android của lớp tương thích: giải mã PNG, nhạc MIDI, tài nguyên, lưu game. */
@@ -67,7 +68,9 @@ class AndroidHost implements Host {
         BitmapFactory.Options options = new BitmapFactory.Options();
         options.inPreferredConfig = Bitmap.Config.ARGB_8888;
         options.inScaled = false;
-        Bitmap b = BitmapFactory.decodeByteArray(data, offset, length, options);
+        options.inPremultiplied = false;
+        byte[] png = Png.withoutColourChunks(data, offset, length);
+        Bitmap b = BitmapFactory.decodeByteArray(png, 0, png.length, options);
         if (b == null) return null;
         size[0] = b.getWidth();
         size[1] = b.getHeight();

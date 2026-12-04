@@ -346,13 +346,20 @@ public final class Touch {
         int w = Runtime2d.width(), top = Integer.MAX_VALUE, bottom = -1;
         for (int y = 40; y < 210; y++) {
             for (int x = 120; x < w - 120; x++) {
-                if (px[y * w + x] == ARROW) {
+                if (near(px[y * w + x], ARROW)) {
                     top = Math.min(top, y);
                     bottom = Math.max(bottom, y);
                 }
             }
         }
         return bottom < 0 || bottom - top > 12 ? -1 : (top + bottom) / 2 + 4;
+    }
+
+    /** So màu có dung sai: bộ giải mã ảnh mỗi máy có thể lệch vài đơn vị. */
+    private static boolean near(int a, int b) {
+        return Math.abs(((a >> 16) & 0xFF) - ((b >> 16) & 0xFF)) <= 10
+                && Math.abs(((a >> 8) & 0xFF) - ((b >> 8) & 0xFF)) <= 10
+                && Math.abs((a & 0xFF) - (b & 0xFF)) <= 10;
     }
 
     private static boolean hasText(int centre) {
