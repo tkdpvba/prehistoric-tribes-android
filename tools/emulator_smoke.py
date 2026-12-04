@@ -4,6 +4,7 @@
 Ảnh thu nhỏ được in vào log dưới dạng base64 (dòng "B64 <tên> ...") để xem lại không cần tải tệp.
 """
 import base64
+import io
 import os
 import subprocess
 import sys
@@ -40,12 +41,10 @@ def tap(x, y, wait=2.0):
 
 def shot(name):
     w, h, raw = size()
-    with open("/tmp/s.png", "wb") as fh:
-        fh.write(raw)
-    subprocess.run(["convert", "/tmp/s.png", "-resize", "640x360", "-colors", "96", "-strip",
-                    "PNG8:/tmp/t.png"], check=True)
-    with open("/tmp/t.png", "rb") as fh:
-        text = base64.b64encode(fh.read()).decode()
+    from PIL import Image
+    small = io.BytesIO()
+    Image.open(io.BytesIO(raw)).convert("RGB").resize((640, 360)).quantize(96).save(small, "PNG")
+    text = base64.b64encode(small.getvalue()).decode()
     alive = sh("pidof", PKG)
     print("SHOT %s %dx%d pid=%s" % (name, w, h, alive or "KHONG CHAY"))
     for i in range(0, len(text), 2000):

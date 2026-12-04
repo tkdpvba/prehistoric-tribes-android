@@ -43,4 +43,6 @@ jobs:
           sed -i '/^hw\.lcd\./d;/^skin\./d' $CFG
           printf 'hw.lcd.width=1920\nhw.lcd.height=1080\nhw.lcd.density=320\nhw.ramSize=2048\n' >> $CFG
       - name: Chạy thử
-        run: python3 tools/emulator_smoke.py
+        run: |
+          python3 -m pip install -q --break-system-packages pillow
+          python3 tools/emulator_smoke.py
