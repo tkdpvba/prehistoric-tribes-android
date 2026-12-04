@@ -27,11 +27,15 @@ Nhân vật, quái, ô bản đồ, vật phẩm, chữ và biểu tượng luô
 ## Lớp giao diện cảm ứng (`Hud.java`)
 
 Vẽ lên một bản chép của khung hình (game chỉ vẽ lại từng phần nên không được vẽ đè vào khung của
-nó): thanh trên được dựng lại (dân số, ngày giờ, bốn tài nguyên), các nút lớn, ✓ ✗ cạnh công
+nó): thanh trên được dựng lại (dân số, năm, bốn tài nguyên), các nút lớn, ✓ ✗ cạnh công
 trình, bảng thông báo giữa màn hình.
 
-Ngày giờ **không có trong game gốc**: suy ra từ số nhịp của ván (100 nhịp = 1 giờ, bắt đầu 06h),
-tính lại từ đầu ở mỗi màn; chỉ để theo dõi, không ảnh hưởng lối chơi.
+Bộ đếm "Năm N" **không có trong game gốc**: 500 nhịp = 1 năm, đúng bằng thời gian một người lớn
+phe ta tăng một tuổi (trẻ dưới 12 tuổi lớn nhanh gấp đôi). Thanh nhỏ bên dưới cho biết phần đã qua.
+
+## Phóng to
+
+Chỉ ảnh bản đồ co giãn (x1 đến x2, lấy điểm gần nhất), thanh và nút giữ nguyên (`Camera.java`).
 
 ## Giới hạn đã biết
 

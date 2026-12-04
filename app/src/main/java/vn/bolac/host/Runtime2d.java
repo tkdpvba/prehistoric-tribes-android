@@ -167,6 +167,7 @@ public final class Runtime2d {
         Text.painted();
         Touch.presented(screen.hostPixels());
         Image view = Layout.afterPaint(screen);
+        if (Touch.frozen()) return;
         host.present(view.hostPixels(), width * view.hostScale(), height * view.hostScale());
     }
 }

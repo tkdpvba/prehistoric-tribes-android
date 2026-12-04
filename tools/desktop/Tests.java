@@ -239,7 +239,7 @@ public class Tests {
         short[][] a = GameState.getShortTable("a");
         for (int i = 1; i <= 4; i++) a[0][i] = 500;
         sleep(500);
-        tapWait(18, 101, 1500);                 // búa
+        tapWait(15, 104, 1500);                 // búa
         Runtime2d.key(-5, true);
         sleep(100);
         Runtime2d.key(-5, false);
@@ -256,7 +256,7 @@ public class Tests {
         check("tai nguyen con nguyen", resource(1) == 500 && resource(2) == 500
                 && resource(3) == 500 && resource(4) == 500);
         check("game chay tiep", advancing());
-        tapWait(18, 101, 1500);
+        tapWait(15, 104, 1500);
         check("bang xay van mo duoc", w() == 2);
     }
 
@@ -264,7 +264,7 @@ public class Tests {
         newCampaign();
         background();
         sleep(2000);
-        tapWait(409, 17, 1500);                 // bánh răng
+        tapWait(411, 38, 1500);                 // bánh răng
         check("dang o menu tam dung (Q=" + q() + ")", v() == 0 && (q() == 10 || q() == 11));
         byte[] before = bytes(slot());
         int at = ticks();
@@ -337,8 +337,15 @@ public class Tests {
                 GameState.getByte("I", -1) * 22 != camera && w() == 0);
 
         // xây rồi hủy
-        tapWait(18, 101, 1500);
-        check("bua mo bang xay", w() == 2 && flag("S"));
+        tapWait(15, 104, 1500);
+        check("bua mo bang xay (" + Hud.describe() + ")", w() == 2 && button("pick0") != null);
+        int[] third = button("pick2");
+        tapWait(third[0], third[1], 800);
+        check("cham o thu ba thi chon cong trinh do", GameState.getByte("as", -1) == 2 && w() == 2);
+        int[] back = button("cancel");
+        tapWait(back[0], back[1], 2500);
+        check("nut X dong bang xay (w=" + w() + ")", w() == 0);
+        tapWait(15, 104, 1500);
         Runtime2d.key(-5, true);
         sleep(100);
         Runtime2d.key(-5, false);
@@ -351,7 +358,7 @@ public class Tests {
         check("huy thi khong mat tai nguyen", resource(2) == 500 && resource(3) == 500);
 
         // báo động, tập hợp: bấm nút -> chọn chỗ -> ✓; bấm lại nút để giải tán
-        int[][] spot = {{18, 132}, {18, 163}};
+        int[][] spot = {{15, 133}, {15, 162}};
         String[] names = {"bao dong", "tap hop"};
         for (int i = 0; i < 2; i++) {
             String calm = flags();
@@ -366,21 +373,21 @@ public class Tests {
                     !flags().equals(on) && w() == 0);
         }
         int info = GameState.getByte("aq", -1);
-        tapWait(18, 194, 1200);
+        tapWait(15, 191, 1200);
         check("nut thong tin doi che do", GameState.getByte("aq", -1) == (info + 1) % 3);
 
         // tốc độ, bản đồ nhỏ, cài đặt
         int speed = GameState.modSpeed();
-        tapWait(376, 17, 800);
+        tapWait(383, 38, 800);
         check("nut toc do: x" + speed + " -> x" + GameState.modSpeed(), GameState.modSpeed() != speed);
-        for (int i = 0; i < 3; i++) tapWait(376, 17, 500);
+        for (int i = 0; i < 3; i++) tapWait(383, 38, 500);
         check("quay het vong ve x" + speed, GameState.modSpeed() == speed);
-        tapWait(408, 101, 1500);
+        tapWait(411, 104, 1500);
         check("nut ban do mo man ban do (v=" + v() + " Q=" + q() + ")", playing() == false || v() != 1);
         Touch.back();
         sleep(1500);
         check("quay lai tran", playing());
-        tapWait(409, 17, 1500);
+        tapWait(411, 38, 1500);
         check("banh rang mo menu tam dung", v() == 0 && (q() == 10 || q() == 11));
         Touch.back();
         sleep(1500);
@@ -407,12 +414,124 @@ public class Tests {
         }
     }
 
+    static void pressKey(int code, long ms) {
+        Runtime2d.key(code, true);
+        sleep(100);
+        Runtime2d.key(code, false);
+        sleep(ms);
+    }
+
+    static int age(int id) { return GameState.getBytes("e")[1414 + id]; }
+
+    /** Chụp ảnh và kiểm tra: phóng to/thu nhỏ, lò rèn, menu hack, tuổi theo năm. */
+    static void features() {
+        newCampaign();
+        sleep(1000);
+        snap("1-hud");
+        short[][] a = GameState.getShortTable("a");
+        for (int i = 1; i <= 4; i++) a[0][i] = 500;
+
+        for (int i = 0; i < 30; i++) {
+            Touch.zoom(0.9f, 213, 120);
+            sleep(30);
+        }
+        sleep(1500);
+        check("khong thu nho qua x1: " + vn.bolac.host.Camera.zoom(),
+                Math.abs(vn.bolac.host.Camera.zoom() - 1f) < 0.01f);
+        snap("2-zoomout");
+        for (int i = 0; i < 30; i++) {
+            Touch.zoom(1.1f, 213, 120);
+            sleep(30);
+        }
+        sleep(1500);
+        check("phong to toi x2: " + vn.bolac.host.Camera.zoom(),
+                Math.abs(vn.bolac.host.Camera.zoom() - 2f) < 0.01f);
+        snap("3-zoomin");
+        Touch.zoom(0.5f, 213, 120);
+        sleep(1000);
+
+        tapWait(15, 104, 1500);
+        snap("4-build");
+        int[] back = button("cancel");
+        tapWait(back[0], back[1], 2000);
+
+        // dựng thử lò rèn: đổi loại một công trình có sẵn của ta
+        byte[] e = GameState.getBytes("e");
+        int hut = -1;
+        for (int q = 1; q <= 30 && hut < 0; q++) {
+            if (e[8383 + q] > 0 && e[8505 + q] > 0) hut = q;
+        }
+        check("co cong trinh de thu (" + hut + ")", hut > 0);
+        e[8749 + hut] = 0;
+        e[9115 + hut] = 1;
+        byte[][][] orders = orders();
+        orders[0][0][11] = (byte) hut;
+        sleep(500);
+        GameState.setByte("y", e[8383 + hut] - GameState.getByte("I", 0));
+        GameState.setByte("A", e[8444 + hut] - GameState.getByte("K", 0));
+        pressKey(-5, 1500);
+        snap("5-forge");
+        System.out.println("  nut lo ren: " + Hud.describe() + " " + GameState.describe());
+        int[] plus = button("plus");
+        check("lo ren co nut +", plus != null);
+        if (plus != null) {
+            for (int i = 0; i < 3; i++) tapWait(plus[0], plus[1], 500);
+            check("bam + ba lan thi dat 3 (" + GameState.getBytes("s")[0] + ")",
+                    GameState.getBytes("s")[0] == 3 && orders[0][0][0] == 3);
+            int[] minus = button("minus");
+            tapWait(minus[0], minus[1], 500);
+            check("bam - thi con 2", GameState.getBytes("s")[0] == 2);
+            tapWait(213 + 0, 224, 800);          // chạm biểu tượng ở giữa thanh
+            snap("6-forge2");
+        }
+        for (int i = 0; i < 3 && w() != 0; i++) {
+            Touch.back();
+            sleep(1200);
+        }
+
+        pressKey(48, 800);
+        snap("7-hack");
+        int before = resource(5);
+        tapWait(120, 4 + 19 * 3 + 9, 800);      // thêm vũ khí
+        check("them 10 vu khi: " + before + " -> " + resource(5), resource(5) == before + 10);
+        GameState.setByte("k", 3);
+        tapWait(120, 4 + 19 * 4 + 9, 800);      // max máu, sức mạnh
+        e = GameState.getBytes("e");
+        check("nguoi chon duoc max (mau " + e[6767 + 3] + ", danh " + e[1616 + 3] + ")",
+                e[1616 + 3] == 15 && e[1919 + 3] == e[6767 + 3] && e[6767 + 3] >= 90);
+        snap("8-hack2");
+        pressKey(48, 800);
+        GameState.setByte("k", 0);
+
+        int old = age(3), start = ticks();
+        GameState.setSpeed(20);
+        waitFor(() -> ticks() - start >= 2000, 60000);
+        GameState.setSpeed(1);
+        System.out.println("  nhip " + (ticks() - start) + ", tuoi them " + (age(3) - old));
+        sleep(500);
+        snap("9-later");
+    }
+
+    static byte[][][] orders() {
+        try {
+            for (java.lang.reflect.Field f : Runtime2d.current().getClass().getDeclaredFields()) {
+                if (f.getName().equals("a") && f.getType() == byte[][][].class) {
+                    f.setAccessible(true);
+                    return (byte[][][]) f.get(Runtime2d.current());
+                }
+            }
+        } catch (IllegalAccessException ex) {
+            throw new IllegalStateException(ex);
+        }
+        return null;
+    }
+
     static void build_save() {
         newCampaign();
         short[][] a = GameState.getShortTable("a");
         for (int i = 1; i <= 4; i++) a[0][i] = 500;
         sleep(500);
-        tapWait(18, 101, 1500);
+        tapWait(15, 104, 1500);
         Runtime2d.key(-5, true);
         sleep(100);
         Runtime2d.key(-5, false);

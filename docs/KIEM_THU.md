@@ -13,6 +13,9 @@ Mỗi nhóm chạy game thật (bytecode gốc) trong một tiến trình riêng
 dùng chung thư mục lưu, tương đương tắt hẳn app rồi mở lại. Máy ảo Android:
 `tools/emulator_smoke.py` (workflow "Chạy thử trên máy ảo").
 
+Nhóm `features` kiểm tra giới hạn phóng to, bảng xây, nút − + ở lò rèn và menu hack
+(chạy riêng: `tools/desktop/test.sh features`).
+
 ## Lỗi đã sửa
 
 | Lỗi | Nguyên nhân | Nhóm kiểm thử |
@@ -32,7 +35,7 @@ màn hình và thử lại sau 10 giây; file nhạc tạm được xóa ngay; n
 
 ## Không đổi
 
-- Gameplay, tốc độ, chỉ số, nhiệm vụ, tài nguyên gốc, định dạng file lưu.
+- (Đợt rà soát này) gameplay, tốc độ, chỉ số, nhiệm vụ, tài nguyên gốc, định dạng file lưu.
 - Phông chữ: đủ mọi ký tự tiếng Việt và ký tự game dùng.
 - Camera bản đồ nhỏ: bản đồ nhỏ nhất 48 ô, khung nhìn 21 × 14 ô, nên không có trường hợp
   bản đồ bé hơn màn hình.

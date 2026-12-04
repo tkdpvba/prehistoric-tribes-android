@@ -184,6 +184,15 @@ def right(pen):
     pen.poly([(86, 50), (34, 8), (34, 32), (12, 32), (12, 68), (34, 68), (34, 92)], WHITE)
 
 
+def minus(pen):
+    pen.rect(12, 40, 88, 60, 8, WHITE)
+
+
+def plus(pen):
+    pen.rect(12, 40, 88, 60, 8, WHITE)
+    pen.rect(40, 12, 60, 88, 8, WHITE)
+
+
 def bars(pen):
     for y in (18, 43, 68):
         pen.rect(12, y, 88, y + 15, 6, WHITE)
@@ -201,44 +210,21 @@ def make(name, w, h, face, draw, box, outline=1.0):
     finish(img, name)
 
 
-def clock_icon(name, draw):
-    img = canvas(13, 13)
-    pen = Pen(img, 11)
-    pen.oy = (img.height - 11 * SCALE * SS) / 2
-    draw(pen)
-    img.alpha_composite(outlined(pen.layer, 0.8))
-    finish(img, name)
-
-
-def sun(pen):
-    for i in range(8):
-        a = math.pi * i / 4
-        pen.line([(50 + 34 * math.cos(a), 50 + 34 * math.sin(a)),
-                  (50 + 48 * math.cos(a), 50 + 48 * math.sin(a))], 10, (255, 170, 20, 255))
-    pen.ellipse(24, 24, 76, 76, (255, 220, 40, 255))
-
-
-def moon(pen):
-    pen.ellipse(8, 8, 92, 92, (206, 226, 255, 255))
-    hole = Image.new("L", pen.layer.size, 0)
-    ImageDraw.Draw(hole).ellipse([pen.p(34, -4), pen.p(112, 74)], fill=255)
-    pen.layer.paste((0, 0, 0, 0), (0, 0), hole)
-
-
 def main():
     os.makedirs(OUT, exist_ok=True)
-    make("gear", 30, 30, "gold", gear, 22)
-    make("build", 30, 30, "gold", hammer, 23)
-    make("rally", 30, 30, "gold", flag, 21)
-    make("rally_on", 30, 30, "active", flag, 21)
-    make("alarm", 30, 30, "gold", horn, 22)
-    make("alarm_on", 30, 30, "active", horn, 22)
-    make("info", 30, 30, "gold", scroll, 21)
-    make("map", 30, 30, "gold", folded_map, 23)
+    # nút trên màn hình trận đấu: 24 điểm (nhỏ hơn bản trước 20%)
+    make("gear", 24, 24, "gold", gear, 17.5)
+    make("build", 24, 24, "gold", hammer, 18.5)
+    make("rally", 24, 24, "gold", flag, 17)
+    make("rally_on", 24, 24, "active", flag, 17)
+    make("alarm", 24, 24, "gold", horn, 17.5)
+    make("alarm_on", 24, 24, "active", horn, 17.5)
+    make("info", 24, 24, "gold", scroll, 17)
+    make("map", 24, 24, "gold", folded_map, 18.5)
     # nút tua nhanh: hai tam giác ở nửa trên, mức tua do phông chữ của game viết bên dưới
-    img = button(30, 30, "gold")
-    pen = Pen(img, 15)
-    pen.oy = 4.5 * SCALE * SS
+    img = button(24, 24, "gold")
+    pen = Pen(img, 12)
+    pen.oy = 3.5 * SCALE * SS
     fast(pen)
     img.alpha_composite(outlined(pen.layer, 0.8))
     finish(img, "speed")
@@ -249,10 +235,11 @@ def main():
     make("right", 36, 30, "gold", right, 21)
     make("menu", 36, 30, "green", bars, 20)
     make("next", 36, 30, "green", play, 19)
+    make("minus", 36, 30, "red", minus, 20)
+    make("plus", 36, 30, "green", plus, 20)
     make("place_ok", 30, 30, "green", check, 21)
     make("place_cancel", 30, 30, "red", cross, 20)
-    clock_icon("sun", sun)
-    clock_icon("moon", moon)
+
     print("da ve", len(os.listdir(OUT)), "anh vao", OUT)
 
 

@@ -134,6 +134,17 @@ public final class GameState {
         }
     }
 
+    public static boolean[] getBooleans(String name) {
+        Object o = getObject(name, boolean[].class);
+        return o == null ? null : (boolean[]) o;
+    }
+
+    /** Bảng byte hai chiều (a: danh sách thành viên các nhóm đang chọn). */
+    public static byte[][] getByteTable(String name) {
+        Object o = getObject(name, byte[][].class);
+        return o == null ? null : (byte[][]) o;
+    }
+
     /** Bảng short hai chiều (ví dụ a[0] là kho của bộ lạc mình), null nếu không đọc được. */
     public static short[][] getShortTable(String name) {
         Object o = getObject(name, short[][].class);
@@ -214,11 +225,24 @@ public final class GameState {
     }
 
     public static boolean modOpen() {
-        Field f = mod("open");
+        return ModMenu.isOpen();
+    }
+
+    static boolean modAuto() {
+        Field f = mod("auto");
         try {
             return f != null && f.getBoolean(null);
         } catch (IllegalAccessException e) {
             return false;
+        }
+    }
+
+    static void setModAuto(boolean on) {
+        Field f = mod("auto");
+        try {
+            if (f != null) f.setBoolean(null, on);
+        } catch (IllegalAccessException ignored) {
+            // truong da setAccessible nen khong xay ra
         }
     }
 
@@ -238,28 +262,6 @@ public final class GameState {
         } catch (IllegalAccessException ignored) {
             // truong da setAccessible nen khong xay ra
         }
-    }
-
-    public static int modItems() {
-        Field f = mod("IT");
-        try {
-            return f == null ? 0 : ((String[]) f.get(null)).length;
-        } catch (IllegalAccessException e) {
-            return 0;
-        }
-    }
-
-    public static void setModSelection(int row) {
-        Field f = mod("sel");
-        try {
-            if (f != null) f.setInt(null, row);
-        } catch (IllegalAccessException ignored) {
-            // truong da setAccessible nen khong xay ra
-        }
-    }
-
-    public static int modRowHeight() {
-        return javax.microedition.lcdui.Font.getFont(0, 1, 8).getHeight() + 3;
     }
 
     public static String describe() {
@@ -286,6 +288,14 @@ public final class GameState {
         out.append(" s=").append(getInt("s", -99)).append(" S=").append(getBoolean("S", false))
                 .append(" u=").append(getByte("u", -99)).append(" q=").append(getByte("q", -99))
                 .append(" Z=").append(getInt("Z", -99)).append("/").append(getInt("ab", -99));
+        byte[] e = getBytes("e");
+        out.append(" dan=");
+        for (int i = 1; e != null && i <= 12; i++) {
+            if (e[1919 + i] != 0) {
+                out.append(i).append(':').append(e[1515 + i]).append('/').append(e[6868 + i])
+                        .append('/').append(e[1414 + i]).append(' ');
+            }
+        }
         return out.toString();
     }
 }

@@ -55,6 +55,29 @@ public final class Touch {
 
     private Touch() {}
 
+    // trong lúc tự bấm qua thanh lệnh của game, giữ nguyên khung hình cũ để không thấy menu nhảy
+    private static volatile long frozenUntil;
+
+    static boolean frozen() {
+        return System.currentTimeMillis() < frozenUntil;
+    }
+
+    private static void freeze() {
+        frozenUntil = System.currentTimeMillis() + 1500;
+    }
+
+    /** Chờ game vẽ xong vài nhịp rồi mới cho hiện hình lại. */
+    private static void thaw() {
+        for (int i = 0; i < 2; i++) {
+            once(new Runnable() {
+                @Override public void run() {}
+            });
+        }
+        once(new Runnable() {
+            @Override public void run() { frozenUntil = 0; }
+        });
+    }
+
     static void presented(int[] pixels) {
         frame = pixels;
     }
@@ -81,6 +104,7 @@ public final class Touch {
                 waited = 0;
             } else if (++waited > 25) {                // game không phản hồi như mong đợi
                 steps.clear();
+                frozenUntil = 0;
                 waited = 0;
             }
         }
@@ -109,9 +133,10 @@ public final class Touch {
         int visW = GameState.getByte("O", 21), visH = GameState.getByte("P", 14);
         int mapW = GameState.getShort("c", 0), mapH = GameState.getShort("d", 0);
         int top = GameState.getInt("ba", 22) - GameState.getByte("ax", 0);
-        int col = clamp((x + Camera.offsetX()) / TILE_W, 0,
+        float z = Camera.zoom();
+        int col = clamp(((int) (x / z) + Camera.offsetX()) / TILE_W, 0,
                 Math.min(visW - 1, mapW - 1 - GameState.getByte("I", 0)));
-        int row = clamp((y - top + Camera.offsetY()) / TILE_H, 0,
+        int row = clamp(((int) ((y - top) / z) + Camera.offsetY()) / TILE_H, 0,
                 Math.min(visH - 1, mapH - 2 - GameState.getByte("K", 0)));
         GameState.setByte("y", col);
         GameState.setByte("A", row);
@@ -159,7 +184,9 @@ public final class Touch {
 
     /** Nút Back của Android: giống phím mềm phải (đóng / quay lại / mở menu). */
     public static void back() {
-        press(GameState.modOpen() ? KEY_ZERO : SOFT_BACK);
+        if (GameState.modOpen()) press(KEY_ZERO);
+        else if (BuildPanel.shown()) closeCommands();
+        else press(SOFT_BACK);
     }
 
     // ------------------------------------------------------------------ một ngón
@@ -186,7 +213,10 @@ public final class Touch {
             Hud.press(button);
             return;
         }
-        if (GameState.getByte("v", 0) != 1) return;
+        if (GameState.getByte("v", 0) != 1 || BuildPanel.shown()) {
+            if (BuildPanel.shown()) zone = Zone.NONE;      // chỉ các nút trên bảng xây nhận chạm
+            return;
+        }
 
         int top = GameState.getInt("ba", 22), bottom = Math.max(22, GameState.getInt("aZ", 22));
         int mode = GameState.getByte("w", 0);
@@ -288,6 +318,12 @@ public final class Touch {
         Camera.drag(dx, dy);
     }
 
+    /** Chụm / xòe hai ngón quanh điểm (x, y): thu nhỏ / phóng to bản đồ. */
+    public static void zoom(float factor, float x, float y) {
+        if (!inGameCanvas() || GameState.getByte("v", 0) != 1) return;
+        Camera.pinch(factor, x, y);
+    }
+
     // ------------------------------------------------------------------ quét chọn
 
     private static void startSelect() {
@@ -322,7 +358,23 @@ public final class Touch {
     private static void act(int id) {
         int screen = GameState.getByte("Q", -1);
         boolean menu = GameState.getByte("v", 0) != 1;
+        if (id >= Hud.PICK) {
+            pick(id - Hud.PICK);
+            return;
+        }
         switch (id) {
+            case Hud.BUILD_OK:
+                press(FIRE);
+                break;
+            case Hud.BUILD_CANCEL:
+                closeCommands();
+                break;
+            case Hud.PLUS:
+                press(UP);
+                break;
+            case Hud.MINUS:
+                press(DOWN);
+                break;
             case Hud.OK:
                 press(menu && (screen == 17 || screen == 18) ? FIRE : SOFT_OK);
                 break;
@@ -375,13 +427,36 @@ public final class Touch {
 
     /** Hủy đặt công trình / chọn vị trí: thoát hẳn, không quay lại thanh lệnh. */
     private static void cancelPlacement() {
-        tapKey(SOFT_BACK);
+        closeCommands();
+    }
+
+    /** Bấm phím quay lại cho tới khi game về chế độ thường, không để lộ thanh lệnh. */
+    private static void closeCommands() {
+        if (!steps.isEmpty()) return;
+        freeze();
+        final int[] beat = {0};
         add(new Step() {
-            @Override public boolean run() { return GameState.getByte("w", 0) != 3; }
+            @Override public boolean run() {
+                int mode = GameState.getByte("w", 0);
+                int phase = beat[0]++ % 4;
+                if (phase == 0) {
+                    if (mode < 2 || beat[0] > 16) return true;
+                    Runtime2d.key(SOFT_BACK, true);
+                } else if (phase == 1) {
+                    Runtime2d.key(SOFT_BACK, false);
+                }
+                return false;
+            }
         });
+        thaw();
+    }
+
+    /** Chọn một ô trên bảng xây dựng. */
+    private static void pick(final int index) {
         once(new Runnable() {
             @Override public void run() {
-                if (GameState.getByte("w", 0) == 2) tapKey(SOFT_BACK);
+                GameState.setByte("as", index);
+                GameState.call("ai");
             }
         });
     }
@@ -395,7 +470,7 @@ public final class Touch {
         int next = (GameState.getByte("aq", 0) + 1) % 3;
         GameState.setByte("aq", next);
         GameState.setBoolean("P", true);
-        Hud.toast(next == 0 ? "Tin: tất cả" : next == 1 ? "Tin: đã chọn" : "Tin: không có");
+        Hud.toast(next == 0 ? "Tin: Tất Cả" : next == 1 ? "Tin: Đã Chọn" : "Tin: Không Có");
     }
 
     /** Đang chọn quân thì bỏ chọn và chờ game về trạng thái thường. */
@@ -410,6 +485,7 @@ public final class Touch {
     /** Làm một lệnh của thanh lệnh chỉ bằng một lần chạm: mở thanh, chọn đúng lệnh, bấm. */
     private static void command(final int code, final int other) {
         if (!steps.isEmpty()) return;
+        freeze();
         clearSelection();
         tapKey(SOFT_OK);
         add(new Step() {
@@ -423,11 +499,13 @@ public final class Touch {
                     if (commands[i] == code || commands[i] == other) {
                         choose(i);
                         if (code != CMD_BUILD) closeCommandBar();
+                        thaw();
                         return;
                     }
                 }
                 Hud.toast("Lệnh này chưa dùng được");
                 tapKey(SOFT_BACK);
+                thaw();
             }
         });
     }
@@ -483,27 +561,38 @@ public final class Touch {
     }
 
     private static void tapBar(int x, int y) {
-        int mode = GameState.getByte("w", 0), bottom = GameState.getInt("aZ", 22);
-        if (mode != 2) return;
-        if (GameState.getBoolean("S", false)) {             // bảng mô tả công trình
-            if (x >= 40 && x < 70) press(LEFT);
-            else if (x >= 70 && x < 115) press(FIRE);
-            else if (x >= 115 && x < 140) press(RIGHT);
-            else if (x >= 350) press(y < Runtime2d.height() - bottom / 2 ? UP : DOWN);
-        } else {
-            tapCommand(x);
+        if (GameState.getByte("w", 0) == 2) tapCommand(x);
+    }
+
+    /** Mục "index" của thanh lệnh là một loại vũ khí ở lò rèn (chỉnh được số lượng). */
+    static boolean adjustable(int index) {
+        byte[] codes = GameState.getBytes("r"), entities = GameState.getBytes("e");
+        int building = GameState.getInt("q", -1);
+        boolean[] modes = GameState.getBooleans("a");
+        if (codes == null || entities == null || modes == null || !modes[2] || modes[6]) return false;
+        if (building <= 0 || 8749 + building >= entities.length || entities[8749 + building] != 0) {
+            return false;                                     // 0 = lò rèn (kho vũ khí)
         }
+        return index >= 0 && index < GameState.getByte("av", 0) && codes[index] >= 0
+                && codes[index] < 6;
     }
 
     /** Thanh lệnh: các biểu tượng canh giữa, cách nhau 34 điểm; chạm là chọn luôn. */
     private static void tapCommand(int x) {
         int count = GameState.getByte("ar", 0);
-        if (count <= 0) return;
-        double first = Runtime2d.width() / 2.0 - (count - 1) * 34.25 / 2;
-        final int index = (int) Math.round((x - first) / 34.25);
-        if (index < 0 || index >= count) return;
+        int shown = Math.min(count, GameState.getInt("aV", count));
+        if (shown <= 0) return;
+        double first = Runtime2d.width() / 2.0 - (shown - 1) * 34.25 / 2;
+        int slot = (int) Math.round((x - first) / 34.25);
+        if (slot < 0 || slot >= shown) return;
+        final int index = GameState.getInt("aW", 0) + slot;
+        if (index >= count) return;
         once(new Runnable() {
-            @Override public void run() { choose(index); }
+            @Override public void run() {
+                // vũ khí ở lò rèn: chỉ chọn, số lượng chỉnh bằng nút + −
+                if (adjustable(index)) pick(index);
+                else choose(index);
+            }
         });
     }
 
@@ -598,13 +687,13 @@ public final class Touch {
         return count > 8;
     }
 
-    /** Menu của bản mod (lớp H): mỗi dòng cao bằng chữ + 3. */
+    /** Menu hack: chạm một dòng là làm luôn, chạm ra ngoài là đóng. */
     private static void tapMod(int x, int y) {
-        int row = (y - 14) / GameState.modRowHeight() - 1;
-        if (x <= 210 && row >= 0 && row < GameState.modItems()) {
-            GameState.setModSelection(row);
+        int row = ModMenu.rowAt(x, y);
+        if (row >= 0) {
+            ModMenu.select(row);
             press(FIRE);
-        } else {
+        } else if (ModMenu.outside(x, y)) {
             press(KEY_ZERO);
         }
     }

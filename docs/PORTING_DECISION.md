@@ -37,8 +37,8 @@ màu theo khối đó, khác với bảng màu gốc.
 
 Jar nguồn là bản đã mod, không phải bản phát hành gốc:
 
-- Lớp `H` (menu hack, tăng tốc) và font tiếng Việt trong lớp `c` là của modder, được giữ nguyên.
-  Menu hack giờ ẩn: giữ ô dân số 1,5 giây (`Touch.poll`). Nút tốc độ trên màn hình đặt x1/x2/x5/x10.
+- Lớp `H` (tăng tốc) và font tiếng Việt trong lớp `c` là của modder. Phần nhận phím và vẽ của
+  menu hack được thay bằng `ModMenu.java`. Menu hack giờ ẩn: giữ ô dân số 1,5 giây (`Touch.poll`). Nút tốc độ trên màn hình đặt x1/x2/x5/x10.
 - Người mod có thể đã đổi một số hằng (giới hạn dân, công trình, tốc độ). Chưa đối chiếu lại.
 
 ## Thiếu hoặc phải dựng lại

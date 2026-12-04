@@ -25,14 +25,13 @@ def constants(width):
     buf = (350, buffer_w)
     return [
         # (lớp, method, (cũ, mới), số chỗ)
-        ("e", ("c", "()V"), buf, 3),            # bộ đệm bản đồ
-        ("e", ("c", "()V"), (15, columns), 1),  # số cột ô nhìn thấy
-        ("d", ("a", "()V"), buf, 1),            # bộ đệm 0 được tạo ở màn logo
-        ("f", ("n", "()V"), buf, 2),            # cuộn bản đồ
+        ("e", ("c", "()V"), buf, 3),
+        ("e", ("c", "()V"), (15, columns), 1),
+        ("d", ("a", "()V"), buf, 1),
+        ("f", ("n", "()V"), buf, 2),
         ("f", ("M", "()V"), buf, 1),
         ("f", ("O", "()V"), buf, 1),
         ("f", ("R", "()V"), buf, 2),
-        ("H", ("p", f"({G})V"), (320, width), 1),  # vùng cắt của menu bản mod
         # dư thêm một hàng ô (13 -> 14) để dời bản đồ từng điểm theo chiều dọc
         ("e", ("c", "()V"), (208, 224), 5),     # chiều cao bộ đệm bản đồ
         ("f", ("a", "(ZZZZZZZZZ)V"), (239, 255), 1),    # công thức số hàng nhìn thấy
@@ -44,8 +43,21 @@ def paint_constants(width):
     return (320, width), {0, 2, 3}
 
 
+MOD = "vn/bolac/host/ModMenu"
+SPRITES = "vn/bolac/host/Sprites"
+CANVAS = "Ljavax/microedition/lcdui/Canvas;"
+
+
 def hooks():
     return [
+        # bỏ con trỏ hình bàn tay (thao tác bằng cảm ứng)
+        ("f", ("c", "(II)V"), ("f", "d", "(IIII)V"), (SPRITES, "pointer", f"({CANVAS}IIII)V"),
+         {1}, 1),
+        # sương mù đậm hơn
+        ("f", ("u", "()V"), ("f", "b", "(III)V"), (SPRITES, "fog", f"({CANVAS}III)V"), {0}, 1),
+        # menu hack viết lại bằng tiếng Việt có dấu (thay phần nhận phím và vẽ của lớp H)
+        ("f", None, ("H", "k", "(Lf;[[S[BI)I"), (MOD, "key", f"({CANVAS}[[S[BI)I"), None, 1),
+        ("f", None, ("H", "p", f"({G})V"), (MOD, "paint", f"({G})V"), None, 1),
         # (lớp, method, lời gọi gốc, hàm thay thế, thứ tự lần gọi, số chỗ)
         # paint gọi BLIT 3 lần: [0] bản đồ, [1] thanh HUD, [2] màn menu. Đổi từ sau ra trước
         # để số thứ tự của lần gọi đứng trước không bị lệch.
@@ -67,25 +79,7 @@ def hooks():
     ]
 
 
-def drop_speed_badge(data):
-    """Bỏ nhãn ">> xN" của bản mod ở góc trên trái (nay đã có nút tua riêng).
-
-    Đổi "getstatic H.ff; iconst_1; if_icmple L" thành "nop x4; goto L" (độ dài mã giữ nguyên).
-    """
-    start, length = classfile.methods(data)[("p", f"({G})V")]
-    found = 0
-    code = list(classfile.instructions(data, start, length))
-    for (a, _, op_a), (b, _, op_b), (c, _, op_c) in zip(code, code[1:], code[2:]):
-        if op_a == 0xB2 and op_b == 0x04 and op_c == 0xA4 and not found:
-            data[a:c] = bytes(c - a)
-            data[c] = 0xA7
-            found += 1
-    if found != 1:
-        raise SystemExit("H.p: khong thay cho ve nhan toc do")
-
-
 def apply(files, width=426):
-    drop_speed_badge(files["H.class"])
     for cls, method, (old, new), expected in constants(width):
         found = classfile.replace_push(files[cls + ".class"], method, old, new)
         if found != expected:

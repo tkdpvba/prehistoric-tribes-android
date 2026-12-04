@@ -16,6 +16,8 @@ chơi bằng cảm ứng. **Chỉ dùng cá nhân.** Mã và hình ảnh gốc t
 | Chạy trên Android | Đã chạy trên **máy ảo** Android 11, 1920×1080 (`tools/emulator_smoke.py`): menu, vào trận, quét chọn, kéo bản đồ, bảng xây, đặt công trình, tăng tốc, đưa xuống nền, tắt hẳn rồi "tiếp tục" từ bản tự lưu |
 | Điện thoại thật | **Chưa thử** |
 | Âm thanh, thao tác hai ngón, độ mượt trên máy thật | Chưa thử |
+| Phóng to x1–x2, bảng xây dạng lưới, − + ở lò rèn, menu hack tiếng Việt | Đã thử trên máy tính |
+| Thu nhỏ bản đồ; 100 người, 70 công trình, map rộng gấp đôi, 4 bộ lạc; tăng khung hình hoạt cảnh | **Chưa làm** |
 | Chơi sâu (chiến đấu, các màn sau, màn kết quả, chế độ tùy chỉnh) | Chưa thử |
 
 Tốc độ khung: hoạt cảnh nhân vật vẫn theo nhịp game gốc (khoảng 8 hình mỗi giây); chỉ việc kéo

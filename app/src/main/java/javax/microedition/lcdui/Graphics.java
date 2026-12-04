@@ -54,6 +54,25 @@ public class Graphics {
         }
     }
 
+    /**
+     * Phủ tối một vùng bằng hoa văn điểm đen (5/8 điểm ảnh vật lý). Vẽ lại nhiều lần cho cùng
+     * một kết quả, vì game không vẽ lại nền của mọi ô ở mỗi khung hình. Chu kỳ 2x4 điểm ảnh
+     * nên vẫn khớp khi game cuộn bộ đệm (66 điểm ngang, 48 điểm dọc).
+     */
+    public void hostShade(int x, int y, int width, int height) {
+        int x0 = Math.max(Math.max(x, clipX), 0);
+        int y0 = Math.max(Math.max(y, clipY), 0);
+        int x1 = Math.min(Math.min(x + width, clipX + clipW), dst.w);
+        int y1 = Math.min(Math.min(y + height, clipY + clipH), dst.h);
+        if (x1 <= x0) return;
+        int s = dst.s, stride = dst.w * s;
+        for (int yy = y0 * s; yy < y1 * s; yy++) {
+            for (int xx = x0 * s; xx < x1 * s; xx++) {
+                if (((xx + yy) & 1) == 0 || (yy & 3) == 0) dst.px[yy * stride + xx] = 0xFF000000;
+            }
+        }
+    }
+
     public void drawRect(int x, int y, int width, int height) {
         if (width < 0 || height < 0) return;
         fillRect(x, y, width + 1, 1);

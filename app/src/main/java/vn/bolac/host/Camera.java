@@ -8,7 +8,9 @@ import javax.microedition.lcdui.Image;
  * nên ở đây:
  *  - giữ thêm phần lẻ trong ô (tính bằng điểm ảnh thật) và cộng vào lúc ghép bản đồ;
  *  - lúc game đang chờ nhịp kế (sleep), nếu camera vừa đổi thì vẽ thêm khung hình, không chạy
- *    thêm bước nào của thế giới game.
+ *    thêm bước nào của thế giới game;
+ *  - phóng to (x1..x2) rồi thu về bằng hai ngón: chỉ phần bản đồ co giãn, giao diện giữ nguyên cỡ.
+ *    Game dựng sẵn vùng đệm đủ rộng cho mức nhỏ nhất (xem tools/widescreen.py).
  */
 public final class Camera {
     private static final int S = Screen16x9.RENDER;
@@ -22,22 +24,35 @@ public final class Camera {
     private static boolean dirty;
     private static volatile int framesDrawn;
 
+    public static final float MIN_ZOOM = 1f, MAX_ZOOM = 2f;
+    private static volatile float zoom = 1;
+    private static float wantFactor = 1, anchorX, anchorY;   // lần phóng chưa áp dụng
+    private static int[] columnMap = new int[0];
+
     private Camera() {}
 
     static int offsetX() { return offX / S; }
     static int offsetY() { return offY / S; }
+    public static float zoom() { return zoom; }
+
+    /** Chụm / xòe hai ngón: nhân mức phóng với "factor", giữ nguyên điểm bản đồ ở (x, y). */
+    static synchronized void pinch(float factor, float x, float y) {
+        wantFactor *= factor;
+        anchorX = x;
+        anchorY = y;
+    }
     public static int extraFrames() { return framesDrawn; }
 
     /** Kéo bản đồ: dx, dy là quãng ngón tay đi (điểm logic); bản đồ đi theo ngón. */
     static synchronized void drag(float dx, float dy) {
-        pendingX -= dx * S;
-        pendingY -= dy * S;
+        pendingX -= dx * S / zoom;
+        pendingY -= dy * S / zoom;
     }
 
     /** Thả tay khi đang kéo: trượt thêm theo đà (vận tốc tính bằng điểm logic mỗi mili giây). */
     static synchronized void fling(float vx, float vy) {
-        speedX = -vx * S;
-        speedY = -vy * S;
+        speedX = -vx * S / zoom;
+        speedY = -vy * S / zoom;
         flingTime = System.currentTimeMillis();
     }
 
@@ -49,10 +64,28 @@ public final class Camera {
     private static void sync() {
         int col = GameState.getByte("I", 0), row = GameState.getByte("K", 0);
         if (col != lastCol || row != lastRow) {
-            offX = offY = 0;
+            // game đặt camera giữa vùng đệm: lấy phần giữa tương ứng với khung đang nhìn
+            int cols = GameState.getByte("O", 21), rows = GameState.getByte("P", 14);
+            int mapW = GameState.getShort("c", 0), mapH = GameState.getShort("d", 0);
+            offX = zoom == 1 || col <= 0 ? 0
+                    : col >= mapW - cols ? Math.max(0, cols * TW - viewWidth())
+                    : Math.max(0, (cols * TW - viewWidth()) / 2);
+            offY = zoom == 1 || row <= 0 ? 0
+                    : row >= mapH - 1 - rows ? Math.max(0, rows * TH - viewHeight())
+                    : Math.max(0, (rows * TH - viewHeight()) / 2);
             lastCol = col;
             lastRow = row;
         }
+    }
+
+    /** Bề rộng, cao của phần bản đồ đang nhìn thấy, tính bằng điểm ảnh thật của vùng đệm. */
+    private static int viewWidth() {
+        return Math.round(Runtime2d.width() * S / zoom);
+    }
+
+    private static int viewHeight() {
+        int top = GameState.getInt("ba", 22) - GameState.getByte("ax", 0);
+        return Math.round((Runtime2d.height() - GameState.getInt("aZ", 22) - top) * S / zoom);
     }
 
     /**
@@ -76,6 +109,19 @@ public final class Camera {
             if (Math.abs(speedX) < 0.03f && Math.abs(speedY) < 0.03f) speedX = speedY = 0;
         }
         sync();
+        boolean zoomed = false;
+        if (wantFactor != 1) {
+            float next = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, zoom * wantFactor));
+            if (Math.abs(next - 1) < 0.03f) next = 1;
+            wantFactor = 1;
+            if (next != zoom) {
+                int screenTop = GameState.getInt("ba", 22) - GameState.getByte("ax", 0);
+                pendingX += anchorX * S * (1 / zoom - 1 / next);
+                pendingY += Math.max(0, anchorY - screenTop) * S * (1 / zoom - 1 / next);
+                zoom = next;
+                zoomed = true;
+            }
+        }
         int dx = (int) pendingX, dy = (int) pendingY;
         pendingX -= dx;
         pendingY -= dy;
@@ -83,19 +129,17 @@ public final class Camera {
         int mapW = GameState.getShort("c", 0), mapH = GameState.getShort("d", 0);
         int cols = GameState.getByte("O", 21), rows = GameState.getByte("P", 14);
         if (mapW <= 0 || mapH <= 0) return false;
-        int top = GameState.getInt("ba", 22) - GameState.getByte("ax", 0);
-        int viewW = Runtime2d.width() * S;
-        int viewH = (Runtime2d.height() - GameState.getInt("aZ", 22) - top) * S;
+        int viewW = viewWidth(), viewH = viewHeight();
         int maxCol = Math.max(0, mapW - cols), maxRow = Math.max(0, mapH - 1 - rows);
         int maxX = Math.max(0, mapW * TW - viewW), maxY = Math.max(0, (mapH - 1) * TH - viewH);
 
         int col = lastCol, row = lastRow;
         int x = col * TW + offX, y = row * TH + offY;
-        if (dx != 0) {
+        if (dx != 0 || zoomed) {
             x = clamp(x + dx, 0, maxX);
             col = Math.min(x / TW, maxCol);
         }
-        if (dy != 0) {
+        if (dy != 0 || zoomed) {
             y = clamp(y + dy, 0, maxY);
             row = Math.min(y / TH, maxRow);
         }
@@ -104,7 +148,7 @@ public final class Camera {
         row = clamp(row, 0, maxRow);
         int newX = clamp(x - col * TW, 0, Math.max(0, cols * TW - viewW));
         int newY = clamp(y - row * TH, 0, Math.max(0, rows * TH - viewH));
-        boolean moved = newX != offX || newY != offY;
+        boolean moved = zoomed || newX != offX || newY != offY;
         offX = newX;
         offY = newY;
         if (col != lastCol || row != lastRow) {
@@ -137,19 +181,38 @@ public final class Camera {
         }
     }
 
-    /** Chép vùng bản đồ có cộng phần lẻ của camera. */
+    /**
+     * Chép vùng bản đồ có cộng phần lẻ của camera và mức phóng. (sx, sy) là phần màn hình bỏ qua,
+     * (dx, dy) là chỗ đặt, w x h là cỡ vùng trên màn hình.
+     */
     static boolean blit(Image dst, Image src, int sx, int sy, int w, int h, int dx, int dy) {
         int sw = src.getWidth() * S, sh = src.getHeight() * S;
         int dw = dst.getWidth() * S, dh = dst.getHeight() * S;
-        int fromX = sx * S + offX, fromY = sy * S + offY;
         int toX = dx * S, toY = dy * S;
+        float z = zoom;
         int skip = Math.max(0, -toY);
-        int width = Math.min(Math.min(w * S, sw - fromX), dw - toX);
-        int height = Math.min(Math.min(h * S, sh - fromY), dh - toY);
-        if (width <= 0 || toX < 0) return false;
+        int width = Math.min(w * S, dw - toX);
+        int height = Math.min(h * S, dh - toY);
+        if (width <= 0 || height <= 0 || toX < 0) return false;
+        int[] in = src.hostPixels(), out = dst.hostPixels();
+        if (z == 1) {
+            int fromX = sx * S + offX, fromY = sy * S + offY;
+            width = Math.min(width, sw - fromX);
+            height = Math.min(height, sh - fromY);
+            if (width <= 0) return false;
+            for (int y = skip; y < height; y++) {
+                System.arraycopy(in, (fromY + y) * sw + fromX, out, (toY + y) * dw + toX, width);
+            }
+            return true;
+        }
+        if (columnMap.length < width) columnMap = new int[width];
+        for (int x = 0; x < width; x++) {
+            columnMap[x] = Math.min(sw - 1, offX + (int) ((sx * S + x + 0.5f) / z));
+        }
         for (int y = skip; y < height; y++) {
-            System.arraycopy(src.hostPixels(), (fromY + y) * sw + fromX,
-                    dst.hostPixels(), (toY + y) * dw + toX, width);
+            int from = Math.min(sh - 1, offY + (int) ((sy * S + y + 0.5f) / z)) * sw;
+            int to = (toY + y) * dw + toX;
+            for (int x = 0; x < width; x++) out[to + x] = in[from + columnMap[x]];
         }
         return true;
     }

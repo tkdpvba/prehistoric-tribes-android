@@ -12,11 +12,13 @@ public final class Gestures {
         void up(float x, float y);
         void cancel();
         void pan(float dx, float dy);
+        /** Khoảng cách hai ngón đổi "factor" lần, tâm ở (x, y). */
+        default void zoom(float factor, float x, float y) {}
     }
 
     private final Sink sink;
     private boolean several;           // đã có lúc đặt từ hai ngón: bỏ qua phần một ngón tới khi nhấc hết
-    private float panX, panY;
+    private float panX, panY, spread;
 
     public Gestures() {
         this(new Sink() {
@@ -25,6 +27,7 @@ public final class Gestures {
             @Override public void up(float x, float y) { Touch.up(x, y); }
             @Override public void cancel() { Touch.cancel(); }
             @Override public void pan(float dx, float dy) { Touch.pan(dx, dy); }
+            @Override public void zoom(float factor, float x, float y) { Touch.zoom(factor, x, y); }
         });
     }
 
@@ -58,6 +61,10 @@ public final class Gestures {
             sink.pan(x - panX, y - panY);
             panX = x;
             panY = y;
+            float apart = distance(xs[0], ys[0], xs[1], ys[1]);
+            // bỏ qua hai ngón quá sát nhau (tỉ lệ nhảy loạn)
+            if (spread > 12 && apart > 12 && apart != spread) sink.zoom(apart / spread, x, y);
+            spread = apart;
         }
     }
 
@@ -70,16 +77,23 @@ public final class Gestures {
         sink.cancel();
     }
 
+    private static float distance(float x0, float y0, float x1, float y1) {
+        return (float) Math.hypot(x1 - x0, y1 - y0);
+    }
+
     /** Mốc kéo = giữa hai ngón đầu còn lại. */
     private void anchor(float[] xs, float[] ys, int skip) {
         float x = 0, y = 0;
-        int n = 0;
+        int n = 0, first = -1, second = -1;
         for (int i = 0; i < xs.length && n < 2; i++) {
             if (i == skip) continue;
             x += xs[i];
             y += ys[i];
             n++;
+            if (first < 0) first = i;
+            else second = i;
         }
+        spread = second < 0 ? 0 : distance(xs[first], ys[first], xs[second], ys[second]);
         if (n == 0) return;
         panX = x / n;
         panY = y / n;

@@ -34,18 +34,19 @@ public final class Hud {
 
     static final int OK = 1, CANCEL = 2, LEFT = 3, RIGHT = 4, GEAR = 5, SPEED = 6, BUILD = 7,
             RALLY = 8, ALARM = 9, INFO = 10, MAP = 11, PLACE_OK = 12, PLACE_CANCEL = 13, MENU = 14,
-            NEXT = 15;
+            NEXT = 15, BUILD_OK = 16, BUILD_CANCEL = 17, MINUS = 18, PLUS = 19, PICK = 100;
 
-    private static final int SIZE = 30, CORNER_W = 36;
+    private static final int SIZE = 30, CORNER_W = 36;       // nút ✓ ✗ và nút góc dưới
+    private static final int SMALL = 24;                     // nút cài đặt, tua, xây, báo động...
     private static final int BAR = 22;                       // chiều cao thanh trên / dưới
     private static final int WHITE = 0xFFFFFF, YELLOW = 0xFFE04A;
     private static final int PAUSED = 27;                    // màn "Đã tạm dừng"
     private static final int STORY = 17, TALK = 18;          // cốt truyện, hội thoại
     private static final int HELP = 15;                      // trang trợ giúp (trang cuối có thể rất ngắn)
-    private static final int CARD_W = 300;                   // bề rộng bảng thông báo
-    private static final long TICKS_PER_HOUR = 100;          // khoảng 12 giây ở tốc độ x1
-    private static final int START_HOUR = 6;
-    private static final String[] INFO_NAMES = {"Tin: tất cả", "Tin: đã chọn", "Tin: không có"};
+    private static final int CARD_W = 240;                   // bề rộng bảng thông báo
+    // game cho người lớn bên mình thêm 1 tuổi sau mỗi 500 nhịp (4 nhịp x 125, khoảng 1 phút ở x1)
+    static final int TICKS_PER_YEAR = 500;
+    private static final String[] INFO_NAMES = {"Tin: Tất Cả", "Tin: Đã Chọn", "Tin: Không Có"};
     // vị trí biểu tượng trên thanh tài nguyên của game sau khi dàn ra 426 điểm: {x, rộng}
     private static final int[][] ICONS = {{2, 12}, {125, 13}, {203, 15}, {286, 15}, {365, 13}};
     private static final int ICON_H = 13;
@@ -109,7 +110,9 @@ public final class Hud {
             buttons = list.toArray(new Button[list.size()]);
             return;
         }
-        for (Button b : list) paint(g, b);
+        for (Button b : list) {
+            if (b.id < PICK) paint(g, b);           // ô công trình đã được bảng xây tự vẽ
+        }
         decorate(g, list);
         buttons = list.toArray(new Button[list.size()]);
     }
@@ -118,20 +121,32 @@ public final class Hud {
         int w = screen.getWidth(), h = screen.getHeight();
         int mode = GameState.getByte("w", 0);
         int top = GameState.getInt("ba", BAR), bottom = GameState.getInt("aZ", BAR);
-        if (top == BAR) topBar(screen, g);
+        if (BuildPanel.shown()) {
+            topBar(screen, g, true);
+            Image[] cost = new Image[3];                 // gỗ, đá, xương
+            for (int i = 0; i < 3; i++) {
+                int at = 195 + i * 53, wide = ICONS[i + 2][1];
+                cost[i] = Image.createImage(wide, ICON_H);
+                cost[i].getGraphics().drawRegion(screen, at, 2, wide, ICON_H, 0, 0, 0, 20);
+            }
+            BuildPanel.draw(screen, g, cost, list);
+            return;
+        }
+        if (top == BAR) topBar(screen, g, false);
 
         if (mode <= 1) {
-            list.add(new Button(GEAR, "gear", w - SIZE - 2, 2, SIZE, SIZE));
-            list.add(new Button(SPEED, "speed", w - 2 * SIZE - 5, 2, SIZE, SIZE));
+            // nằm dưới thanh tài nguyên để không đè lên số liệu
+            list.add(new Button(GEAR, "gear", w - SMALL - 3, BAR + 4, SMALL, SMALL));
+            list.add(new Button(SPEED, "speed", w - 2 * SMALL - 7, BAR + 4, SMALL, SMALL));
             String rally = GameState.getBoolean("L", false) || GameState.getBoolean("M", false)
                     ? "rally_on" : "rally";
             String alarm = GameState.getBoolean("N", false) || GameState.getBoolean("O", false)
                     ? "alarm_on" : "alarm";
-            list.add(new Button(BUILD, "build", 3, 86, SIZE, SIZE));
-            list.add(new Button(ALARM, alarm, 3, 117, SIZE, SIZE));
-            list.add(new Button(RALLY, rally, 3, 148, SIZE, SIZE));
-            list.add(new Button(INFO, "info", 3, 179, SIZE, SIZE));
-            list.add(new Button(MAP, "map", w - SIZE - 3, 86, SIZE, SIZE));
+            list.add(new Button(BUILD, "build", 3, 92, SMALL, SMALL));
+            list.add(new Button(ALARM, alarm, 3, 121, SMALL, SMALL));
+            list.add(new Button(RALLY, rally, 3, 150, SMALL, SMALL));
+            list.add(new Button(INFO, "info", 3, 179, SMALL, SMALL));
+            list.add(new Button(MAP, "map", w - SMALL - 3, 92, SMALL, SMALL));
             cleanHintBar(screen);
         }
         String leftIcon = corner(screen, false), rightIcon = corner(screen, true);
@@ -143,17 +158,42 @@ public final class Hud {
             addCorner(list, screen, false, leftIcon);
             addCorner(list, screen, true, rightIcon);
         }
-        if (mode == 2 && GameState.getBoolean("S", false) && bottom > 2 * BAR) {
-            list.add(new Button(LEFT, "left", 2, h - 66, CORNER_W, SIZE));
-            list.add(new Button(RIGHT, "right", w - CORNER_W - 2, h - 66, CORNER_W, SIZE));
+        if (mode == 2) {
+            // thanh lệnh dài hơn màn hình: hai mũi tên để cuộn
+            if (GameState.getByte("ar", 0) > GameState.getInt("aV", 99)) {
+                list.add(new Button(LEFT, "left", 2, h - bottom - SIZE - 2, CORNER_W, SIZE));
+                list.add(new Button(RIGHT, "right", w - CORNER_W - 2, h - bottom - SIZE - 2,
+                        CORNER_W, SIZE));
+            }
+            quantity(g, w, h - bottom - SIZE - 4, list);
         }
         if (mode == 3) placement(w, h, list);
+    }
+
+    /** Lò rèn: đang chọn một loại vũ khí thì hiện nút bớt / thêm số lượng cần rèn. */
+    private static void quantity(Graphics g, int w, int y, ArrayList<Button> list) {
+        int index = GameState.getByte("as", -1);
+        if (!Touch.adjustable(index)) return;
+        byte[] codes = GameState.getBytes("r"), amounts = GameState.getBytes("s");
+        if (codes == null || amounts == null || index >= amounts.length) return;
+        int code = codes[index];
+        String label = BuildPanel.name(12 + code) + ": " + amounts[index];
+        int wide = Math.max(96, GameFont.ui().stringWidth(label) + 16);
+        int x = (w - wide) / 2;
+        g.setColor(0x2D1804);
+        g.fillRect(x, y + 4, wide, 22);
+        g.setColor(0x8A6A22);
+        g.fillRect(x + 2, y + 6, wide - 4, 18);
+        g.setColor(WHITE);
+        g.hostOutlinedString(GameFont.ui(), label, w / 2, y + 7, Graphics.HCENTER | Graphics.TOP);
+        list.add(new Button(MINUS, "minus", x - CORNER_W - 6, y, CORNER_W, SIZE));
+        list.add(new Button(PLUS, "plus", x + wide + 6, y, CORNER_W, SIZE));
     }
 
     private static void menu(Image screen, Graphics g, ArrayList<Button> list) {
         int screenId = GameState.getByte("Q", -1);
         if (Layout.overlayShown()) {
-            topBar(screen, g);
+            topBar(screen, g, false);
             cleanHintBar(screen);
         }
         String leftIcon = corner(screen, false), rightIcon = corner(screen, true);
@@ -168,15 +208,15 @@ public final class Hud {
         addCorner(list, screen, true, rightIcon);
     }
 
-    /** Thông báo: một tấm bảng giữa màn hình, chữ to canh giữa. */
+    /** Thông báo: một tấm bảng nhỏ giữa màn hình, chữ cỡ vừa đọc. */
     private static void notice(Image screen, Graphics g, String[] text, String hint) {
-        GameFont big = GameFont.big();
+        GameFont font = GameFont.ui();
         ArrayList<String> rows = new ArrayList<String>();
         StringBuilder row = new StringBuilder();
         for (String line : text) {
             for (String word : line.split(" ")) {
                 if (word.length() == 0) continue;
-                if (row.length() > 0 && big.stringWidth(row + " " + word) > CARD_W - 24) {
+                if (row.length() > 0 && font.stringWidth(row + " " + word) > CARD_W - 24) {
                     rows.add(row.toString());
                     row.setLength(0);
                 }
@@ -186,8 +226,9 @@ public final class Hud {
         }
         if (row.length() > 0) rows.add(row.toString());
 
-        int w = screen.getWidth(), line = big.height();
-        int height = Math.max(130, rows.size() * line + 40);
+        int w = screen.getWidth(), line = font.height() + 2;
+        int textHeight = rows.size() * line + (hint == null ? 0 : line + 4);
+        int height = Math.max(48, textHeight + 24);
         // màn tiêu đề: đặt thấp hơn để không che chữ "Bộ Lạc"
         int middle = GameState.getInt("c", -1) < 0 ? 128 : 106;
         int x = (w - CARD_W) / 2, y = Math.max(16, middle - height / 2);
@@ -197,16 +238,15 @@ public final class Hud {
         g.fillRect(x + 2, y + 2, CARD_W - 4, height - 4);
         g.setColor(0xC2B651);
         g.fillRect(x + 5, y + 5, CARD_W - 10, height - 10);
-        int textHeight = rows.size() * line + (hint == null ? 0 : 24);
         int ty = y + (height - textHeight) / 2;
         g.setColor(WHITE);
         for (String s : rows) {
-            g.hostOutlinedString(big, s, w / 2, ty, Graphics.HCENTER | Graphics.TOP);
+            g.hostOutlinedString(font, s, w / 2, ty, Graphics.HCENTER | Graphics.TOP);
             ty += line;
         }
         if (hint != null) {
             g.setColor(YELLOW);
-            g.hostOutlinedString(GameFont.ui(), hint, w / 2, ty + 8,
+            g.hostOutlinedString(font, hint, w / 2, ty + 4,
                     Graphics.HCENTER | Graphics.TOP);
         }
     }
@@ -242,7 +282,7 @@ public final class Hud {
             if (b.id == SPEED) {
                 int speed = GameState.modSpeed();
                 g.setColor(speed > 1 ? YELLOW : WHITE);
-                g.hostOutlinedString(GameFont.ui(), "x" + speed, b.x + b.w / 2, b.y + 12,
+                g.hostOutlinedString(GameFont.ui(), "x" + speed, b.x + b.w / 2, b.y + 8,
                         Graphics.HCENTER | Graphics.TOP);
             }
         }
@@ -382,9 +422,10 @@ public final class Hud {
             rows = Math.max(1, Math.min(6, GameState.table(138, 130 + type)));
         }
         int top = GameState.getInt("ba", BAR) - GameState.getByte("ax", 0);
-        int x = (GameState.getByte("y", 0) - cols / 2) * 22 - Camera.offsetX();
-        int y = top + (GameState.getByte("A", 0) - rows / 2) * 16 - Camera.offsetY();
-        return new int[] {x, y, cols * 22, rows * 16};
+        float z = Camera.zoom();
+        int x = (int) (((GameState.getByte("y", 0) - cols / 2) * 22 - Camera.offsetX()) * z);
+        int y = top + (int) (((GameState.getByte("A", 0) - rows / 2) * 16 - Camera.offsetY()) * z);
+        return new int[] {x, y, (int) (cols * 22 * z), (int) (rows * 16 * z)};
     }
 
     // ------------------------------------------------------------------ thanh tài nguyên
@@ -393,7 +434,7 @@ public final class Hud {
      * Vẽ lại cả thanh trên: dân số, ngày giờ và bốn loại tài nguyên. (Bản trước chỉ chèn nền vào
      * thanh 320 điểm nên cắt ngang những số có nhiều chữ số.)
      */
-    private static void topBar(Image screen, Graphics g) {
+    private static void topBar(Image screen, Graphics g, boolean covered) {
         short[][] store = GameState.getShortTable("a");
         if (store == null || store.length == 0) return;
         Image[] icons = new Image[ICONS.length];
@@ -402,7 +443,8 @@ public final class Hud {
             icons[i].getGraphics().drawRegion(screen, ICONS[i][0], 2, ICONS[i][1], ICON_H, 0, 0, 0, 20);
         }
         // bảng giá công trình của game đè lên góc trái thanh: giữ nguyên, chỉ vẽ phần còn lại
-        boolean prices = pricesShown(screen);
+        // (bảng xây dựng của ta che bảng giá của game nên không cần chừa chỗ)
+        boolean prices = !covered && pricesShown(screen);
         int from = prices ? POPUP : 0;
         // nền: lặp kiểu gương một đoạn giấy trơn của chính thanh đó
         for (int x = from; x < screen.getWidth(); x++) {
@@ -414,10 +456,14 @@ public final class Hud {
             g.drawImage(icons[0], 2, y, 20);
             label(g, store[0][GameState.table(146, 0)] + "/" + store[0][16], 15, 2);
 
-            long hours = START_HOUR + Math.max(0, GameState.getInt("c", 0)) / TICKS_PER_HOUR;
-            int hour = (int) (hours % 24);
-            g.drawImage(art(hour >= 6 && hour < 18 ? "sun" : "moon"), 55, 4, 20);
-            label(g, "Ngày " + (hours / 24 + 1) + " · " + (hour < 10 ? "0" : "") + hour + "h", 70, 2);
+            // một năm trên thanh = một tuổi của dân làng; vạch dưới cho biết sắp sang năm chưa
+            int ticks = Math.max(0, GameState.getInt("c", 0));
+            label(g, "Năm " + (ticks / TICKS_PER_YEAR + 1), 70, 1);
+            g.setColor(0x2D1804);
+            g.fillRect(70, 17, 46, 3);
+            g.setColor(YELLOW);
+            g.fillRect(71, 18, 44 * (ticks % TICKS_PER_YEAR) / TICKS_PER_YEAR, 1);
+            g.setColor(WHITE);
         }
 
         for (int i = 0; i < 4; i++) {
