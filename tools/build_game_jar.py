@@ -14,6 +14,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 
 import classfile     # noqa: E402
+import dex_fix       # noqa: E402
 import rebuild_text  # noqa: E402
 import widescreen    # noqa: E402
 
@@ -43,6 +44,7 @@ def main():
     for name in list(files):
         files[name], n = classfile.redirect_calls(files[name], callee, target)
         redirected += n
+    dex_fix.apply(files)
 
     os.makedirs(os.path.dirname(os.path.abspath(args.jar)), exist_ok=True)
     with zipfile.ZipFile(args.jar, "w", zipfile.ZIP_DEFLATED) as jar:
