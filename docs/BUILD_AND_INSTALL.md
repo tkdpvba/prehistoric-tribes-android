@@ -2,8 +2,8 @@
 
 ## Cách 1: để GitHub build (không cần cài gì)
 
-1. Mở tab **Actions** của repository, chọn **Build APK**. Mỗi lần đẩy mã sẽ tự chạy; cũng có thể
-   bấm **Run workflow**.
+1. Mở tab **Actions** của repository, chọn **Build APK**. Mỗi lần đẩy mã sẽ tự chạy; sau khi gộp vào
+   nhánh chính còn có thể bấm **Run workflow**.
 2. Khi chạy xong (dấu xanh), mở lần chạy đó, tải tệp **bo-lac-thoi-tien-su-debug-apk** ở mục
    *Artifacts*, giải nén được `app-debug.apk`.
 3. Chép vào điện thoại, mở tệp, cho phép "cài ứng dụng không rõ nguồn gốc".
