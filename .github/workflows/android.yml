@@ -27,3 +27,21 @@ jobs:
         with:
           name: bo-lac-thoi-tien-su-debug-apk
           path: app/build/outputs/apk/debug/*.apk
+      - name: Chẩn đoán D8 (chạy khi build lỗi)
+        if: failure()
+        run: |
+          set +e
+          D8="java -cp $(find ~/.gradle/caches -name 'r8-*.jar' | head -1) com.android.tools.r8.D8"
+          find ~/.gradle/caches -name 'r8-*.jar' | head -3
+          for src in app/libs/tribes-game.jar game/original; do
+            rm -rf /tmp/one && mkdir -p /tmp/one
+            if [ -d "$src" ]; then cp $src/*.class /tmp/one/; else unzip -q "$src" -d /tmp/one; fi
+            for c in /tmp/one/*.class; do
+              for mode in --debug --release; do
+                mkdir -p /tmp/o
+                out=$($D8 $mode --min-api 21 --output /tmp/o "$c" 2>&1)
+                if [ $? -eq 0 ]; then echo "D8DIAG $src $(basename $c) $mode OK"; else
+                  echo "D8DIAG $src $(basename $c) $mode LOI"; echo "$out" | grep -v '^Warning' | head -25; fi
+              done
+            done
+          done
