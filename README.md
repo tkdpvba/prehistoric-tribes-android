@@ -13,7 +13,7 @@ chơi bằng cảm ứng. **Chỉ dùng cá nhân.** Mã và hình ảnh gốc t
 | Cảm ứng: chạm chọn, kéo bản đồ, giữ rồi quét chọn, nút trên màn hình | Đã thử bằng kịch bản chạm trên máy tính |
 | Tự lưu, tắt mở lại, "tiếp tục" | Đã thử trên máy tính |
 | APK debug | GitHub Actions build được, xem [hướng dẫn](docs/BUILD_AND_INSTALL.md) |
-| Chạy trên Android | Kịch bản `tools/emulator_smoke.py` trên **máy ảo** Android 11 |
+| Chạy trên Android | Đã chạy trên **máy ảo** Android 11, 1920×1080 (`tools/emulator_smoke.py`): menu, vào trận, quét chọn, kéo bản đồ, bảng xây, đặt công trình, tăng tốc, đưa xuống nền, tắt hẳn rồi "tiếp tục" từ bản tự lưu |
 | Điện thoại thật | **Chưa thử** |
 | Âm thanh, thao tác hai ngón, độ mượt trên máy thật | Chưa thử |
 | Chơi sâu (chiến đấu, các màn sau, màn kết quả, chế độ tùy chỉnh) | Chưa thử |
