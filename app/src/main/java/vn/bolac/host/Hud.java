@@ -217,6 +217,8 @@ public final class Hud {
         if (Layout.overlayShown()) {
             topBar(screen, g, false);
             cleanHintBar(screen);
+            // khung trận phía sau (tạm dừng, lời thoại) cũng không còn số 7, 9
+            if (GameState.getInt("aZ", BAR) == BAR) ornament(screen, g);
         }
         String leftIcon = corner(screen, false), rightIcon = corner(screen, true);
         String[] lines = Text.lines();
