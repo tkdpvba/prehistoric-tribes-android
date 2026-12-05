@@ -63,6 +63,11 @@ public final class GameState {
         return o == null ? null : (byte[]) o;
     }
 
+    public static int[] getInts(String name) {
+        Object o = getObject(name, int[].class);
+        return o == null ? null : (int[]) o;
+    }
+
     public static short[] getShorts(String name) {
         Object o = getObject(name, short[].class);
         return o == null ? null : (short[]) o;
@@ -165,7 +170,7 @@ public final class GameState {
     private static final HashMap<String, Method> METHODS = new HashMap<String, Method>();
 
     private static Method method(Class<?> owner, String name, Class<?> result, Class<?>... params) {
-        String key = name + result.getName() + params.length;
+        String key = name + result.getName() + Arrays.toString(params);
         Method m = METHODS.get(key);
         if (m != null) return m;
         for (Method each : owner.getDeclaredMethods()) {
@@ -177,6 +182,21 @@ public final class GameState {
             }
         }
         return null;
+    }
+
+    /** Gọi hàm a(byte người, byte ô đích) của game: ra lệnh cho một dân làng. Chỉ gọi trên luồng game. */
+    public static boolean order(int villager, int cell) {
+        Object g = game();
+        if (g == null) return false;
+        Method m = method(g.getClass(), "a", void.class, byte.class, byte.class);
+        try {
+            if (m == null) return false;
+            m.invoke(g, (byte) villager, (byte) cell);
+            return true;
+        } catch (Exception e) {
+            e.printStackTrace();
+            return false;
+        }
     }
 
     /** Gọi hàm không tham số, không trả về. Chỉ gọi trên luồng game. */

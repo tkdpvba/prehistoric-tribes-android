@@ -27,6 +27,8 @@ public final class Runtime2d {
     private static Image screen;
     private static MIDlet midlet;
     private static volatile Throwable lastError;
+    /** Số khung hình đã đưa ra màn hình (để đo độ trễ khi kiểm thử). */
+    public static volatile int presents;
 
     private Runtime2d() {}
 
@@ -167,7 +169,7 @@ public final class Runtime2d {
         Text.painted();
         Touch.presented(screen.hostPixels());
         Image view = Layout.afterPaint(screen);
-        if (Touch.frozen()) return;
         host.present(view.hostPixels(), width * view.hostScale(), height * view.hostScale());
+        presents++;
     }
 }

@@ -31,8 +31,8 @@ public final class Camera {
 
     private Camera() {}
 
-    static int offsetX() { return offX / S; }
-    static int offsetY() { return offY / S; }
+    public static int offsetX() { return offX / S; }
+    public static int offsetY() { return offY / S; }
     public static float zoom() { return zoom; }
 
     /** Chụm / xòe hai ngón: nhân mức phóng với "factor", giữ nguyên điểm bản đồ ở (x, y). */
@@ -177,7 +177,8 @@ public final class Camera {
                               int dx, int dy, int anchor) {
         synchronized (Camera.class) {
             sync();
-            return blit(g.hostTarget(), src, sx, sy, w, h, dx, dy);
+            boolean done = blit(g.hostTarget(), src, sx, sy, w, h, dx, dy);
+            return done;
         }
     }
 
@@ -218,10 +219,17 @@ public final class Camera {
     }
 
     /** Thay cho lệnh ngủ giữa hai nhịp của game: trong lúc chờ, vẽ thêm khung hình khi cần. */
+    /** Có thay đổi cần thấy ngay (chạm vừa đổi trạng thái game): vẽ thêm một khung lúc nghỉ. */
+    static void redraw() {
+        dirty = true;
+    }
+
     public static void sleep(int ms) {
         long end = System.currentTimeMillis() + Math.max(0, ms);
         do {
             Touch.poll();
+            Touch.runSteps();                         // chạm được xử lý ngay, không chờ nhịp sau
+            Touch.applyDrag();
             boolean redraw = apply() || dirty;
             if (redraw && GameState.getByte("v", 0) == 1) {
                 drawExtraFrame();

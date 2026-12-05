@@ -27,7 +27,7 @@ public final class Touch {
     private static final int TILE_W = 22, TILE_H = 16;
     private static final int SLOP = 6;                 // xê dịch tối đa vẫn tính là chạm
     private static final long HOLD_SELECT = 350;       // giữ lâu hơn rồi kéo = quét chọn
-    private static final long HOLD_SECRET = 1500;      // giữ ô dân số để mở menu hack
+    private static final long HOLD_SECRET = 800;       // giữ ô dân số để mở menu hack
     private static final int ARROW = 0xFFE9F100;       // màu hai mũi tên chỉ mục đang chọn
 
     /** Một bước chạy trên luồng game; trả về false = chưa xong, thử lại ở nhịp sau. */
@@ -39,6 +39,7 @@ public final class Touch {
     private static final ArrayList<Step> followUps = new ArrayList<Step>();   // của bước đang chạy
     private static volatile Thread runner;
     private static int waited;
+    private static volatile int tick;                  // số nhịp game đã qua (đếm ở frame())
     private static volatile int[] frame;
 
     private static int downX, downY;
@@ -55,27 +56,45 @@ public final class Touch {
 
     private Touch() {}
 
-    // trong lúc tự bấm qua thanh lệnh của game, giữ nguyên khung hình cũ để không thấy menu nhảy
-    private static volatile long frozenUntil;
-
-    static boolean frozen() {
-        return System.currentTimeMillis() < frozenUntil;
-    }
-
-    private static void freeze() {
-        frozenUntil = System.currentTimeMillis() + 1500;
-    }
-
-    /** Chờ game vẽ xong vài nhịp rồi mới cho hiện hình lại. */
-    private static void thaw() {
-        for (int i = 0; i < 2; i++) {
-            once(new Runnable() {
-                @Override public void run() {}
-            });
+    /**
+     * Cho game xử lý một phím ngay trên luồng game, không chờ nhịp sau.
+     *
+     * Game gốc chỉ nhận một phím mỗi nhịp (120 ms) và đọc nó ở f.h(): khi đang ở thanh lệnh
+     * (w = 2, 4) gọi ae(), còn lại gọi V() rồi k(); sau đó xóa cờ "đang có phím" (o) và, nếu phím
+     * đã nhả, xóa trạng thái phím bằng i(). Hàm này làm đúng các bước đó, nên một chuỗi phím
+     * (mở thanh lệnh, chọn lệnh, bấm) xong trong một lần thay vì 8-10 nhịp (khoảng 1 giây).
+     * Trả về false nếu chưa làm được (không ở trong trận, hoặc đang có phím thật chưa xử lý).
+     */
+    static boolean keyNow(int code) {
+        Displayable d = Runtime2d.current();
+        if (!(d instanceof javax.microedition.lcdui.Canvas) || !inGameCanvas()
+                || GameState.getByte("v", 0) != 1 || GameState.getBoolean("o", false)
+                || GameState.getBoolean("n", false)) {
+            return false;
         }
-        once(new Runnable() {
-            @Override public void run() { frozenUntil = 0; }
-        });
+        javax.microedition.lcdui.Canvas canvas = (javax.microedition.lcdui.Canvas) d;
+        if (System.getProperty("tribes.keylog") != null) {            // dùng cho kiểm thử
+            System.out.println("phim " + code + " xuong @" + GameState.getByte("y", -1) + ","
+                    + GameState.getByte("A", -1));
+        }
+        canvas.hostKey(code, true);
+        canvas.hostKey(code, false);
+        if (GameState.getByte("v", 0) == 1 && GameState.getByte("i", -1) != 0) {
+            int mode = GameState.getByte("w", 0);
+            if (mode == 2 || mode == 4) {
+                GameState.call("ae");
+            } else {
+                GameState.call("V");
+                GameState.call("k");
+            }
+        }
+        GameState.setBoolean("o", false);
+        if (GameState.getBoolean("p", false)) {
+            GameState.setBoolean("p", false);
+            GameState.call("i");
+        }
+        Camera.redraw();
+        return true;
     }
 
     static void presented(int[] pixels) {
@@ -87,27 +106,37 @@ public final class Touch {
     /** Được game gọi một lần mỗi nhịp (thay cho Thread.yield). */
     public static void frame() {
         Thread.yield();
+        tick++;
         poll();
         applyDrag();
         Camera.apply();
         Saver.tick();
-        Step step = steps.peek();
-        if (step != null) {
+        if (!runSteps() && ++waited > 25) {           // game không phản hồi như mong đợi
+            steps.clear();
+            waited = 0;
+        }
+    }
+
+    /**
+     * Chạy các bước đang chờ cho tới khi gặp bước phải đợi game. Gọi ở đầu mỗi nhịp và cả lúc
+     * game nghỉ giữa hai nhịp (Camera.sleep), nên chạm được xử lý sau vài mili giây.
+     * Trả về false nếu còn bước đang đợi.
+     */
+    static boolean runSteps() {
+        for (int guard = 0; guard < 32; guard++) {
+            Step step = steps.peek();
+            if (step == null) return true;
             runner = Thread.currentThread();
             boolean done = step.run();
             runner = null;
-            if (done) {
-                steps.poll();
-                // việc do bước này sinh ra (bấm phím...) chạy ngay, không xếp sau lần chạm kế tiếp
-                for (int i = followUps.size() - 1; i >= 0; i--) steps.addFirst(followUps.get(i));
-                followUps.clear();
-                waited = 0;
-            } else if (++waited > 25) {                // game không phản hồi như mong đợi
-                steps.clear();
-                frozenUntil = 0;
-                waited = 0;
-            }
+            if (!done) return false;
+            steps.poll();
+            // việc do bước này sinh ra (bấm phím...) chạy ngay, không xếp sau lần chạm kế tiếp
+            for (int i = followUps.size() - 1; i >= 0; i--) steps.addFirst(followUps.get(i));
+            followUps.clear();
+            waited = 0;
         }
+        return false;
     }
 
     /** Theo dõi thời gian giữ ngón tay. */
@@ -123,10 +152,17 @@ public final class Touch {
         }
     }
 
-    private static void applyDrag() {
+    /**
+     * Dời con trỏ / bóng công trình / cờ theo ngón tay. Gọi cả lúc game nghỉ giữa hai nhịp
+     * (Camera.sleep), và vẽ lại ngay khi đổi ô, nên bóng bám theo ngón tay thay vì nhảy theo nhịp
+     * 120 ms của game. Vị trí vẫn theo từng ô bản đồ, đúng như chỗ sẽ xây.
+     */
+    static void applyDrag() {
         if (!moveTarget) return;
         moveTarget = false;
+        int oldX = GameState.getByte("y", 0), oldY = GameState.getByte("A", 0);
         setCursor(targetX, targetY);
+        if (GameState.getByte("y", 0) != oldX || GameState.getByte("A", 0) != oldY) Camera.redraw();
     }
 
     private static void setCursor(int x, int y) {
@@ -158,12 +194,35 @@ public final class Touch {
         else steps.add(step);
     }
 
-    private static void tapKey(final int code) {
-        once(new Runnable() {
-            @Override public void run() { Runtime2d.key(code, true); }
+    /** Chờ game chạy qua một nhịp (cho các thao tác cần game xử lý ở giữa). */
+    private static void nextTick() {
+        add(new Step() {
+            int start = -1;
+            @Override public boolean run() {
+                if (start < 0) start = tick;
+                return tick != start;
+            }
         });
-        once(new Runnable() {
-            @Override public void run() { Runtime2d.key(code, false); }
+    }
+
+    /**
+     * Bấm và nhả một phím. Trong trận: game xử lý ngay (keyNow). Ở menu: nhấn ở nhịp này, nhả ở
+     * nhịp sau, như phím thật.
+     */
+    private static void tapKey(final int code) {
+        add(new Step() {
+            @Override public boolean run() {
+                if (inGameCanvas() && GameState.getByte("v", 0) == 1) {
+                    if (keyNow(code)) return true;
+                    if (GameState.getBoolean("o", false)) return false;   // phím thật chưa xử lý
+                }
+                Runtime2d.key(code, true);
+                nextTick();
+                once(new Runnable() {
+                    @Override public void run() { Runtime2d.key(code, false); }
+                });
+                return true;
+            }
         });
     }
 
@@ -335,6 +394,7 @@ public final class Touch {
                 GameState.setBoolean("t", true);
             }
         });
+        nextTick();
         once(new Runnable() {
             @Override public void run() { setCursor(targetX, targetY); }
         });
@@ -346,6 +406,7 @@ public final class Touch {
         once(new Runnable() {
             @Override public void run() { setCursor(x, y); }
         });
+        nextTick();
         once(new Runnable() {
             @Override public void run() {
                 if (GameState.getBoolean("u", false)) GameState.setBoolean("i", true);
@@ -394,7 +455,7 @@ public final class Touch {
                 press(RIGHT);
                 break;
             case Hud.PLACE_OK:
-                press(FIRE);
+                place();
                 break;
             case Hud.GEAR:
                 clearSelection();
@@ -430,25 +491,39 @@ public final class Touch {
         closeCommands();
     }
 
-    /** Bấm phím quay lại cho tới khi game về chế độ thường, không để lộ thanh lệnh. */
+    /** Lùi (phím mềm phải) cho tới khi game về chế độ thường; làm ngay trong một bước. */
+    private static boolean backToNormal() {
+        for (int i = 0; i < 5 && GameState.getByte("w", 0) >= 2; i++) {
+            if (!keyNow(SOFT_BACK)) return false;
+        }
+        return GameState.getByte("w", 0) < 2;
+    }
+
+    /** Đóng thanh lệnh / bảng xây / chế độ chọn vị trí, không để lộ thanh lệnh cũ. */
     private static void closeCommands() {
         if (!steps.isEmpty()) return;
-        freeze();
-        final int[] beat = {0};
         add(new Step() {
             @Override public boolean run() {
-                int mode = GameState.getByte("w", 0);
-                int phase = beat[0]++ % 4;
-                if (phase == 0) {
-                    if (mode < 2 || beat[0] > 16) return true;
-                    Runtime2d.key(SOFT_BACK, true);
-                } else if (phase == 1) {
-                    Runtime2d.key(SOFT_BACK, false);
-                }
-                return false;
+                if (GameState.getByte("v", 0) != 1) return true;
+                return backToNormal();
             }
         });
-        thaw();
+    }
+
+    /**
+     * Xác nhận đặt công trình / cờ. Đặt được thì game quay về bảng chọn công trình: đóng luôn để
+     * về màn chơi. Chỗ không hợp lệ thì game vẫn ở chế độ đặt, để người chơi dời bóng hoặc hủy.
+     */
+    private static void place() {
+        add(new Step() {
+            @Override public boolean run() {
+                if (GameState.getByte("v", 0) != 1 || GameState.getByte("w", 0) != 3) return true;
+                if (!keyNow(FIRE)) return !GameState.getBoolean("o", false);
+                if (GameState.getByte("w", 0) == 3) return true;      // chỗ không đặt được
+                backToNormal();
+                return true;
+            }
+        });
     }
 
     /** Chọn một ô trên bảng xây dựng. */
@@ -475,53 +550,54 @@ public final class Touch {
 
     /** Đang chọn quân thì bỏ chọn và chờ game về trạng thái thường. */
     private static void clearSelection() {
-        if (GameState.getByte("w", 0) != 1) return;
-        tapKey(SOFT_BACK);
         add(new Step() {
-            @Override public boolean run() { return GameState.getByte("w", 0) == 0; }
-        });
-    }
-
-    /** Làm một lệnh của thanh lệnh chỉ bằng một lần chạm: mở thanh, chọn đúng lệnh, bấm. */
-    private static void command(final int code, final int other) {
-        if (!steps.isEmpty()) return;
-        freeze();
-        clearSelection();
-        tapKey(SOFT_OK);
-        add(new Step() {
-            @Override public boolean run() { return GameState.getByte("w", 0) == 2; }
-        });
-        once(new Runnable() {
-            @Override public void run() {
-                byte[] commands = GameState.getBytes("r");
-                int count = GameState.getByte("ar", 0);
-                for (int i = 0; commands != null && i < count; i++) {
-                    if (commands[i] == code || commands[i] == other) {
-                        choose(i);
-                        if (code != CMD_BUILD) closeCommandBar();
-                        thaw();
-                        return;
-                    }
-                }
-                Hud.toast("Lệnh này chưa dùng được");
-                tapKey(SOFT_BACK);
-                thaw();
+            int tries;
+            @Override public boolean run() {
+                if (GameState.getByte("w", 0) != 1) return true;
+                if (tries++ < 3) keyNow(SOFT_BACK);
+                return GameState.getByte("w", 0) != 1;
             }
         });
     }
 
-    /** Giải tán tập hợp / báo động xong game vẫn để thanh lệnh mở: đóng nó lại. */
-    private static void closeCommandBar() {
-        for (int i = 0; i < 2; i++) {
-            once(new Runnable() {
-                @Override public void run() {}
-            });
-        }
-        once(new Runnable() {
-            @Override public void run() {
-                if (GameState.getByte("w", 0) == 2 && !GameState.getBoolean("S", false)) {
-                    tapKey(SOFT_BACK);
+    /**
+     * Làm một lệnh của thanh lệnh chỉ bằng một lần chạm: bỏ chọn, mở thanh lệnh, chọn đúng lệnh,
+     * bấm. Tất cả chạy trong một bước trên luồng game (keyNow), nên không thấy thanh lệnh cũ và
+     * không phải chờ nhiều nhịp.
+     */
+    private static void command(final int code, final int other) {
+        if (!steps.isEmpty()) return;
+        add(new Step() {
+            int tries;
+            @Override public boolean run() {
+                if (GameState.getByte("v", 0) != 1) return true;
+                if (GameState.getBoolean("o", false)) return false;     // phím thật chưa xử lý
+                if (GameState.getByte("w", 0) == 1) keyNow(SOFT_BACK);
+                if (GameState.getByte("w", 0) == 3) backToNormal();
+                if (GameState.getByte("w", 0) == 0) keyNow(SOFT_OK);
+                if (GameState.getByte("w", 0) != 2 || GameState.getBooleans("a")[6]) {
+                    if (tries++ < 3) return false;                    // thử lại ở nhịp sau
+                    Hud.toast("Lệnh này chưa dùng được");
+                    return true;
                 }
+                byte[] commands = GameState.getBytes("r");
+                int count = GameState.getByte("ar", 0);
+                for (int i = 0; commands != null && i < count; i++) {
+                    if (commands[i] == code || commands[i] == other) {
+                        GameState.setByte("as", i);
+                        GameState.call("ai");
+                        keyNow(FIRE);
+                        // giải tán tập hợp / báo động xong game vẫn để thanh lệnh mở: đóng lại
+                        if (code != CMD_BUILD && GameState.getByte("w", 0) == 2
+                                && !GameState.getBoolean("S", false)) {
+                            backToNormal();
+                        }
+                        return true;
+                    }
+                }
+                Hud.toast("Lệnh này chưa dùng được");
+                backToNormal();
+                return true;
             }
         });
     }
