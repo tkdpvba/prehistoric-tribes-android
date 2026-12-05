@@ -18,7 +18,8 @@ chơi bằng cảm ứng. **Chỉ dùng cá nhân.** Mã và hình ảnh gốc t
 | Âm thanh, thao tác hai ngón, độ mượt trên máy thật | Chưa thử |
 | Phóng to x1–x2, bảng xây dạng lưới, − + ở lò rèn, menu hack tiếng Việt | Đã thử trên máy tính |
 | Bảng xây có ảnh, lời thoại dưới thanh trên, hết sọc ngang, hoa văn thay 7 / 9, toàn dân lấy vũ khí, mở menu không khựng | Đã thử trên máy tính |
-| Thu nhỏ bản đồ; 100 người, 70 công trình, map rộng gấp đôi, 4 bộ lạc; tăng khung hình hoạt cảnh | **Chưa làm**, xem [đề xuất](docs/DE_XUAT_MO_RONG.md) |
+| Bản đồ mở rộng 128 × 128 (chế độ tùy chỉnh), chế độ tùy chỉnh mở ngay, bảng điểm đủ số | Đã thử trên máy tính và máy ảo |
+| Thu nhỏ bản đồ; 100 người, 70 công trình, 4 bộ lạc; tăng khung hình hoạt cảnh | **Chưa làm**, xem [đề xuất](docs/DE_XUAT_MO_RONG.md) |
 | Chơi sâu (chiến đấu, các màn sau, màn kết quả, chế độ tùy chỉnh) | Chưa thử |
 
 Tốc độ khung: hoạt cảnh nhân vật vẫn theo nhịp game gốc (khoảng 8 hình mỗi giây); kéo bản đồ, kéo

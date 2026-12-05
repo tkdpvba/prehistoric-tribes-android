@@ -20,12 +20,16 @@ Lý do không đổi được bằng cách sửa vài hằng số:
 - Danh sách nhóm quân (`byte[][50]`), các vòng lặp `< 50`, `< 30` (khoảng 70 chỗ), cách tính phe
   `(id - 1) / 50` đều cố định theo 50 / 30.
 
-## 2. Bản đồ rộng và cao gấp đôi, tối đa 4 bộ lạc
+## 2. Bản đồ rộng gấp đôi: ĐÃ LÀM (Vùng Đất Rộng 128 × 128); 4 bộ lạc: chưa
 
-- Bản đồ lớn nhất hiện là 96 × 96 ô. Gấp đôi là 192 ô, nhưng tọa độ ô của người, đích di chuyển và
-  camera (`e[0+id]`, `e[3131+id]`, `I`, `K`...) đều là byte có dấu, tối đa 127.
-- Toàn bộ phần mô phỏng (lớp `b`) chỉ biết 2 phe: kho tài nguyên `a[2][...]`, đối thủ tính bằng
-  `phe ^ 1` (khoảng 15 chỗ), id phe từ `(id - 1) / 50`. Bốn bộ lạc cần thêm dữ liệu, AI và luật thắng thua.
+Bản đồ mở rộng "Vùng Đất Rộng (Mới)" ở chế độ tùy chỉnh: 128 × 128 ô, gấp đôi rộng và cao bản
+"Vùng Đất" 64 × 64 (tọa độ byte có dấu tối đa 127 nên 128 là cỡ lớn nhất dùng được). Cách làm và
+giới hạn: xem `app/src/main/java/vn/bolac/host/BigMap.java` và mục "Bản đồ mở rộng" ở
+[TOUCH_CONTROLS.md](TOUCH_CONTROLS.md). Bản đồ này vẫn theo giới hạn 50 người / 30 công trình mỗi
+phe của mục 1.
+
+Bốn bộ lạc: toàn bộ phần mô phỏng (lớp `b`) chỉ biết 2 phe: kho tài nguyên `a[2][...]`, đối thủ
+tính bằng `phe ^ 1` (khoảng 15 chỗ), id phe từ `(id - 1) / 50`. Cần thêm dữ liệu, AI và luật thắng thua.
 
 ## 3. Thu nhỏ bản đồ dưới 100%
 

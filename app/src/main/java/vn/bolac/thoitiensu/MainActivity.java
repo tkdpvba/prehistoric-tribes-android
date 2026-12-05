@@ -34,6 +34,18 @@ public class MainActivity extends Activity {
         }
     }
 
+    /**
+     * Chỉ dùng cho bài thử trên máy ảo, chỉ có ở bản debug: "am start ... --es test win" thắng màn
+     * đang chơi (bật bộ đếm kết thúc thắng của game), "--es test talk" làm hiện một lời thoại.
+     */
+    @Override
+    protected void onNewIntent(android.content.Intent intent) {
+        super.onNewIntent(intent);
+        boolean debug = (getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0;
+        String test = intent == null ? null : intent.getStringExtra("test");
+        if (debug && test != null) Touch.debugCommand(test);
+    }
+
     @Override
     protected void onResume() {
         super.onResume();

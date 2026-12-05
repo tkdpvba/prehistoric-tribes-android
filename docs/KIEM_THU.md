@@ -21,6 +21,23 @@ Nhóm `features` kiểm tra giới hạn phóng to, bảng xây, nút − + ở 
 - `placeFlow`: đặt móng thành công thì tự về màn chơi, chỗ sai thì vẫn ở chế độ đặt, hủy nhanh.
 - `arms`: toàn dân lấy vũ khí (số người theo số vũ khí, người có vũ khí không bị gọi, quay lại việc cũ).
 - `dialogue`: lời thoại trong trận nằm dưới thanh trên.
+- `oldMaps`: chọn "Vùng Đất" thường vẫn là 64 × 64, từng ô giống dữ liệu gốc (game/data/maps.json).
+- `bigMap_save` / `bigMap_load`: bản đồ rộng 128 × 128, bốn góc đúng địa hình gốc (chỉ khác ở các
+  lối mở), đi bộ tới cả bốn góc, một người đi tới (117,115), xây sát biên, lưu rồi mở lại (bản đồ,
+  công trình, vị trí, sương mù ngoài 96 ô giữ nguyên).
+- `armsStores`: chọn Kho gần nhất theo đường đi thật (tường chắn, Kho không tới được).
+- `armsSkill`: cận chiến hơn -> chùy xương, ném hơn -> rìu tomahawk, hết loại ưu tiên thì theo thứ
+  tự dự phòng của game, bấm lại không trùng, người chơi đổi lệnh giữa đường không bị ghi đè, hết vũ
+  khí không cử ai, Kho bị phá khi đang đi không kẹt.
+- `hackOne`: chọn đúng một người vẫn mở được menu hack, chỉ người đó được tăng, vẫn giữ chọn.
+- `campaignWin`: thắng màn 1, 2, 3 liên tiếp, bảng điểm đủ 6 dòng có số.
+
+Trên GitHub Actions: workflow "Kiểm thử trên máy tính" chạy toàn bộ (một kịch bản hỏng là cả lần
+chạy hỏng); "Chạy thử trên máy ảo" chạy APK thật trên Android 11, có thêm thắng màn 1, 2, lời thoại,
+bản đồ rộng.
+
+Gỡ lỗi: game gốc nuốt mọi ngoại lệ trong vòng lặp mô phỏng. Chạy kèm `-Xlog:exceptions=info` để thấy
+lỗi bị nuốt (cách đã dùng để tìm lưới tìm kiếm 6 x 6 của bản đồ 96 ô).
 
 ## Đo độ trễ (máy tính, 12/2026)
 

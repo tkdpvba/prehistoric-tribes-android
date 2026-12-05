@@ -161,6 +161,21 @@ def no_crash(title):
     check("khong crash / ANR / ngoai le (%s)" % title, not bad)
 
 
+def win(n):
+    """Thắng màn đang chơi, chạm qua màn thắng, bảng điểm, cốt truyện tới màn sau."""
+    sh("am", "start", "-n", PKG + "/.MainActivity", "--es", "test", "win")
+    time.sleep(9)
+    shot("q%d_thang" % n)
+    tap(20, 224, 3)                 # ✓ ở màn thắng
+    shot("r%d_bang_diem" % n)
+    tap(20, 224, 3)                 # ✓ ở bảng điểm
+    for _ in range(40):
+        tap(213, 120, 0.8)
+    time.sleep(4)
+    shot("s%d_man_sau" % n)
+    check("thang man %d xong vao duoc man sau, khong do" % n, moving())
+
+
 def continue_campaign():
     tap(213, 97)
     tap(20, 224, 4)
@@ -311,6 +326,16 @@ def main():
         check("tu dong luu sau 30 giay", save_sum() != before)
         no_crash("phien 2")
 
+        # thắng màn 1 rồi màn 2 (lệnh thử của bản debug), xem bảng điểm và màn kế tiếp
+        for n in (1, 2):
+            win(n)
+        sh("am", "start", "-n", PKG + "/.MainActivity", "--es", "test", "talk")
+        time.sleep(4)
+        shot("w_loi_thoai")
+        tap(20, 224, 3)
+        check("sau loi thoai game chay tiep", moving())
+        no_crash("thang man")
+
         sh("am", "force-stop", PKG)          # tắt hẳn
         time.sleep(3)
         sh("wm", "size", "1080x2400")        # điện thoại màn dài 20:9
@@ -323,6 +348,25 @@ def main():
         tap(15, 104, 3)
         shot("p_man_20x9_bang_xay")
         no_crash("man 20:9")
+
+        # bản đồ mở rộng (chế độ tùy chỉnh mở ngay, không cần qua chiến dịch)
+        sh("am", "force-stop", PKG)
+        time.sleep(3)
+        start()
+        tap(213, 97)
+        tap(20, 224, 4)
+        tap(213, 90)             # chơi
+        tap(213, 139, 3)         # tùy chỉnh (chưa có ván tùy chỉnh nào: vào thẳng chọn độ khó)
+        shot("x_tuy_chinh")
+        tap(213, 129, 3)         # dễ
+        shot("x2_chon_ban_do")
+        tap(213, 189, 10)        # Vùng Đất Rộng (Mới)
+        for _ in range(30):
+            tap(213, 120, 0.7)
+        time.sleep(4)
+        shot("y_ban_do_rong")
+        check("ban do rong vao duoc va chay", moving())
+        no_crash("ban do rong")
         log("phien 3")
     finally:
         adb("emu", "kill")

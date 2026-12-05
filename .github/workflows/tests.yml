@@ -1,0 +1,26 @@
+name: Kiểm thử trên máy tính
+
+# Chạy game thật (bytecode gốc đã vá) trên máy tính với các kịch bản chạm, lưu / tải, bản đồ mở
+# rộng, lấy vũ khí, menu hack, bảng điểm... (tools/desktop/Tests.java). Một kịch bản hỏng thì cả
+# lần chạy báo hỏng.
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Sinh lại jar game và tài nguyên từ game/original
+        run: python3 tools/build_game_jar.py
+      - name: Chạy toàn bộ kịch bản kiểm thử
+        run: tools/desktop/test.sh
