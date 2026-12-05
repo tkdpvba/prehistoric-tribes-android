@@ -34,7 +34,10 @@ public final class Hud {
 
     static final int OK = 1, CANCEL = 2, LEFT = 3, RIGHT = 4, GEAR = 5, SPEED = 6, BUILD = 7,
             RALLY = 8, ALARM = 9, INFO = 10, MAP = 11, PLACE_OK = 12, PLACE_CANCEL = 13, MENU = 14,
-            NEXT = 15, BUILD_OK = 16, BUILD_CANCEL = 17, MINUS = 18, PLUS = 19, PICK = 100;
+            NEXT = 15, BUILD_OK = 16, BUILD_CANCEL = 17, MINUS = 18, PLUS = 19, ARMS = 20,
+            PICK = 100;
+    // hàng nút bên phải: dưới bảng thông tin người đang chọn (cao tới y = 48) để không đè chữ
+    static final int GEAR_Y = 52, ARMS_Y = 92, MAP_Y = 121;
 
     private static final int SIZE = 30, CORNER_W = 36;       // nút ✓ ✗ và nút góc dưới
     private static final int SMALL = 24;                     // nút cài đặt, tua, xây, báo động...
@@ -43,6 +46,7 @@ public final class Hud {
     private static final int PAUSED = 27;                    // màn "Đã tạm dừng"
     private static final int STORY = 17, TALK = 18;          // cốt truyện, hội thoại
     private static final int HELP = 15;                      // trang trợ giúp (trang cuối có thể rất ngắn)
+    private static final int SPEECH = 20;                    // lời thoại trong trận: game có khung riêng
     private static final int CARD_W = 240;                   // bề rộng bảng thông báo
     // game cho người lớn bên mình thêm 1 tuổi sau mỗi 500 nhịp (4 nhịp x 125, khoảng 1 phút ở x1)
     static final int TICKS_PER_YEAR = 500;
@@ -68,6 +72,16 @@ public final class Hud {
     }
 
     static void press(Button b) { pressed = b; }
+
+    /** Khung bóng công trình / cờ đang đặt (cho kiểm thử). */
+    public static int[] ghostBox() {
+        return ghost();
+    }
+
+    /** Câu thông báo ngắn gần nhất (cho kiểm thử). */
+    public static String lastToast() {
+        return toast;
+    }
 
     static void toast(String text) {
         toast = text;
@@ -117,27 +131,33 @@ public final class Hud {
         buttons = list.toArray(new Button[list.size()]);
     }
 
+    private static Image[] costIcons;
+
     private static void inGame(Image screen, Graphics g, ArrayList<Button> list) {
         int w = screen.getWidth(), h = screen.getHeight();
         int mode = GameState.getByte("w", 0);
         int top = GameState.getInt("ba", BAR), bottom = GameState.getInt("aZ", BAR);
+        BuildPanel.preload();
         if (BuildPanel.shown()) {
             topBar(screen, g, true);
-            Image[] cost = new Image[3];                 // gỗ, đá, xương
-            for (int i = 0; i < 3; i++) {
-                int at = 195 + i * 53, wide = ICONS[i + 2][1];
-                cost[i] = Image.createImage(wide, ICON_H);
-                cost[i].getGraphics().drawRegion(screen, at, 2, wide, ICON_H, 0, 0, 0, 20);
+            if (costIcons == null) {                     // gỗ, đá, xương: cắt một lần rồi giữ lại
+                Image[] cost = new Image[3];
+                for (int i = 0; i < 3; i++) {
+                    int at = 195 + i * 53, wide = ICONS[i + 2][1];
+                    cost[i] = Image.createImage(wide, ICON_H);
+                    cost[i].getGraphics().drawRegion(screen, at, 2, wide, ICON_H, 0, 0, 0, 20);
+                }
+                costIcons = cost;
             }
-            BuildPanel.draw(screen, g, cost, list);
+            BuildPanel.draw(screen, g, costIcons, list);
             return;
         }
         if (top == BAR) topBar(screen, g, false);
 
         if (mode <= 1) {
             // nằm dưới thanh tài nguyên để không đè lên số liệu
-            list.add(new Button(GEAR, "gear", w - SMALL - 3, BAR + 4, SMALL, SMALL));
-            list.add(new Button(SPEED, "speed", w - 2 * SMALL - 7, BAR + 4, SMALL, SMALL));
+            list.add(new Button(GEAR, "gear", w - SMALL - 3, GEAR_Y, SMALL, SMALL));
+            list.add(new Button(SPEED, "speed", w - 2 * SMALL - 7, GEAR_Y, SMALL, SMALL));
             String rally = GameState.getBoolean("L", false) || GameState.getBoolean("M", false)
                     ? "rally_on" : "rally";
             String alarm = GameState.getBoolean("N", false) || GameState.getBoolean("O", false)
@@ -146,8 +166,9 @@ public final class Hud {
             list.add(new Button(ALARM, alarm, 3, 121, SMALL, SMALL));
             list.add(new Button(RALLY, rally, 3, 150, SMALL, SMALL));
             list.add(new Button(INFO, "info", 3, 179, SMALL, SMALL));
-            list.add(new Button(MAP, "map", w - SMALL - 3, 92, SMALL, SMALL));
+            list.add(new Button(MAP, "map", w - SMALL - 3, MAP_Y, SMALL, SMALL));
             cleanHintBar(screen);
+            if (bottom == BAR) ornament(screen, g);
         }
         String leftIcon = corner(screen, false), rightIcon = corner(screen, true);
         if (mode == 0) {
@@ -200,7 +221,8 @@ public final class Hud {
         String[] lines = Text.lines();
         if (screenId == PAUSED) {
             notice(screen, g, new String[] {"Đã tạm dừng"}, "Chạm để chơi tiếp");
-        } else if (screenId != STORY && screenId != TALK && screenId != HELP && lines.length >= 1
+        } else if (screenId != STORY && screenId != TALK && screenId != HELP && screenId != SPEECH
+                && lines.length >= 1
                 && lines.length <= 3 && Touch.arrowRow() < 0) {
             notice(screen, g, lines, null);          // thông báo, câu hỏi ngắn
         }
@@ -253,7 +275,7 @@ public final class Hud {
 
     // ------------------------------------------------------------------ nút
 
-    private static Image art(String name) {
+    static Image art(String name) {
         Image img = art.get(name);
         if (img != null) return img;
         try {
@@ -386,6 +408,19 @@ public final class Hud {
         for (int x = 256; x < 328; x++) {
             column(screen, 255 - mirror(x - 256, 8), x, h - 18, h);
         }
+    }
+
+    /**
+     * Thay hai số 7, 9 (gợi ý phím gọi nhóm quân) ở giữa thanh dưới bằng hoa văn cổ. Xóa bằng giấy
+     * trơn của chính thanh rồi vẽ ảnh hoa văn (tools/make_ui.py, ornament()). Vùng chạm gọi / gán
+     * nhóm 7, 9 vẫn giữ như cũ.
+     */
+    private static void ornament(Image screen, Graphics g) {
+        int h = screen.getHeight();
+        for (int x = 160; x < 256; x++) {
+            column(screen, 255 - mirror(x - 160, 8), x, h - 18, h);
+        }
+        g.drawImage(art("ornament"), 213 - 48, h - 18, Graphics.TOP | Graphics.LEFT);
     }
 
     private static int mirror(int i, int n) {

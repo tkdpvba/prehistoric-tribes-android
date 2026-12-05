@@ -124,6 +124,23 @@ def hammer(pen):
     pen.line([(52, 30), (68, 44)], 8, (230, 190, 90, 255))
 
 
+def arms(pen):
+    """Toàn dân lấy vũ khí: giáo và chùy xương bắt chéo."""
+    # giáo: cán gỗ, mũi đá
+    pen.line([(16, 92), (70, 26)], 9, WOOD)
+    pen.line([(18, 92), (70, 29)], 3, WOOD_DARK)
+    pen.poly([(64, 24), (90, 4), (80, 36)], STONE)
+    pen.poly([(72, 30), (90, 4), (80, 36)], STONE_DARK)
+    # chùy xương: cán xương, đầu xương to
+    bone, bone_dark = (246, 238, 214, 255), (196, 182, 150, 255)
+    pen.line([(84, 92), (40, 40)], 10, bone)
+    pen.line([(86, 90), (42, 42)], 3, bone_dark)
+    pen.ellipse(18, 14, 46, 42, bone)
+    pen.ellipse(30, 26, 52, 48, bone)
+    pen.ellipse(24, 20, 40, 34, bone_dark)
+    pen.ellipse(84, 84, 96, 96, bone)
+
+
 def flag(pen):
     pen.line([(24, 8), (24, 94)], 10, WOOD)
     pen.poly([(28, 10), (92, 24), (66, 38), (90, 56), (28, 54)], (60, 150, 236, 255))
@@ -221,6 +238,7 @@ def main():
     make("alarm_on", 24, 24, "active", horn, 17.5)
     make("info", 24, 24, "gold", scroll, 17)
     make("map", 24, 24, "gold", folded_map, 18.5)
+    make("arms", 24, 24, "gold", arms, 18.5)
     # nút tua nhanh: hai tam giác ở nửa trên, mức tua do phông chữ của game viết bên dưới
     img = button(24, 24, "gold")
     pen = Pen(img, 12)
@@ -240,7 +258,84 @@ def main():
     make("place_ok", 30, 30, "green", check, 21)
     make("place_cancel", 30, 30, "red", cross, 20)
 
+    buildings()
+    ornament()
     print("da ve", len(os.listdir(OUT)), "anh vao", OUT)
+
+
+GROUPS = os.path.join(ROOT, "art", "decoded", "groups")
+
+
+def ornament():
+    """Hoa văn kiểu khắc đá thay chỗ hai số 7, 9 ở giữa thanh dưới (96 x 16 điểm logic).
+
+    Mặt trời xoắn ở giữa, hai bên là dải răng cưa giữa hai đường chỉ, chấm tròn và mũi giáo ở hai
+    đầu; màu nâu đậm có viền sáng như nét khắc trên nền giấy da của thanh.
+    """
+    w, h = 96, 16
+    u = SCALE * SS
+    img = Image.new("RGBA", (w * u, h * u), (0, 0, 0, 0))
+    deep, light = (112, 84, 30, 255), (236, 222, 150, 200)
+
+    def strokes(d, colour, grow, dx, dy):
+        line = int(1.3 * u) + grow
+        cy = h * u / 2
+        # mặt trời xoắn ở giữa
+        cx = w * u / 2
+        pts = []
+        for i in range(0, 200):
+            t = i / 200 * 3.2 * math.pi
+            r = (0.7 + t * 0.52) * u
+            pts.append((cx + dx + r * math.cos(t), cy + dy + r * math.sin(t)))
+        d.line(pts, fill=colour, width=line, joint="curve")
+        for side in (-1, 1):
+            x0, x1 = cx + side * 9 * u, cx + side * 40 * u
+            lo, hi = min(x0, x1), max(x0, x1)
+            # hai đường chỉ
+            for yy in (cy - 5 * u, cy + 5 * u):
+                d.line([(lo + dx, yy + dy), (hi + dx, yy + dy)], fill=colour, width=line)
+            # răng cưa
+            step = 5 * u
+            zig = []
+            n = int((hi - lo) / step)
+            for i in range(n + 1):
+                zig.append((lo + i * step + dx, cy + (-3 if i % 2 == 0 else 3) * u + dy))
+            d.line(zig, fill=colour, width=line, joint="curve")
+            # chấm và mũi giáo ở đầu
+            tip = cx + side * 44 * u
+            d.ellipse([tip - 1.6 * u + dx, cy - 1.6 * u + dy, tip + 1.6 * u + dx,
+                       cy + 1.6 * u + dy], fill=colour)
+            d.polygon([(cx + side * 41 * u + dx, cy - 4 * u + dy), (cx + side * 41 * u + dx,
+                       cy + 4 * u + dy), (cx + side * 47.5 * u + dx, cy + dy)], outline=colour,
+                      width=line)
+
+    strokes(ImageDraw.Draw(img), light, 0, 0.6 * u, 0.6 * u)   # viền sáng lệch xuống: nét khắc
+    strokes(ImageDraw.Draw(img), deep, 0, 0, 0)
+    finish(img, "ornament")
+
+
+def buildings():
+    """Ảnh công trình cho bảng xây, lấy từ đồ họa gốc (nhóm hình type+1 của game).
+
+    bld_N: ảnh lớn, phóng nguyên lần (giữ điểm ảnh gốc) cho vừa khung 176x66 điểm logic.
+    bt_N: ảnh nhỏ cho nút trong danh sách, vừa khung 27x19 điểm logic.
+    """
+    for kind in range(12):
+        src = Image.open(os.path.join(GROUPS, "g%03d.png" % (kind + 1))).convert("RGBA")
+        times = max(1, min(176 // src.width, 66 // src.height, 3))
+        big = src.resize((src.width * times * SCALE, src.height * times * SCALE), Image.NEAREST)
+        big.save(os.path.join(OUT, "bld_%d.png" % kind), optimize=True)
+        fit = min(27 * SCALE / src.width, 19 * SCALE / src.height)
+        # phóng điểm ảnh lên trước rồi thu nhỏ: giữ nét hơn là thu nhỏ thẳng
+        up = src.resize((src.width * 4, src.height * 4), Image.NEAREST)
+        small = up.resize((max(1, round(src.width * fit)), max(1, round(src.height * fit))),
+                          Image.LANCZOS)
+        # ảnh độ nét cao phải có cạnh chia hết cho SCALE: đệm viền trong suốt
+        w3 = -(-small.width // SCALE) * SCALE
+        h3 = -(-small.height // SCALE) * SCALE
+        padded = Image.new("RGBA", (w3, h3), (0, 0, 0, 0))
+        padded.paste(small, ((w3 - small.width) // 2, (h3 - small.height) // 2))
+        padded.save(os.path.join(OUT, "bt_%d.png" % kind), optimize=True)
 
 
 if __name__ == "__main__":

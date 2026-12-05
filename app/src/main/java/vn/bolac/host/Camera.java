@@ -178,6 +178,11 @@ public final class Camera {
         synchronized (Camera.class) {
             sync();
             boolean done = blit(g.hostTarget(), src, sx, sy, w, h, dx, dy);
+            // mép giấy rách của hai thanh: vẽ theo màn hình, không theo bản đồ (hết sọc ngang)
+            if (GameState.getByte("v", 0) == 1) {
+                Sprites.drawEdges(g, g.hostTarget().getWidth(), GameState.getInt("ba", 22),
+                        Runtime2d.height() - GameState.getInt("aZ", 22));
+            }
             return done;
         }
     }

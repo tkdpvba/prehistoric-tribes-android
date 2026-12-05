@@ -55,6 +55,13 @@ def hooks():
          {1}, 1),
         # sương mù đậm hơn
         ("f", ("u", "()V"), ("f", "b", "(III)V"), (SPRITES, "fog", f"({CANVAS}III)V"), {0}, 1),
+        # mép giấy rách của thanh trên / dưới (khung 526, 532): game vẽ vào lớp bản đồ ở chỗ cố
+        # định, nên khi bản đồ dời từng điểm hay phóng to thì thành một sọc ngang trên bản đồ, và
+        # chỉ dài bằng màn 320. Nay vẽ thẳng lên màn hình, sát mép thanh, đủ bề ngang.
+        ("f", ("m", "()V"), ("f", "a", "(III)V"), (SPRITES, "edge", f"({CANVAS}III)V"), None, 3),
+        # lời thoại trong trận (màn 20, f.K): game vẽ khung ở (0, 0), đè lên thanh trên và bảng
+        # thông tin người đang chọn; dời xuống ngay dưới các thanh đó
+        ("f", ("K", "()V"), ("f", "a", "(BII)V"), (SPRITES, "message", f"({CANVAS}BII)V"), {0}, 1),
         # menu hack viết lại bằng tiếng Việt có dấu (thay phần nhận phím và vẽ của lớp H)
         ("f", None, ("H", "k", "(Lf;[[S[BI)I"), (MOD, "key", f"({CANVAS}[[S[BI)I"), None, 1),
         ("f", None, ("H", "p", f"({G})V"), (MOD, "paint", f"({G})V"), None, 1),
