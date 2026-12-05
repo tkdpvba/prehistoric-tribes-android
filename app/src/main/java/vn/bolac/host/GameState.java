@@ -184,6 +184,29 @@ public final class GameState {
         return null;
     }
 
+    public static void setShort(String name, int value) {
+        Object g = game();
+        if (g == null) return;
+        Field f = find(g.getClass(), name, short.class);
+        try {
+            if (f != null) f.setShort(g, (short) value);
+        } catch (IllegalAccessException e) {
+            // bỏ qua
+        }
+    }
+
+    /** Đặt một vật thể (bụi quả, cá...) bằng hàm của game f.a(loại, x, y, giá trị). */
+    public static void addObject(int type, int x, int y, byte value) {
+        Object g = game();
+        if (g == null) return;
+        Method m = method(g.getClass(), "a", void.class, int.class, int.class, int.class, byte.class);
+        try {
+            if (m != null) m.invoke(g, type, x, y, value);
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+
     /** Gọi hàm a(byte người, byte ô đích) của game: ra lệnh cho một dân làng. Chỉ gọi trên luồng game. */
     public static boolean order(int villager, int cell) {
         Object g = game();

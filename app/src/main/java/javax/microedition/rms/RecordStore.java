@@ -16,6 +16,7 @@ public final class RecordStore {
     private static final HashSet<String> DELETED = new HashSet<String>();
 
     private final File file;
+    private String name = "";
     private final ArrayList<byte[]> records = new ArrayList<byte[]>();
     /** Mở lại một kho vừa "xóa": nếu đóng mà chưa ghi được gì thì coi như chưa từng xóa. */
     private boolean replacing;
@@ -36,6 +37,8 @@ public final class RecordStore {
             throws RecordStoreException {
         File f = fileFor(name);
         RecordStore rs = new RecordStore(f);
+        rs.name = name;
+        vn.bolac.host.BigMap.opened(name);
         if (DELETED.contains(f.getPath())) {
             if (!createIfNecessary) throw new RecordStoreNotFoundException(name);
             rs.replacing = true;
@@ -89,6 +92,7 @@ public final class RecordStore {
             abandon();
             throw e;
         }
+        vn.bolac.host.BigMap.saved(name);               // tệp phụ của bản đồ rộng
         return records.size();
     }
 

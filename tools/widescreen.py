@@ -38,6 +38,27 @@ def constants(width):
     ]
 
 
+def map_constants():
+    """Cho bản đồ tới 128 x 128 ô (bản đồ mở rộng, BigMap.java).
+
+    Sương mù là bitset int[đội][x / 32][y]: bản gốc 3 int (96 cột) x 96 hàng. Mảng được BigMap nới
+    thành 4 x 128; ở đây đổi vòng lặp tính tầm nhìn (b.d) cho đủ 4 int và 127 hàng (hàng 127 là
+    viền, không đi tới). Bản đồ nhỏ hơn chỉ dùng phần đầu nên không đổi gì.
+    """
+    return [
+        # (lớp, method, loại, cũ, mới, thứ tự, số chỗ)
+        ("b", ("d", "()V"), "iconst", 3, 4, None, 2),
+        ("b", ("d", "()V"), "push", 96, 127, None, 2),
+        ("b", ("d", "(III)V"), "iconst", 3, 4, None, 1),
+        # lưới tìm kiếm thô (b.c[loại][y / 16][x / 16], b.n dựng lại): 6 x 6 ô lớn = 96 ô bản đồ
+        # -> 8 x 8 = 128. Cận trên khi tìm (b.b(BBB): kẹp 0..5) được BigMap.clampGrid nới ra 0..7.
+        ("f", ("g", "()V"), "push", 6, 8, {2, 3}, 2),
+        ("b", ("n", "()V"), "push", 6, 8, None, 2),
+        # mảng tạm các bước đi thẳng (b.d[3][2][96]): đủ cho quãng xa hơn trên bản đồ rộng
+        ("f", ("g", "()V"), "push", 96, 127, {1}, 1),
+    ]
+
+
 def paint_constants(width):
     # Trong paint có 4 hằng 320: [0] ghép bản đồ, [1] màn menu (giữ nguyên), [2][3] dải đen khi rung
     return (320, width), {0, 2, 3}
@@ -46,6 +67,7 @@ def paint_constants(width):
 MOD = "vn/bolac/host/ModMenu"
 SPRITES = "vn/bolac/host/Sprites"
 CANVAS = "Ljavax/microedition/lcdui/Canvas;"
+BIGMAP = "vn/bolac/host/BigMap"
 
 
 def hooks():
@@ -62,6 +84,14 @@ def hooks():
         # lời thoại trong trận (màn 20, f.K): game vẽ khung ở (0, 0), đè lên thanh trên và bảng
         # thông tin người đang chọn; dời xuống ngay dưới các thanh đó
         ("f", ("K", "()V"), ("f", "a", "(BII)V"), (SPRITES, "message", f"({CANVAS}BII)V"), {0}, 1),
+        # bản đồ mở rộng: nới mảng bản đồ / sương mù, dựng bản đồ 128 x 128 sau khi game nạp map
+        ("f", ("run", "()V"), ("f", "g", "()V"), (BIGMAP, "setup", f"({CANVAS})V"), None, 1),
+        ("f", None, ("f", "aM", "()V"), (BIGMAP, "reset", f"({CANVAS})V"), None, 7),
+        ("f", ("d", "(I)Z"), ("f", "aN", "()V"), (BIGMAP, "loadSaved", f"({CANVAS})V"), None, 1),
+        ("f", None, ("f", "aN", "()V"), (BIGMAP, "loadNew", f"({CANVAS})V"), None, 2),
+        ("b", ("b", "(BBB)V"), ("b", "b", "(III)I"), (BIGMAP, "clampGrid", "(III)I"), None, 4),
+        # chế độ tùy chỉnh mở ngay từ đầu (bản gốc bắt qua màn 1 chiến dịch)
+        ("f", ("ao", "()V"), ("f", "aw", "()V"), (BIGMAP, "custom", f"({CANVAS})V"), None, 1),
         # menu hack viết lại bằng tiếng Việt có dấu (thay phần nhận phím và vẽ của lớp H)
         ("f", None, ("H", "k", "(Lf;[[S[BI)I"), (MOD, "key", f"({CANVAS}[[S[BI)I"), None, 1),
         ("f", None, ("H", "p", f"({G})V"), (MOD, "paint", f"({G})V"), None, 1),
@@ -75,6 +105,9 @@ def hooks():
         # lúc game "ngủ" chờ nhịp kế, Camera vẽ thêm khung hình nếu đang kéo bản đồ
         ("f", ("run", "()V"), ("tribes", "a", "(I)V"), (CAMERA, "sleep", "(I)V"), None, 2),
         # chữ có viền: bản gốc vẽ 4 lần lệch 1 điểm rồi vẽ ruột; nay vẽ một lần bằng phông mới
+        # bảng điểm cuối màn: mẫu chữ có mã 23..28 thay bằng số liệu; lớp chữ của bản mod bỏ mất
+        ("c", ("b", "(IIIIIII)V"), ("c", "wrapText", "(Ljava/lang/String;I)[Ljava/lang/String;"),
+         (TEXT, "wrap", "(Ljava/lang/Object;Ljava/lang/String;I)[Ljava/lang/String;"), None, 1),
         ("c", OUTLINED, DRAW_STRING, (TEXT, "outlined", f"({G}Ljava/lang/String;III)V"), {4}, 1),
         ("c", OUTLINED, DRAW_STRING, (TEXT, "skip", f"({G}Ljava/lang/String;III)V"), None, 4),
         ("f", ("O", "()V"), BLIT, (LAYOUT, "underlay", BLIT[2]), None, 1),
@@ -89,6 +122,12 @@ def hooks():
 def apply(files, width=426):
     for cls, method, (old, new), expected in constants(width):
         found = classfile.replace_push(files[cls + ".class"], method, old, new)
+        if found != expected:
+            raise SystemExit(f"{cls}.{method}: {old} -> {new}: thay {found} cho, mong doi {expected}")
+    for cls, method, kind, old, new, which, expected in map_constants():
+        data = files[cls + ".class"]
+        found = (classfile.replace_iconst(data, method, old, new, which) if kind == "iconst"
+                 else classfile.replace_push(data, method, old, new, which))
         if found != expected:
             raise SystemExit(f"{cls}.{method}: {old} -> {new}: thay {found} cho, mong doi {expected}")
     (old, new), which = paint_constants(width)

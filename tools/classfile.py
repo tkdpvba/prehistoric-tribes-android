@@ -105,6 +105,19 @@ def replace_push(data, method, old, new, which=None):
     return count
 
 
+def replace_iconst(data, method, old, new, which=None):
+    """Thay iconst_<old> (0..5) bằng iconst_<new> trong method (cùng độ dài lệnh). Trả về số chỗ."""
+    start, length = methods(data)[method]
+    count = seen = 0
+    for pos, _off, op in list(instructions(data, start, length)):
+        if op == 0x03 + old:
+            if which is None or seen in which:
+                data[pos] = 0x03 + new
+                count += 1
+            seen += 1
+    return count
+
+
 def _pool(data):
     count = struct.unpack_from(">H", data, 8)[0]
     pos, i, entries = 10, 1, {}

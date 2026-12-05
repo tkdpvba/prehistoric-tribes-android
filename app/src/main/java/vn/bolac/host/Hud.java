@@ -73,6 +73,11 @@ public final class Hud {
 
     static void press(Button b) { pressed = b; }
 
+    /** Các dòng chữ của màn menu đang hiện (cho kiểm thử). */
+    public static String[] menuLines() {
+        return Text.lines();
+    }
+
     /** Khung bóng công trình / cờ đang đặt (cho kiểm thử). */
     public static int[] ghostBox() {
         return ghost();
@@ -212,6 +217,35 @@ public final class Hud {
         list.add(new Button(PLUS, "plus", x + wide + 6, y, CORNER_W, SIZE));
     }
 
+    private static volatile int bigRowY = -1;
+
+    /**
+     * Màn chọn bản đồ tùy chỉnh: thêm một hàng "Vùng Đất Rộng (Mới)" ngay dưới các bản đồ gốc (bảng
+     * mục của game không bị sửa; chọn hàng này = chọn "Vùng Đất" kèm cờ bản đồ rộng).
+     */
+    private static void bigMapRow(Graphics g, String[] lines) {
+        int last = -1;
+        for (int i = 0; i < lines.length; i++) if (lines[i].startsWith("Vùng Đất")) last = i;
+        int arrow = Touch.arrowRow();
+        if (last < 0 || lines.length < 5 || arrow < 0) {
+            bigRowY = -1;
+            return;
+        }
+        // các mục cách nhau 20 điểm; mục đang chọn (mũi tên) cho biết vị trí của cả cột
+        int selected = GameState.getInt("Z", 0);
+        int y = arrow - 4 + (lines.length - selected) * 20 - 6;
+        bigRowY = y;
+        g.setColor(0xFFE04A);
+        g.hostOutlinedString(GameFont.ui(), BigMap.MENU_LABEL, Runtime2d.width() / 2, y,
+                Graphics.HCENTER | Graphics.TOP);
+    }
+
+    /** Chạm trúng hàng "Vùng Đất Rộng" (tọa độ dọc logic). */
+    static boolean bigMapRow(int y) {
+        int row = bigRowY;
+        return row >= 0 && y >= row - 4 && y < row + 16;
+    }
+
     private static void menu(Image screen, Graphics g, ArrayList<Button> list) {
         int screenId = GameState.getByte("Q", -1);
         if (Layout.overlayShown()) {
@@ -229,6 +263,7 @@ public final class Hud {
                 && lines.length <= 3 && Touch.arrowRow() < 0) {
             notice(screen, g, lines, null);          // thông báo, câu hỏi ngắn
         }
+        if (screenId == BigMap.MENU_SCREEN) bigMapRow(g, lines);
         addCorner(list, screen, false, screenId == PAUSED ? "ok" : leftIcon);
         addCorner(list, screen, true, rightIcon);
     }
