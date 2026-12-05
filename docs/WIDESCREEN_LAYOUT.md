@@ -33,6 +33,16 @@ trình, bảng thông báo giữa màn hình.
 Bộ đếm "Năm N" **không có trong game gốc**: 500 nhịp = 1 năm, đúng bằng thời gian một người lớn
 phe ta tăng một tuổi (trẻ dưới 12 tuổi lớn nhanh gấp đôi). Thanh nhỏ bên dưới cho biết phần đã qua.
 
+## Mép giấy rách, lời thoại
+
+- Mép rách của thanh trên / dưới (khung 526, 532 của game) trước được vẽ vào lớp bản đồ ở độ cao cố
+  định. Khi bản đồ dời từng điểm hoặc phóng to, mép lệch thành một sọc ngang trên bản đồ và chỉ dài bằng
+  màn 320. Nay game vẽ mép một lần vào ảnh riêng, rồi ảnh được trải sát mép thanh, đủ bề ngang
+  (`Sprites.edge`, `Sprites.drawEdges`).
+- Lời thoại trong trận (màn 20) được dời xuống dưới thanh trên / bảng thông tin người đang chọn
+  (`Sprites.message`). Bảng thông báo lớn của lớp cảm ứng không hiện ở màn này nữa, tránh in hai lần.
+- Hai số 7, 9 ở giữa thanh dưới được thay bằng hoa văn khắc (`ui/ornament.png`).
+
 ## Phóng to
 
 Chỉ ảnh bản đồ co giãn (x1 đến x2, lấy điểm gần nhất), thanh và nút giữ nguyên (`Camera.java`).

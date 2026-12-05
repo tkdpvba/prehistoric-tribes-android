@@ -5,6 +5,7 @@ import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.function.BooleanSupplier;
 import javax.microedition.rms.RecordStore;
+import vn.bolac.host.BuildPanel;
 import vn.bolac.host.Clips;
 import vn.bolac.host.GameState;
 import vn.bolac.host.Gestures;
@@ -264,7 +265,7 @@ public class Tests {
         newCampaign();
         background();
         sleep(2000);
-        tapWait(411, 38, 1500);                 // bánh răng
+        tapWait(411, 64, 1500);                 // bánh răng
         check("dang o menu tam dung (Q=" + q() + ")", v() == 0 && (q() == 10 || q() == 11));
         byte[] before = bytes(slot());
         int at = ticks();
@@ -378,16 +379,16 @@ public class Tests {
 
         // tốc độ, bản đồ nhỏ, cài đặt
         int speed = GameState.modSpeed();
-        tapWait(383, 38, 800);
+        tapWait(383, 64, 800);
         check("nut toc do: x" + speed + " -> x" + GameState.modSpeed(), GameState.modSpeed() != speed);
-        for (int i = 0; i < 3; i++) tapWait(383, 38, 500);
+        for (int i = 0; i < 3; i++) tapWait(383, 64, 500);
         check("quay het vong ve x" + speed, GameState.modSpeed() == speed);
-        tapWait(411, 104, 1500);
+        tapWait(411, 133, 1500);
         check("nut ban do mo man ban do (v=" + v() + " Q=" + q() + ")", playing() == false || v() != 1);
         Touch.back();
         sleep(1500);
         check("quay lai tran", playing());
-        tapWait(411, 38, 1500);
+        tapWait(411, 64, 1500);
         check("banh rang mo menu tam dung", v() == 0 && (q() == 10 || q() == 11));
         Touch.back();
         sleep(1500);
@@ -424,6 +425,461 @@ public class Tests {
     static int age(int id) { return GameState.getBytes("e")[1414 + id]; }
 
     /** Chụp ảnh và kiểm tra: phóng to/thu nhỏ, lò rèn, menu hack, tuổi theo năm. */
+    /**
+     * Đo từ lúc nhấc ngón tay tới lúc (1) game đạt trạng thái mong đợi và (2) khung hình đầu tiên
+     * ở trạng thái đó được đưa ra màn hình. Trả về {ms trạng thái, ms hiện hình}, -1 nếu quá 3 giây.
+     */
+    static long[] measure(String what, int x, int y, BooleanSupplier done) {
+        Touch.down(x, y);
+        sleep(40);
+        long start = System.nanoTime();
+        Touch.up(x, y);
+        return measureFrom(what, start, done);
+    }
+
+    static long[] measureFrom(String what, long start, BooleanSupplier done) {
+        long state = -1, shown = -1;
+        int frames = 0;
+        while (System.nanoTime() - start < 3_000_000_000L) {
+            if (state < 0 && done.getAsBoolean()) {
+                state = (System.nanoTime() - start) / 1_000_000;
+                frames = Runtime2d.presents;
+            }
+            if (state >= 0 && Runtime2d.presents > frames) {
+                shown = (System.nanoTime() - start) / 1_000_000;
+                break;
+            }
+            sleep(1);
+        }
+        System.out.println(String.format("  DO  %-28s trang thai %5d ms, hien hinh %5d ms", what, state, shown));
+        return new long[] {state, shown};
+    }
+
+    static int[] lastDelays = new int[0];
+
+    /** Đo một lượt các thao tác mở / đóng chức năng; trả về thời gian hiện hình dài nhất. */
+    static long latencyRound(String tag) {
+        long worst = 0;
+        java.util.List<long[]> all = new java.util.ArrayList<>();
+        all.add(measure(tag + " mo bang xay", 15, 104, BuildPanel::shown));
+        sleep(400);
+        int[] cancel = button("cancel");
+        all.add(measure(tag + " dong bang xay (X)", cancel[0], cancel[1], () -> w() == 0));
+        sleep(400);
+        all.add(measure(tag + " mo tap hop", 15, 162, () -> w() == 3));
+        sleep(400);
+        int[] no = button("place_cancel");
+        if (no == null) no = button("cancel");
+        all.add(measure(tag + " huy tap hop", no[0], no[1], () -> w() == 0));
+        sleep(400);
+        all.add(measure(tag + " mo bao dong", 15, 133, () -> w() == 3));
+        sleep(400);
+        no = button("place_cancel");
+        if (no == null) no = button("cancel");
+        all.add(measure(tag + " huy bao dong", no[0], no[1], () -> w() == 0));
+        sleep(400);
+        all.add(measure(tag + " mo bang xay lan 2", 15, 104, BuildPanel::shown));
+        sleep(400);
+        int[] ok = button("ok");
+        all.add(measure(tag + " chon cong trinh", ok[0], ok[1], () -> w() == 3));
+        sleep(400);
+        no = button("place_cancel");
+        if (no == null) no = button("cancel");
+        all.add(measure(tag + " huy dat mong", no[0], no[1], () -> w() == 0 && !BuildPanel.shown()));
+        sleep(400);
+        long start = System.nanoTime();
+        Touch.down(30, 10);
+        all.add(measureFrom(tag + " mo menu hack (giu 1,5s)", start, GameState::modOpen));
+        Touch.up(30, 10);
+        sleep(400);
+        start = System.nanoTime();
+        Touch.back();
+        all.add(measureFrom(tag + " dong menu hack", start, () -> !GameState.modOpen()));
+        sleep(400);
+        all.add(measure(tag + " mo cai dat", 411, 64, () -> v() == 0));
+        sleep(600);
+        start = System.nanoTime();
+        Touch.back();
+        all.add(measureFrom(tag + " dong cai dat", start, () -> v() == 1));
+        sleep(600);
+        for (long[] each : all) if (each[1] < 0 || each[1] > worst) worst = each[1] < 0 ? 9999 : each[1];
+        return worst;
+    }
+
+    /** Kéo bóng công trình / cờ một ô sang phải: đo tới lúc bóng đổi ô và hiện ra màn hình. */
+    static long[] dragGhost(String what) {
+        int[] box = Hud.ghostBox();
+        int x = box[0] + box[2] / 2, y = box[1] + box[3] / 2;
+        int col = GameState.getByte("y", 0);
+        Touch.down(x, y);
+        sleep(30);
+        Touch.move(x + 8, y);
+        sleep(30);
+        long start = System.nanoTime();
+        Touch.move(x + 8 + 22, y);
+        long[] r = measureFrom(what, start, () -> GameState.getByte("y", 0) != col);
+        Touch.up(x + 30, y);
+        return r;
+    }
+
+    /** Khung hình mỗi giây đưa ra màn hình trong "ms" mili giây. */
+    static double fps(long ms, Runnable during) {
+        int before = Runtime2d.presents;
+        long start = System.nanoTime();
+        while (System.nanoTime() - start < ms * 1_000_000L) {
+            if (during != null) during.run();
+            sleep(16);
+        }
+        return (Runtime2d.presents - before) * 1000.0 / ((System.nanoTime() - start) / 1e6);
+    }
+
+    static void latency() {
+        newCampaign();
+        sleep(1500);
+        short[][] a = GameState.getShortTable("a");
+        for (int i = 1; i <= 4; i++) a[0][i] = 500;
+        long worst = latencyRound("it quan");
+
+        // kéo móng nhà và cờ
+        tapWait(15, 104, 600);
+        tapWait(button("ok")[0], button("ok")[1], 600);
+        long[] g1 = dragGhost("keo mong nha 1 o");
+        tapWait(15, 162, 600);
+        if (w() != 3) tapWait(15, 162, 600);
+        long[] g2 = dragGhost("keo co tap hop 1 o");
+        Touch.back();
+        sleep(500);
+
+        // nhiều quân (+20 mỗi bên bằng menu hack), phóng to x2
+        int before = countAlive();
+        spawnMany(20);
+        System.out.println("  DO  so nguoi tren ban do: " + before + " -> " + countAlive());
+        long worst2 = latencyRound("nhieu quan");
+        for (int i = 0; i < 20; i++) {
+            Touch.zoom(1.1f, 213, 120);
+            sleep(20);
+        }
+        sleep(500);
+        long worst3 = latencyRound("phong to x" + vn.bolac.host.Camera.zoom());
+        Touch.zoom(0.1f, 213, 120);
+        sleep(500);
+
+        double idle = fps(3000, null);
+        final float[] dx = {0};
+        Touch.down(300, 120);
+        double drag = fps(2000, () -> {
+            dx[0] += 3;
+            Touch.move(300 - (dx[0] % 120), 120);
+        });
+        Touch.up(200, 120);
+        System.out.println(String.format("  DO  khung hinh/giay: dung yen %.1f, dang keo ban do %.1f", idle, drag));
+        System.out.println("  DO  cham nhat: it quan " + worst + " ms, nhieu quan " + worst2
+                + " ms, phong to " + worst3 + " ms");
+        check("moi thao tac hien hinh trong 3 giay", Math.max(worst, Math.max(worst2, worst3)) < 3000);
+        check("keo mong / co hien hinh duoi 200 ms", g1[1] >= 0 && g1[1] < 200 && g2[1] >= 0 && g2[1] < 200);
+    }
+
+
+    static int buildings() {
+        byte[] e = GameState.getBytes("e");
+        int n = 0;
+        for (int q = 1; q <= 30; q++) if (e[8383 + q] > 0 && e[8566 + q] > 0) n++;
+        return n;
+    }
+
+    /** Ảnh bảng xây khi có đủ 12 loại công trình (để xem chữ có tràn không). */
+    static void panel12() {
+        newCampaign();
+        sleep(800);
+        tapWait(15, 104, 800);
+        byte[] r = GameState.getBytes("r");
+        for (int i = 0; i < 12; i++) r[i] = (byte) i;
+        GameState.setByte("ar", 12);
+        for (int i : new int[] {0, 3, 9, 5}) {
+            GameState.setByte("as", i);
+            sleep(400);
+            snap("panel" + i);
+        }
+    }
+
+    static int countAlive() {
+        byte[] e = GameState.getBytes("e");
+        int n = 0;
+        for (int id = 1; id <= 100; id++) if (e[1919 + id] > 0) n++;
+        return n;
+    }
+
+    static void spawnMany(int each) {
+        pressKey(48, 600);                               // mở menu hack
+        for (int i = 0; i < each / 5; i++) {
+            tapWait(213, 22 + 19 * 5 + 9, 400);          // thêm 5 dân ta
+            tapWait(213, 22 + 19 * 6 + 9, 400);          // thêm 5 dân địch
+        }
+        pressKey(48, 600);
+    }
+
+    /** Sau khi đặt móng thành công: tự đóng bảng xây, về màn chơi; chỗ sai: vẫn ở chế độ đặt. */
+    static void placeFlow() {
+        newCampaign();
+        sleep(1000);
+        short[][] a = GameState.getShortTable("a");
+        for (int i = 1; i <= 4; i++) a[0][i] = 500;
+        int wood = a[0][GameState.table(146, 2)];
+        tapWait(15, 104, 600);
+        tapWait(button("ok")[0], button("ok")[1], 600);
+        check("dang dat mong (w=3)", w() == 3);
+        // chỗ không đặt được: kéo bóng lên vùng tối / đá ở góc trên trái
+        GameState.setByte("y", 1);
+        GameState.setByte("A", 1);
+        sleep(300);
+        boolean bad = !GameState.getBoolean("r", true);
+        int[] ok = button("place_ok");
+        if (bad && ok != null) {
+            tapWait(ok[0], ok[1], 600);
+            check("cho sai: van o che do dat mong (w=" + w() + ")", w() == 3);
+        } else {
+            System.out.println("  dat  (o goc khong sai, bo qua phan cho sai)");
+        }
+        // tìm chỗ đặt được
+        boolean found = false;
+        for (int r = 2; r < 12 && !found; r++) {
+            for (int c = 2; c < 18 && !found; c++) {
+                GameState.setByte("y", c);
+                GameState.setByte("A", r);
+                sleep(150);
+                found = GameState.getBoolean("r", false);
+            }
+        }
+        check("tim duoc cho dat", found);
+        int[] place = button("place_ok");
+        long start = System.nanoTime();
+        Touch.down(place[0], place[1]);
+        Touch.up(place[0], place[1]);
+        long[] t = measureFrom("dat mong xong -> ve man choi", start,
+                () -> w() == 0 && !BuildPanel.shown());
+        sleep(800);
+        check("dat xong tu dong dong bang xay, ve man choi (w=" + w() + ")", w() == 0 && !BuildPanel.shown());
+        int woodAfter = a[0][GameState.table(146, 2)];
+        System.out.println("  dat  go " + wood + " -> " + woodAfter + ", cong trinh " + buildings());
+        check("co them mong nha moi", buildings() == 2);
+        GameState.setSpeed(10);
+        sleep(6000);
+        GameState.setSpeed(1);
+        woodAfter = a[0][GameState.table(146, 2)];
+        System.out.println("  dat  go sau khi xay mot luc: " + woodAfter);
+        check("tien xay tru mot lan, khong qua gia (" + (wood - woodAfter) + " <= 15)",
+                wood - woodAfter <= 15);
+        // hủy giữa chừng
+        tapWait(15, 104, 600);
+        tapWait(button("ok")[0], button("ok")[1], 600);
+        int[] no = button("place_cancel");
+        long[] c = measure("huy dat mong", no[0], no[1], () -> w() == 0);
+        check("huy nhanh (" + c[1] + " ms)", c[1] >= 0 && c[1] < 200);
+        check("huy khong tru tien", a[0][GameState.table(146, 2)] == woodAfter);
+    }
+
+    /** Chạm vào ô bản đồ (cột, hàng tuyệt đối). */
+    static void tapTile(int col, int row) {
+        int top = GameState.getInt("ba", 22) - GameState.getByte("ax", 0);
+        int x = (col - GameState.getByte("I", 0)) * 22 + 11 - vn.bolac.host.Camera.offsetX();
+        int y = top + (row - GameState.getByte("K", 0)) * 16 + 8 - vn.bolac.host.Camera.offsetY();
+        tapWait(x, y, 700);
+    }
+
+    /** Gây ra một lời thoại trong trận: sai một đứa trẻ đi làm. */
+    static boolean childTalk() {
+        byte[] e = GameState.getBytes("e");
+        int child = -1, building = -1;
+        for (int id = 1; id <= 50; id++) {
+            if (e[1919 + id] > 0 && child < 0) child = id;
+        }
+        if (child > 0) e[1414 + child] = 6;              // biến thành trẻ con
+        StringBuilder all = new StringBuilder();
+        for (int q = 1; q <= 30; q++) {
+            if (e[8383 + q] > 0 && e[8505 + q] > 0) {
+                all.append(q).append(':').append(e[8749 + q]).append(' ');
+                if (building < 0) building = q;
+            }
+        }
+        System.out.println("  dat  cong trinh " + all);
+        System.out.println("  dat  tre " + child + " bep " + building);
+        if (child < 0 || building < 0) return false;
+        tapTile(e[child], e[101 + child]);
+        tapTile(e[8383 + building] + 1, e[8444 + building] + 1);
+        return true;
+    }
+
+    /** Gỡ lỗi: ghi các bộ đệm hình của game ra file. */
+    static void dumpBuffers(String tag) {
+        try {
+            for (java.lang.reflect.Field f : Runtime2d.current().getClass().getDeclaredFields()) {
+                if (f.getName().equals("a")
+                        && f.getType() == javax.microedition.lcdui.Image[].class) {
+                    f.setAccessible(true);
+                    javax.microedition.lcdui.Image[] all =
+                            (javax.microedition.lcdui.Image[]) f.get(null);
+                    for (int i = 0; i < all.length; i++) {
+                        javax.microedition.lcdui.Image im = all[i];
+                        if (im == null) continue;
+                        int w = im.getWidth() * im.hostScale(), h = im.getHeight() * im.hostScale();
+                        java.awt.image.BufferedImage out = new java.awt.image.BufferedImage(w, h,
+                                java.awt.image.BufferedImage.TYPE_INT_RGB);
+                        out.setRGB(0, 0, w, h, im.hostPixels(), 0, w);
+                        javax.imageio.ImageIO.write(out, "png", new File(
+                                System.getProperty("tribes.shots"), "buf-" + tag + i + ".png"));
+                    }
+                }
+            }
+        } catch (Exception ex) {
+            throw new IllegalStateException(ex);
+        }
+    }
+
+    static byte[] snapshot(int id) {
+        byte[] e = GameState.getBytes("e");
+        byte[] out = new byte[99];
+        for (int k = 0; k < 99; k++) out[k] = e[k * 101 + id];
+        return out;
+    }
+
+    static String diff(byte[] a, byte[] b) {
+        StringBuilder o = new StringBuilder();
+        for (int k = 0; k < a.length; k++) {
+            if (a[k] != b[k]) o.append(k * 101).append(':').append(a[k]).append("->").append(b[k]).append(' ');
+        }
+        return o.toString();
+    }
+
+    static int makeForge() { return makeBuilding(0); }
+
+    static int makeBuilding(int type) {
+        byte[] e = GameState.getBytes("e");
+        int hut = -1;
+        for (int q = 1; q <= 30 && hut < 0; q++) {
+            if (e[8383 + q] > 0 && e[8505 + q] > 0) hut = q;
+        }
+        e[8749 + hut] = (byte) type;
+        e[9115 + hut] = 1;
+        return hut;
+    }
+
+
+    /** Tìm một ô có tài nguyên (cây, đá...) gần (x, y) mà giao việc được: trả về {x, y}. */
+    static int[] findWork(int id) {
+        byte[][] map = GameState.getByteTable("c");
+        byte[] e = GameState.getBytes("e");
+        int x0 = e[id], y0 = e[101 + id];
+        for (int r = 1; r < 12; r++) {
+            for (int y = y0 - r; y <= y0 + r; y++) {
+                for (int x = x0 - r; x <= x0 + r; x++) {
+                    if (y < 0 || x < 0 || y >= map.length || x >= map[y].length) continue;
+                    int cell = map[y][x];
+                    if (cell < -61 && cell > -120) return new int[] {x, y, cell};   // vật thể (cây, đá...)
+                }
+            }
+        }
+        return null;
+    }
+
+    static void arms() {
+        newCampaign();
+        sleep(800);
+        short[][] a = GameState.getShortTable("a");
+        a[0][9] = 0;
+        a[0][10] = 2;                                    // 2 rìu tomahawk
+        a[0][8] = 0;
+        a[0][7] = 0;
+        a[0][5] = 0;
+        int store = makeBuilding(6);
+        byte[] e = GameState.getBytes("e");
+        StringBuilder who = new StringBuilder();
+        for (int id = 1; id <= 50; id++) {
+            if (e[1919 + id] > 0) {
+                who.append(id).append(":tuoi").append(e[1414 + id]).append(",vk").append(e[6565 + id])
+                        .append(",hd").append(e[2828 + id]).append(' ');
+            }
+        }
+        System.out.println("  dat  dan " + who);
+        // người 4 đã có rìu đá: không được gọi đi; 1, 2 có gậy: cũng không
+        e[6565 + 4] = 3;
+        e[6565 + 1] = 0;
+        e[6565 + 2] = 0;
+        // người 3: giao một việc trước (khai thác ô gần nhất)
+        int[] work = findWork(3);
+        System.out.println("  dat  viec cho nguoi 3: " + Arrays.toString(work));
+        tapTile(e[3], e[101 + 3]);
+        GameState.setByte("y", work[0] - GameState.getByte("I", 0));
+        GameState.setByte("A", work[1] - GameState.getByte("K", 0));
+        pressKey(-5, 900);
+        pressKey(-7, 600);
+        GameState.setSpeed(5);
+        sleep(3000);
+        GameState.setSpeed(1);
+        int job = e[2828 + 3], jobTarget = e[4747 + 3];
+        System.out.println("  dat  nguoi 3 truoc: hanh dong " + job + " dich " + e[3131 + 3] + ","
+                + e[3232 + 3] + " o " + jobTarget + " w=" + w());
+        check("nguoi 3 dang lam viec", job != 69 && jobTarget != 0);
+
+        long start = System.nanoTime();
+        tap(411, 104);
+        sleep(300);
+        System.out.println("  dat  bam nut sau " + (System.nanoTime() - start) / 1000000 + " ms: "
+                + vn.bolac.host.Hud.lastToast());
+        int going = 0;
+        StringBuilder list = new StringBuilder();
+        for (int id = 1; id <= 50; id++) {
+            if (e[1919 + id] > 0 && e[2828 + id] == 49) {
+                going++;
+                list.append(id).append(' ');
+            }
+        }
+        check("chi 2 nguoi di lay (kho co 2 riu): " + list, going == 2);
+        check("nguoi da co riu da / gay khong bi goi",
+                e[2828 + 4] != 49 && e[2828 + 1] != 49 && e[2828 + 2] != 49);
+        check("nguoi 3 (dang lam viec) duoc goi di", e[2828 + 3] == 49);
+        check("nguoi lon tay khong duoc goi truoc", going > 0);
+        snap("arms-go");
+        GameState.setSpeed(5);
+        boolean ok = waitFor(() -> GameState.getBytes("e")[6565 + 3] == 5
+                && GameState.getBytes("e")[2828 + 3] != 49, 60000);
+        sleep(2500);
+        GameState.setSpeed(1);
+        System.out.println("  dat  nguoi 3 sau: vk " + e[6565 + 3] + " hanh dong " + e[2828 + 3]
+                + " dich " + e[3131 + 3] + "," + e[3232 + 3] + " o " + e[4747 + 3]
+                + "; kho riu " + a[0][10]);
+        check("nguoi 3 lay duoc riu tomahawk", ok && e[6565 + 3] == 5);
+        check("kho con 0 riu (moi nguoi lay 1)", a[0][10] == 0);
+        check("nguoi 3 quay lai dung viec cu (dich " + work[0] + "," + work[1] + ")",
+                e[3131 + 3] == work[0] && e[3232 + 3] == work[1] && e[2828 + 3] != 69);
+        snap("arms-back");
+        tap(411, 104);
+        sleep(300);
+        check("bam lai khi kho het: khong goi them (" + vn.bolac.host.Hud.lastToast() + ")",
+                countAction(49) == 0);
+    }
+
+    static int countAction(int action) {
+        byte[] e = GameState.getBytes("e");
+        int n = 0;
+        for (int id = 1; id <= 50; id++) if (e[1919 + id] > 0 && e[2828 + id] == action) n++;
+        return n;
+    }
+
+
+    static void dialogue() {
+        newCampaign();
+        sleep(1000);
+        childTalk();
+        boolean shown = waitFor(() -> q() == 20, 3000);
+        sleep(300);
+        snap("talk");
+        check("loi thoai trong tran hien ra (man 20)", shown);
+        check("khung loi thoai nam duoi thanh tren (y >= " + vn.bolac.host.Sprites.lastMessageY + ")",
+                vn.bolac.host.Sprites.lastMessageY >= 22);
+        tapWait(20, 224, 800);
+        check("bam OK thi dong loi thoai", q() != 20);
+    }
+
     static void features() {
         newCampaign();
         sleep(1000);
@@ -491,11 +947,19 @@ public class Tests {
 
         pressKey(48, 800);
         snap("7-hack");
-        int before = resource(5);
-        tapWait(120, 4 + 19 * 3 + 9, 800);      // thêm vũ khí
-        check("them 10 vu khi: " + before + " -> " + resource(5), resource(5) == before + 10);
+        short[] kho = GameState.getShortTable("a")[0].clone();
+        tapWait(213, 22 + 19 * 3 + 9, 800);     // thêm vũ khí (menu nằm giữa màn hình)
+        short[] sau = GameState.getShortTable("a")[0];
+        boolean khac = true;
+        for (int i = 5; i <= 8; i++) {                 // các vũ khí khác (đá ở ô 6 game tự tính lại)
+            if (i != 6 && kho[i] != sau[i]) khac = false;
+        }
+        check("them 10 chuy xuong (" + kho[9] + "->" + sau[9] + ") va 10 riu tomahawk ("
+                + kho[10] + "->" + sau[10] + "), cac loai khac giu nguyen",
+                sau[9] == kho[9] + 10 && sau[10] == kho[10] + 10 && khac
+                        && sau[5] == kho[5] && sau[7] == kho[7] && sau[8] == kho[8]);
         GameState.setByte("k", 3);
-        tapWait(120, 4 + 19 * 4 + 9, 800);      // max máu, sức mạnh
+        tapWait(213, 22 + 19 * 4 + 9, 800);     // max máu, sức mạnh
         e = GameState.getBytes("e");
         check("nguoi chon duoc max (mau " + e[6767 + 3] + ", danh " + e[1616 + 3] + ")",
                 e[1616 + 3] == 15 && e[1919 + 3] == e[6767 + 3] && e[6767 + 3] >= 90);

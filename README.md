@@ -17,11 +17,12 @@ chơi bằng cảm ứng. **Chỉ dùng cá nhân.** Mã và hình ảnh gốc t
 | Điện thoại thật | **Chưa thử** |
 | Âm thanh, thao tác hai ngón, độ mượt trên máy thật | Chưa thử |
 | Phóng to x1–x2, bảng xây dạng lưới, − + ở lò rèn, menu hack tiếng Việt | Đã thử trên máy tính |
-| Thu nhỏ bản đồ; 100 người, 70 công trình, map rộng gấp đôi, 4 bộ lạc; tăng khung hình hoạt cảnh | **Chưa làm** |
+| Bảng xây có ảnh, lời thoại dưới thanh trên, hết sọc ngang, hoa văn thay 7 / 9, toàn dân lấy vũ khí, mở menu không khựng | Đã thử trên máy tính |
+| Thu nhỏ bản đồ; 100 người, 70 công trình, map rộng gấp đôi, 4 bộ lạc; tăng khung hình hoạt cảnh | **Chưa làm**, xem [đề xuất](docs/DE_XUAT_MO_RONG.md) |
 | Chơi sâu (chiến đấu, các màn sau, màn kết quả, chế độ tùy chỉnh) | Chưa thử |
 
-Tốc độ khung: hoạt cảnh nhân vật vẫn theo nhịp game gốc (khoảng 8 hình mỗi giây); chỉ việc kéo
-bản đồ là vẽ thêm khung cho mượt.
+Tốc độ khung: hoạt cảnh nhân vật vẫn theo nhịp game gốc (khoảng 8 hình mỗi giây); kéo bản đồ, kéo
+móng nhà / cờ và các thao tác chạm được vẽ thêm khung ngay (khoảng 60 khung/giây khi kéo).
 
 ## Dành cho người duyệt giao diện
 
@@ -68,4 +69,5 @@ Chữ trong game dùng **Baloo 2** (ExtraBold), giấy phép SIL OFL 1.1:
 - [TOUCH_CONTROLS.md](docs/TOUCH_CONTROLS.md) — thao tác cảm ứng và vùng chạm
 - [BUILD_AND_INSTALL.md](docs/BUILD_AND_INSTALL.md) — build và cài APK
 - [REVIEW.md](docs/REVIEW.md) — danh sách duyệt
-- [KIEM_THU.md](docs/KIEM_THU.md) — kiểm thử và các lỗi ổn định đã sửa
+- [KIEM_THU.md](docs/KIEM_THU.md) — kiểm thử, số đo độ trễ, các lỗi ổn định đã sửa
+- [DE_XUAT_MO_RONG.md](docs/DE_XUAT_MO_RONG.md) — hạng mục lớn chưa làm và đề xuất kỹ thuật

@@ -14,7 +14,40 @@ dùng chung thư mục lưu, tương đương tắt hẳn app rồi mở lại. 
 `tools/emulator_smoke.py` (workflow "Chạy thử trên máy ảo").
 
 Nhóm `features` kiểm tra giới hạn phóng to, bảng xây, nút − + ở lò rèn và menu hack
-(chạy riêng: `tools/desktop/test.sh features`).
+(chạy riêng: `tools/desktop/test.sh features`). Các nhóm mới:
+
+- `latency`: đo từ lúc nhấc ngón tay tới khi khung hình đầu tiên ở trạng thái mới được đưa ra màn
+  hình, cho từng chức năng; chạy ba lượt (ít quân, 29 người, phóng to x2), kéo móng / cờ, khung/giây.
+- `placeFlow`: đặt móng thành công thì tự về màn chơi, chỗ sai thì vẫn ở chế độ đặt, hủy nhanh.
+- `arms`: toàn dân lấy vũ khí (số người theo số vũ khí, người có vũ khí không bị gọi, quay lại việc cũ).
+- `dialogue`: lời thoại trong trận nằm dưới thanh trên.
+
+## Đo độ trễ (máy tính, 12/2026)
+
+Khoảng thời gian từ lúc nhấc ngón tới khi hình mới hiện ra.
+
+| Thao tác | Trước | Sau (ít quân / 29 người / phóng to x2) |
+|---|---|---|
+| Mở bảng xây | 999 ms | 35 / 46 / 10 ms |
+| Đóng bảng xây (✗) | 877 ms | 20 / 18 / 16 ms |
+| Mở tập hợp | 1355 ms | 31 / 14 / 15 ms |
+| Hủy tập hợp | 1358 ms | 10 / 23 / 25 ms |
+| Mở báo động | 1368 ms | 20 / 14 / 18 ms |
+| Hủy báo động | 1353 ms | 25 / 21 / 18 ms |
+| Hủy đặt móng | 1356 ms | 21 / 20 / 20 ms |
+| Đặt móng xong, về màn chơi | (game mở lại bảng xây) | 20–25 ms |
+| Kéo móng nhà 1 ô | 50 ms | 18 ms |
+| Kéo cờ tập hợp 1 ô | 123 ms | 9 ms |
+| Mở / đóng cài đặt | 153 / 248 ms | 39 / 129 ms |
+| Mở menu hack | giữ 1,5 s | giữ 0,8 s (cố ý, menu ẩn) |
+
+Khung hình: đứng yên 8,3 khung/giây (nhịp game gốc 120 ms, không đổi); kéo bản đồ 62 khung/giây.
+
+Nguyên nhân khựng: game gốc chỉ nhận một phím mỗi nhịp 120 ms. Mỗi nút trên màn hình được làm bằng
+một chuỗi phím giả lập (mở thanh lệnh, chọn lệnh, bấm, lùi ra), mất 8-10 nhịp, và màn hình bị giữ
+nguyên trong lúc đó để khỏi thấy thanh lệnh cũ. Nay `Touch.keyNow` cho game xử lý phím ngay, đúng các
+bước f.h() vẫn làm (ae() ở thanh lệnh, V() và k() ở chế độ thường, xóa cờ phím), cả chuỗi xong trong
+một bước trên luồng game; chạm cũng được xử lý lúc game nghỉ giữa hai nhịp (`Camera.sleep`).
 
 ## Lỗi đã sửa
 
