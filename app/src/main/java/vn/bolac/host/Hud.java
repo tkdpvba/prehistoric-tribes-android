@@ -166,6 +166,7 @@ public final class Hud {
             list.add(new Button(ALARM, alarm, 3, 121, SMALL, SMALL));
             list.add(new Button(RALLY, rally, 3, 150, SMALL, SMALL));
             list.add(new Button(INFO, "info", 3, 179, SMALL, SMALL));
+            list.add(new Button(ARMS, "arms", w - SMALL - 3, ARMS_Y, SMALL, SMALL));
             list.add(new Button(MAP, "map", w - SMALL - 3, MAP_Y, SMALL, SMALL));
             cleanHintBar(screen);
             if (bottom == BAR) ornament(screen, g);

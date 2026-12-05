@@ -107,6 +107,7 @@ public final class Touch {
     public static void frame() {
         Thread.yield();
         tick++;
+        Arms.tick();
         poll();
         applyDrag();
         Camera.apply();
@@ -481,6 +482,9 @@ public final class Touch {
             case Hud.MAP:
                 press(KEY_MAP);
                 break;
+            case Hud.ARMS:
+                armAll();
+                break;
             default:
                 break;
         }
@@ -532,6 +536,21 @@ public final class Touch {
             @Override public void run() {
                 GameState.setByte("as", index);
                 GameState.call("ai");
+            }
+        });
+    }
+
+    /** Nút "Toàn dân lấy vũ khí" (xem Arms). */
+    private static void armAll() {
+        if (!steps.isEmpty()) return;
+        add(new Step() {
+            @Override public boolean run() {
+                if (GameState.getByte("v", 0) != 1) return true;
+                if (GameState.getBoolean("o", false)) return false;     // phím thật chưa xử lý
+                if (GameState.getByte("w", 0) >= 2) backToNormal();
+                Hud.toast(Arms.call());
+                Camera.redraw();
+                return true;
             }
         });
     }
