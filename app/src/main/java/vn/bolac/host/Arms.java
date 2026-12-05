@@ -3,40 +3,50 @@ package vn.bolac.host;
 import java.util.ArrayList;
 
 /**
- * Nút "Toàn dân lấy vũ khí": cử những người lớn đang tay không hoặc chỉ cầm đá tới kho gần nhất lấy
- * loại vũ khí tốt nhất còn trong kho, rồi giao lại đúng việc họ đang làm trước đó.
+ * Nút "Toàn dân lấy vũ khí": cử những người lớn đang tay không hoặc chỉ cầm đá tới kho gần chính họ
+ * nhất, lấy loại vũ khí hợp với sở trường của từng người, rồi giao lại đúng việc họ đang làm.
  *
- * Dùng đúng cách ra lệnh của game (như người chơi chọn người, chạm kho, chọn vũ khí), nên kho chỉ
- * bị trừ khi người đó tới nơi và lấy được. Những gì đã tìm ra trong mã game (f.a(BB), b.pseudo):
- *  - e[6565 + id]: vũ khí đang cầm, 0..5 = gậy, đá, giáo, rìu đá, chùy xương, rìu tomahawk
- *    (sức đánh tăng dần theo mã), 9 = tay không;
- *  - e[2828 + id]: hành động hiện tại; 69 = rảnh, 49 = đang đi lấy đồ ở kho;
- *  - e[3131 + id], e[3232 + id]: ô đích; e[4747 + id]: thứ ở ô đích (ô bản đồ, công trình là số âm);
- *    e[6161 + id] = 2: có lệnh mới, phần mô phỏng (lớp b) sẽ đọc ba ô trên và giao việc.
- * Việc cũ được lưu trước khi đi; lấy xong (vũ khí đổi) thì ghi lại đích cũ như một lệnh mới.
- * Mọi hàm ở đây chạy trên luồng game.
+ * Chọn vũ khí theo đúng luật game gốc dùng khi tự trang bị (b.L()):
+ *  - e[1717 + id] là kỹ năng cận chiến, e[1616 + id] là kỹ năng ném (tầm ném e[1818] tính từ
+ *    1616; đòn cận chiến b.c(III) tính từ 1717);
+ *  - cận chiến >= ném: thứ tự ưu tiên bảng 103 từ ô 0: chùy xương, rìu đá, gậy, rìu tomahawk,
+ *    giáo, đá; ném > cận chiến: từ ô 3: rìu tomahawk, giáo, đá, chùy xương, rìu đá, gậy.
+ *  Hai chỉ số bằng nhau thì theo game: thiên cận chiến (chùy xương trước).
+ * Người đang cầm đá chỉ đi khi lấy được loại khác đá. Kho vũ khí là chung cả bộ lạc (a[0][5 + mã]),
+ * nên "kho có vũ khí" là mọi công trình Kho đã xây xong; mỗi người tới Kho gần mình nhất mà đường đi
+ * tới được (tìm theo ô trống trên bản đồ). Không còn vũ khí hợp thì không cử ai.
+ *
+ * Ra lệnh bằng đúng đường của game (f.a(BB) mở danh sách kho cho người đó, chọn vũ khí như người
+ * chơi), nên kho chỉ bị trừ khi người đó tới nơi. Việc cũ (ô đích e[3131], e[3232], thứ ở ô đó
+ * e[4747]) được lưu trước khi đi; lấy xong thì ghi lại như một lệnh mới (e[6161] = 2). Người chơi
+ * giao lệnh khác giữa đường (đích đổi) thì bỏ, không ghi đè. Mọi hàm chạy trên luồng game.
  */
-final class Arms {
+public final class Arms {
     private static final int X = 0, Y = 101, AGE = 1414, HP = 1919, ACTION = 2828, TARGET_X = 3131,
             TARGET_Y = 3232, TARGET = 4747, ORDER = 6161, WEAPON = 6565, FLAGS = 7979;
+    static final int RANGED = 1616, MELEE = 1717;
     private static final int B_X = 8383, B_Y = 8444, B_HP = 8505, B_TYPE = 8749, B_LEVEL = 9115;
-    private static final int IDLE = 69, FETCH = 49, NO_WEAPON = 9, STONE = 1, STORE = 6;
+    // hành động "đi tới kho lấy vũ khí mã k" là 44 + k (f.pseudo: e[2828] = 44 + mã - 1 + 1)
+    private static final int IDLE = 69, FETCH_FIRST = 44, FETCH_LAST = 49, NO_WEAPON = 9, STONE = 1,
+            STORE = 6;
     private static final int ADULT = 12;
+    private static final int PREFERENCE = 103;                // bảng thứ tự vũ khí của b.L()
     private static final int GIVE_UP_TICKS = 2500;          // khoảng 5 phút game ở tốc độ x1
 
     /** Một người đang đi lấy vũ khí và việc cần giao lại khi xong. */
     private static final class Trip {
-        final int id, oldWeapon, wanted, started;
+        final int id, oldWeapon, wanted, started, store;
         final boolean hadJob;
         final int jobX, jobY, jobTarget;
-        boolean left;                                       // đã rời trạng thái "đi lấy"
+        int fetchX = -1, fetchY = -1;
 
-        Trip(int id, int oldWeapon, int wanted, int started, boolean hadJob, int jobX, int jobY,
-             int jobTarget) {
+        Trip(int id, int oldWeapon, int wanted, int started, int store, boolean hadJob, int jobX,
+             int jobY, int jobTarget) {
             this.id = id;
             this.oldWeapon = oldWeapon;
             this.wanted = wanted;
             this.started = started;
+            this.store = store;
             this.hadJob = hadJob;
             this.jobX = jobX;
             this.jobY = jobY;
@@ -46,77 +56,113 @@ final class Arms {
 
     private static final ArrayList<Trip> trips = new ArrayList<Trip>();
     static volatile int restored, sent;                      // cho kiểm thử
+    /** Ghi lại lựa chọn của lần bấm gần nhất: "id:mã vũ khí@kho" (cho kiểm thử). */
+    public static volatile String lastChoices = "", lastSkipped = "";
 
     private Arms() {}
+
+    static boolean fetching(int action) {
+        return action >= FETCH_FIRST && action <= FETCH_LAST;
+    }
 
     static boolean pending(int id) {
         for (Trip t : trips) if (t.id == id) return true;
         return false;
     }
 
+    /** Thứ tự vũ khí người này muốn (mã 0..5), theo luật b.L() của game. */
+    public static int[] preference(byte[] e, int id) {
+        int from = e[MELEE + id] >= e[RANGED + id] ? 0 : 3;
+        int[] order = new int[6];
+        for (int i = 0; i < 6; i++) order[i] = GameState.table(PREFERENCE, from + i);
+        return order;
+    }
+
     /** Bấm nút. Trả về câu thông báo ngắn. */
-    static String call() {
+    public static String call() {
         byte[] e = GameState.getBytes("e");
         byte[][] map = GameState.getByteTable("c");
-        if (e == null || map == null) return "Chưa vào trận";
-        int store = nearestStore(e);
-        if (store <= 0) return "Chưa có kho để lấy vũ khí";
+        short[][] tribe = GameState.getShortTable("a");
+        if (e == null || map == null || tribe == null) return "Chưa vào trận";
+        ArrayList<Integer> stores = stores(e);
+        if (stores.isEmpty()) return "Chưa có kho để lấy vũ khí";
 
-        // người cần đi: người lớn còn sống, tay không hoặc chỉ cầm đá, chưa đang đi lấy
+        // số vũ khí trong kho chung (ô 5 + mã; đá: cần 5 đá cho một viên như danh sách của kho)
+        int[] stock = new int[6];
+        for (int code = 0; code < 6; code++) {
+            stock[code] = code == STONE ? tribe[0][3] / 5 : tribe[0][5 + code];
+        }
+
         ArrayList<Integer> need = new ArrayList<Integer>();
         for (int id = 1; id <= 50; id++) {
             if (e[HP + id] <= 0 || e[AGE + id] < ADULT || pending(id)) continue;
             int weapon = e[WEAPON + id];
             if (weapon == NO_WEAPON || weapon == STONE) need.add(id);
         }
-        if (need.isEmpty()) return "Mọi người đều đã có vũ khí";
+        if (need.isEmpty()) {
+            lastChoices = "";
+            lastSkipped = "khong ai can";
+            return "Mọi người đều đã có vũ khí";
+        }
 
         int oldK = GameState.getByte("k", 0), oldF = GameState.getByte("F", -1);
         int oldX = GameState.getByte("y", 0), oldY = GameState.getByte("A", 0);
-        // lệnh chọn vũ khí lấy đích là ô dưới con trỏ: đặt con trỏ vào giữa kho
-        int[] door = door(e, map, store);
-        if (door == null) return "Không tới được kho";
-        GameState.setByte("y", door[0] - GameState.getByte("I", 0));
-        GameState.setByte("A", door[1] - GameState.getByte("K", 0));
-        int[] stock = null;
         int count = 0, tick = GameState.getInt("c", 0);
+        StringBuilder log = new StringBuilder(), skipped = new StringBuilder();
         for (int id : need) {
             if (GameState.getByte("v", 0) != 1) break;        // game vừa hiện lời thoại
-            // mở danh sách của kho cho riêng người này (như chọn người rồi chạm vào kho)
+            int current = e[WEAPON + id];
+            int best = -1;
+            for (int code : preference(e, id)) {
+                if (code < 0 || code > 5 || stock[code] <= 0) continue;
+                if (current == STONE && code == STONE) continue;     // đang cầm đá: đổi loại khác
+                best = code;
+                break;
+            }
+            if (best < 0) {                                    // không còn loại nào hợp
+                skipped.append(id).append(":het ");
+                continue;
+            }
+            int store = nearestReachable(e, map, stores, id);
+            if (store <= 0) {                                  // không tới được kho nào
+                skipped.append(id).append(":khongtoi ");
+                continue;
+            }
+            int[] door = door(e, map, store);
+            if (door == null) continue;
+            // lệnh chọn vũ khí lấy đích là ô dưới con trỏ: đặt con trỏ vào kho của người này
+            GameState.setByte("y", door[0] - GameState.getByte("I", 0));
+            GameState.setByte("A", door[1] - GameState.getByte("K", 0));
             GameState.setByte("k", id);
             GameState.setByte("F", -1);
             GameState.order(id, -store);
-            if (GameState.getByte("w", 0) != 2) continue;      // người này không nghe lệnh
-            byte[] codes = GameState.getBytes("r"), amounts = GameState.getBytes("s");
-            int items = GameState.getByte("ar", 0);
-            if (stock == null) {                               // số trong kho lúc bấm nút
-                stock = new int[6];
-                for (int i = 0; i < items; i++) {
-                    if (codes[i] >= 0 && codes[i] < 6) stock[codes[i]] = amounts[i] & 255;
-                }
-            }
-            int current = e[WEAPON + id];
-            int best = -1;
-            for (int code = 5; code >= 0 && best < 0; code--) {
-                if (stock[code] > 0 && (current == NO_WEAPON || code > current)) best = code;
-            }
-            int index = -1;
-            for (int i = 0; best >= 0 && i < items; i++) if (codes[i] == best) index = i;
-            if (index < 0) {
-                Touch.keyNow(-7);                              // đóng danh sách, không làm gì
+            if (GameState.getByte("w", 0) != 2) {              // người này không nghe lệnh
+                skipped.append(id).append(":w").append(GameState.getByte("w", 0)).append(' ');
                 continue;
             }
-            boolean job = e[ACTION + id] != IDLE && e[ACTION + id] != FETCH && e[TARGET + id] != 0;
-            Trip trip = new Trip(id, current, best, tick, job, e[TARGET_X + id] & 255,
+            byte[] codes = GameState.getBytes("r");
+            int items = GameState.getByte("ar", 0), index = -1;
+            for (int i = 0; i < items; i++) if (codes[i] == best) index = i;
+            if (index < 0) {
+                Touch.keyNow(-7);
+                continue;
+            }
+            boolean job = e[ACTION + id] != IDLE && !fetching(e[ACTION + id]) && e[TARGET + id] != 0;
+            Trip trip = new Trip(id, current, best, tick, store, job, e[TARGET_X + id] & 255,
                     e[TARGET_Y + id] & 255, e[TARGET + id]);
             GameState.setByte("as", index);
             GameState.call("ai");
             Touch.keyNow(-5);                                  // chọn vũ khí: người này đi lấy
-            if (e[ACTION + id] == FETCH) {
+            if (!fetching(e[ACTION + id])) skipped.append(id).append(":khongnhan").append(e[ACTION + id]).append(' ');
+            if (fetching(e[ACTION + id])) {
+                trip.fetchX = e[TARGET_X + id] & 255;
+                trip.fetchY = e[TARGET_Y + id] & 255;
                 stock[best]--;
                 trips.add(trip);
                 count++;
+                log.append(id).append(':').append(best).append('@').append(store).append(' ');
             }
+            for (int i = 0; i < 4 && GameState.getByte("w", 0) >= 1; i++) Touch.keyNow(-7);
         }
         // trả lại trạng thái chọn như trước khi bấm
         for (int i = 0; i < 4 && GameState.getByte("w", 0) >= 1; i++) Touch.keyNow(-7);
@@ -124,6 +170,8 @@ final class Arms {
         GameState.setByte("F", oldF);
         GameState.setByte("y", oldX);
         GameState.setByte("A", oldY);
+        lastChoices = log.toString().trim();
+        lastSkipped = (skipped + " kho=" + stores + " can=" + need).trim();
         sent += count;
         if (count == 0) return "Kho không còn vũ khí phù hợp";
         return "Đã cử " + count + " người đi lấy vũ khí";
@@ -144,16 +192,22 @@ final class Arms {
                 continue;
             }
             boolean armed = e[WEAPON + id] != t.oldWeapon;
-            if (action == FETCH && !armed) continue;           // còn đang đi
+            boolean redirected = !armed && ((e[TARGET_X + id] & 255) != t.fetchX
+                    || (e[TARGET_Y + id] & 255) != t.fetchY);
+            if (redirected) {                                  // người chơi giao lệnh khác
+                trips.remove(i);
+                continue;
+            }
+            if (fetching(action) && !armed) continue;          // còn đang đi
             if (!armed && action != IDLE) {                    // người chơi đã giao việc khác
                 trips.remove(i);
                 continue;
             }
-            if (action != IDLE && action != FETCH) {           // lấy xong và đã tự làm việc khác
+            if (action != IDLE && !fetching(action)) {         // lấy xong và đã tự làm việc khác
                 trips.remove(i);
                 continue;
             }
-            if (action == FETCH) continue;                     // chờ ra khỏi kho
+            if (fetching(action)) continue;                    // chờ ra khỏi kho
             trips.remove(i);
             if (t.hadJob) resume(e, map, t);
         }
@@ -186,18 +240,47 @@ final class Arms {
         return null;
     }
 
-    /** Kho (công trình loại 6) còn đứng, đã xây xong, gần trưởng tộc / giữa làng nhất. */
-    private static int nearestStore(byte[] e) {
-        short[][] tribe = GameState.getShortTable("a");
-        int chief = tribe == null ? 0 : tribe[0][17];
-        int cx = chief > 0 && chief <= 50 ? e[X + chief] : 0, cy = chief > 0 && chief <= 50 ? e[Y + chief] : 0;
-        int best = -1, bestDistance = Integer.MAX_VALUE;
+    /** Các Kho (công trình loại 6) của ta còn đứng và đã xây xong. */
+    private static ArrayList<Integer> stores(byte[] e) {
+        ArrayList<Integer> out = new ArrayList<Integer>();
         for (int q = 1; q <= 30; q++) {
-            if (e[B_TYPE + q] != STORE || e[B_HP + q] <= 0 || e[B_LEVEL + q] <= 0) continue;
-            int d = Math.abs(e[B_X + q] - cx) + Math.abs(e[B_Y + q] - cy);
-            if (d < bestDistance) {
-                bestDistance = d;
-                best = q;
+            if (e[B_TYPE + q] == STORE && e[B_HP + q] > 0 && e[B_LEVEL + q] > 0) out.add(q);
+        }
+        return out;
+    }
+
+    /**
+     * Kho gần người "id" nhất tính theo số bước đi thật (tìm theo ô trống từ chỗ người đó đứng tới
+     * ô kề kho), không phải đường chim bay hay kho mới xây. Không tới được kho nào: 0.
+     */
+    public static int nearestReachable(byte[] e, byte[][] map, ArrayList<Integer> stores, int id) {
+        int w = GameState.getShort("c", map[0].length), h = GameState.getShort("d", map.length);
+        int sx = e[X + id], sy = e[Y + id];
+        if (sx < 0 || sy < 0 || sx >= w || sy >= h) return 0;
+        int[] dist = new int[w * h];
+        java.util.Arrays.fill(dist, -1);
+        int[] queue = new int[w * h];
+        int head = 0, tail = 0;
+        queue[tail++] = sy * w + sx;
+        dist[sy * w + sx] = 0;
+        int best = 0, bestDistance = Integer.MAX_VALUE;
+        while (head < tail) {
+            int at = queue[head++], x = at % w, y = at / w;
+            for (int k = 0; k < 4; k++) {
+                int nx = x + (k == 0 ? 1 : k == 1 ? -1 : 0), ny = y + (k == 2 ? 1 : k == 3 ? -1 : 0);
+                if (nx < 0 || ny < 0 || nx >= w || ny >= h || dist[ny * w + nx] >= 0) continue;
+                int cell = map[ny][nx];
+                if (cell < 0 && cell >= -60) {                // ô của một công trình
+                    int q = -cell;
+                    if (stores.contains(q) && dist[at] + 1 < bestDistance) {
+                        bestDistance = dist[at] + 1;
+                        best = q;
+                    }
+                    continue;
+                }
+                if (cell != 0 && cell <= 0) continue;          // ô chặn (người đứng thì vẫn đi qua)
+                dist[ny * w + nx] = dist[at] + 1;
+                queue[tail++] = ny * w + nx;
             }
         }
         return best;

@@ -108,6 +108,7 @@ public final class Touch {
         Thread.yield();
         tick++;
         Arms.tick();
+        BigMap.tick();
         poll();
         applyDrag();
         Camera.apply();
@@ -280,7 +281,9 @@ public final class Touch {
 
         int top = GameState.getInt("ba", 22), bottom = Math.max(22, GameState.getInt("aZ", 22));
         int mode = GameState.getByte("w", 0);
-        if (y < top && x < 52 && top == 22) {
+        if (y < top && x < 52) {
+            // ô dân số, hoặc ảnh người đang chọn (thanh trên đổi thành bảng thông tin khi chọn một
+            // người): giữ lâu để mở menu hack, nên chọn một người vẫn mở được
             zone = Zone.SECRET;
         } else if (y >= Runtime2d.height() - bottom) {
             zone = Zone.BAR;
@@ -702,9 +705,15 @@ public final class Touch {
             press(FIRE);
             return;
         }
+        if (screen == BigMap.MENU_SCREEN && Hud.bigMapRow(y)) {   // hàng "Vùng Đất Rộng" thêm vào
+            BigMap.choose(true);
+            pickMapRow(BigMap.MENU_BASE_ROW);
+            return;
+        }
         int arrow = arrowRow();
         if (arrow < 0) return;
         if (x < 130 || x >= w - 130) return;
+        if (screen == BigMap.MENU_SCREEN) BigMap.choose(false);
         int delta = Math.round((y - arrow) / 20f);
         if (delta == 0) {
             if (x < 156) press(LEFT);
@@ -724,6 +733,18 @@ public final class Touch {
                 // màn tùy chọn trong trận: các dòng lẻ là giá trị, dòng chẵn là tên mục
                 if (GameState.getByte("Q", -1) == 12) index = index / 2 * 2 + 1;
                 if (index < 0 || index >= count) return;
+                GameState.setInt("Z", index);
+                GameState.setBoolean("H", true);
+                tapKey(FIRE);
+            }
+        });
+    }
+
+    /** Chọn thẳng mục thứ "index" của menu đang mở rồi bấm chọn. */
+    private static void pickMapRow(final int index) {
+        once(new Runnable() {
+            @Override public void run() {
+                if (index >= GameState.getInt("ab", 0)) return;
                 GameState.setInt("Z", index);
                 GameState.setBoolean("H", true);
                 tapKey(FIRE);
@@ -797,8 +818,30 @@ public final class Touch {
         return Math.max(lo, Math.min(hi, v));
     }
 
+    /** Lệnh thử của bài chạy trên máy ảo (MainActivity, chỉ bản debug). */
+    public static void debugCommand(final String what) {
+        once(new Runnable() {
+            @Override public void run() {
+                if (GameState.getByte("v", 0) != 1) return;
+                if (what.equals("win")) {
+                    GameState.setByte("u", 1);          // bộ đếm kết thúc thắng của game (f.j)
+                } else if (what.equals("talk")) {
+                    byte[] e = GameState.getBytes("e");
+                    short[][] tribe = GameState.getShortTable("a");
+                    int chief = tribe == null ? 0 : tribe[0][17];
+                    if (e != null && chief > 0 && chief <= 50) e[1414 + chief] = 6;   // trưởng tộc hóa trẻ con
+                }
+            }
+        });
+    }
+
+    /** Dùng cho kiểm thử: chạy một việc trên luồng game. */
+    public static void onGame(Runnable work) {
+        once(work);
+    }
+
     /** Dùng cho kiểm thử: còn bước nào chờ luồng game xử lý không. */
-    static boolean idle() {
+    public static boolean idle() {
         return steps.isEmpty();
     }
 }

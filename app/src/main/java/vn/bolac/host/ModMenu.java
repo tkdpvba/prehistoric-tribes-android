@@ -13,7 +13,11 @@ import javax.microedition.lcdui.Graphics;
 public final class ModMenu {
     private static final int UP = -1, DOWN = -2, FIRE = -5;
     private static final int WIDTH = 250, ROW = 19;
-    private static final int MAX_SKILL = 15, MAX_WEAPON = 99, MAX_STORE = 30000;
+    // Kỹ năng của game chạy 0..9: bảng 124 (đòn cận chiến) có 10 ô, và biểu tượng cấp kỹ năng trên
+    // đầu nhân vật là khung 601 + kỹ năng, khung 611 trở đi là thanh máu. Đặt 15 (bản trước) làm
+    // game vẽ nhầm một thanh máu dài nửa xanh nửa đen và đọc lệch bảng khi đánh.
+    static final int MAX_SKILL = 9;
+    private static final int MAX_WEAPON = 99, MAX_STORE = 30000;
     // kho của bộ lạc: ô 5 + k là vũ khí loại k (f.pseudo: danh sách kho vũ khí đọc a[0][5 + v1],
     // tên ở bảng chữ 12 + k): 0 gậy, 1 đá, 2 giáo, 3 rìu đá, 4 chùy xương, 5 rìu tomahawk.
     // Hai loại làm từ xương (giá cần xương, sức đánh 6 và 7 - cao nhất): chùy xương và tomahawk.

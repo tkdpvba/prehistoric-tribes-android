@@ -28,7 +28,8 @@ public class Tests {
         host.save = save;
         screen = host;
         String name = args[0];
-        if (name.equals("store") || name.equals("gestures") || name.equals("audio")) {
+        if (name.equals("store") || name.equals("gestures") || name.equals("audio")
+                || name.equals("armsStores")) {
             Runtime2d.host = host;
             Tests.class.getDeclaredMethod(name).invoke(null);
         } else {
@@ -103,6 +104,59 @@ public class Tests {
         sleep(1500);
         for (int i = 0; i < 10 && !playing(); i++) tapWait(213, 120, 500);
         check("vao duoc tran", playing());
+    }
+
+    /** Vào chế độ tùy chỉnh, chọn bản đồ (hàng thứ "row", 5 = Vùng Đất Rộng). */
+    static void newCustom(int row) {
+        toTitle();
+        tapWait(213, 88, 900);          // chơi
+        tapWait(213, 139, 1200);        // tùy chỉnh
+        if (q() == 3) tapWait(213, 139, 1200);     // đã có ván lưu: "Chơi Mới"
+        check("vao duoc che do tuy chinh khi chua choi chien dich (Q=" + q() + ")", q() == 13);
+        tapWait(213, 129, 1200);        // dễ
+        check("toi man chon ban do (Q=" + q() + ")", q() == 9);
+        snap("custom-maps");
+        tapWait(213, 89 + 20 * row, 1500);
+        for (int i = 0; i < 45 && !playing(); i++) tapWait(213, 120, 500);
+        sleep(1500);
+        for (int i = 0; i < 10 && !playing(); i++) tapWait(213, 120, 500);
+        check("vao duoc tran tuy chinh", playing());
+    }
+
+    /** Hình ô gốc của bản đồ trong file "ma" (game/data/maps.json, files[index].tiles). */
+    static int[][] sourceTiles(int fileIndex) {
+        try {
+            String json = new String(Files.readAllBytes(new File(System.getProperty("tribes.assets"),
+                    "../../../../../game/data/maps.json").toPath()), "utf-8");
+            int at = json.indexOf("\"files\"");
+            at = json.indexOf("\"file_index\": " + fileIndex + ",", at);
+            int start = json.indexOf("\"tiles\": [[", at) + 10;
+            int end = json.indexOf("]]", start);
+            String[] rows = json.substring(start, end).split("\\],\\s*\\[");
+            int[][] out = new int[rows.length][];
+            for (int y = 0; y < rows.length; y++) {
+                String[] nums = rows[y].replaceAll("[\\[\\]\\s]", "").split(",");
+                out[y] = new int[nums.length];
+                for (int x = 0; x < nums.length; x++) out[y][x] = Integer.parseInt(nums[x]);
+            }
+            return out;
+        } catch (java.io.IOException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    /** Số ô trong vùng (ox, oy, w, h) của bản đồ đang chơi khác hình gốc (bỏ qua biến thể 0..2). */
+    static int tileDiff(int[][] src, int ox, int oy, int w, int h) {
+        byte[][] tiles = GameState.getByteTable("b");
+        int bad = 0;
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) {
+                int got = tiles[oy + y][ox + x] & 255, want = src[y][x];
+                boolean same = want <= 8 ? got >= want && got <= want + 2 && got <= 10 : got == want;
+                if (!same) bad++;
+            }
+        }
+        return bad;
     }
 
     static void continueCampaign() {
@@ -824,7 +878,8 @@ public class Tests {
         tap(411, 104);
         sleep(300);
         System.out.println("  dat  bam nut sau " + (System.nanoTime() - start) / 1000000 + " ms: "
-                + vn.bolac.host.Hud.lastToast());
+                + vn.bolac.host.Hud.lastToast() + " | " + vn.bolac.host.Arms.lastChoices + " | "
+                + vn.bolac.host.Arms.lastSkipped);
         int going = 0;
         StringBuilder list = new StringBuilder();
         for (int id = 1; id <= 50; id++) {
@@ -856,6 +911,312 @@ public class Tests {
         sleep(300);
         check("bam lai khi kho het: khong goi them (" + vn.bolac.host.Hud.lastToast() + ")",
                 countAction(49) == 0);
+    }
+
+    /** Đặt một người đứng thẳng ở ô (x, y) (chỉ để dựng tình huống thử). */
+    static void teleport(int id, int x, int y) {
+        byte[] e = GameState.getBytes("e");
+        byte[][] c = GameState.getByteTable("c");
+        if (c[e[101 + id]][e[id]] == id) c[e[101 + id]][e[id]] = 0;
+        e[id] = (byte) x;
+        e[101 + id] = (byte) y;
+        e[202 + id] = 0;
+        e[303 + id] = 0;
+        e[3131 + id] = (byte) x;
+        e[3232 + id] = (byte) y;
+        e[4747 + id] = 0;
+        c[y][x] = (byte) id;
+    }
+
+    /** Đặt móng một Kho ở chỗ đặt được gần cột "col" của màn hình, rồi cho xây xong ngay. */
+    static int placeStore(int col) {
+        tapWait(15, 104, 700);
+        byte[] r = GameState.getBytes("r");
+        for (int i = 0; i < GameState.getByte("ar", 0); i++) if (r[i] == 6) GameState.setByte("as", i);
+        sleep(300);
+        tapWait(button("ok")[0], button("ok")[1], 700);
+        boolean ok = false;
+        for (int dc = 0; dc < 8 && !ok; dc++) {
+            for (int row = 3; row < 11 && !ok; row++) {
+                for (int sign : new int[] {1, -1}) {
+                    GameState.setByte("y", Math.max(2, Math.min(18, col + sign * dc)));
+                    GameState.setByte("A", row);
+                    sleep(130);
+                    if (GameState.getBoolean("r", false)) {
+                        ok = true;
+                        break;
+                    }
+                }
+            }
+        }
+        int before = buildings();
+        int[] place = button("place_ok");
+        System.out.println("  dat  dat kho: tim duoc " + ok + " w=" + w());
+        tapWait(place[0], place[1], 800);
+        byte[] e = GameState.getBytes("e");
+        int made = -1;
+        for (int q = 1; q <= 30; q++) {
+            if (e[8566 + q] > 0) System.out.println("  dat    ct " + q + " loai " + e[8749 + q] + " cap " + e[9115 + q]
+                    + " mau " + e[8505 + q] + "/" + e[8566 + q] + " tt " + e[8627 + q]);
+            if (e[8566 + q] > 0 && e[8749 + q] == 16) made = q;     // móng Kho: loại 6 + 10
+        }
+        if (made > 0) {
+            e[8749 + made] = 6;
+            e[9115 + made] = 1;
+            e[8505 + made] = e[8566 + made];
+            e[8627 + made] = 0;
+        }
+        System.out.println("  dat  kho moi " + made + " o " + (made > 0 ? e[8383 + made] + "," + e[8444 + made] : "-")
+                + " (" + before + " -> " + buildings() + " cong trinh)");
+        return made;
+    }
+
+    /** Ô cây / đá gần người "id" (khai thác không cần vũ khí). */
+    static int[] findTree(int id) {
+        byte[][] map = GameState.getByteTable("c");
+        byte[] e = GameState.getBytes("e");
+        for (int r = 1; r < 12; r++) {
+            for (int y = e[101 + id] - r; y <= e[101 + id] + r; y++) {
+                for (int x = e[id] - r; x <= e[id] + r; x++) {
+                    if (y > 0 && x > 0 && y < map.length && x < map[y].length && map[y][x] == -124) {
+                        return new int[] {x, y, -124};
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Chọn kho gần nhất theo đường đi thật (không cần game): bản đồ dựng tay có hai kho, kho gần
+     * theo đường chim bay bị tường chắn, kho rỗng-không-tới-được, kho mới xây (số lớn) ở xa.
+     */
+    static void armsStores() {
+        byte[] e = new byte[9983];
+        byte[][] map = new byte[30][40];
+        // kho 1 (cũ) ở bên trái (2..4, 10..12), kho 2 (mới) bên phải (30..32, 10..12)
+        java.util.ArrayList<Integer> stores = new java.util.ArrayList<>(Arrays.asList(1, 2));
+        for (int y = 10; y <= 12; y++) for (int x = 2; x <= 4; x++) map[y][x] = -1;
+        for (int y = 10; y <= 12; y++) for (int x = 30; x <= 32; x++) map[y][x] = -2;
+        // người 1 đứng gần kho trái, người 2 gần kho phải
+        e[1] = 6; e[101 + 1] = 11;
+        e[2] = 27; e[101 + 2] = 11;
+        check("nguoi gan kho trai -> kho 1", vn.bolac.host.Arms.nearestReachable(e, map, stores, 1) == 1);
+        check("nguoi gan kho phai -> kho 2 (khong mac dinh kho moi/cu)",
+                vn.bolac.host.Arms.nearestReachable(e, map, stores, 2) == 2);
+        // người 3 ở giữa, nhưng lệch về kho trái 2 ô; tường chắn bao quanh kho trái chỉ chừa lối xa
+        e[3] = 15; e[101 + 3] = 11;
+        check("o giua lech trai -> kho 1", vn.bolac.host.Arms.nearestReachable(e, map, stores, 3) == 1);
+        for (int y = 5; y <= 25; y++) map[y][9] = -126;      // tường dọc x = 9 từ y 5 tới 25
+        check("tuong chan duong toi kho trai: di vong xa hon -> kho 2",
+                vn.bolac.host.Arms.nearestReachable(e, map, stores, 3) == 2);
+        for (int y = 0; y < 30; y++) map[y][9] = -126;       // chắn hẳn
+        check("kho trai khong toi duoc: van chon kho 2", vn.bolac.host.Arms.nearestReachable(e, map, stores, 3) == 2);
+        for (int y = 0; y < 30; y++) map[y][25] = -126;      // chắn cả kho phải
+        check("khong toi duoc kho nao: khong chon (0)", vn.bolac.host.Arms.nearestReachable(e, map, stores, 3) == 0);
+    }
+
+    /** Chọn đúng một người rồi mở menu hack bằng cách giữ góc trên trái, tăng máu và sức mạnh. */
+    static void hackOne() {
+        newCampaign();
+        sleep(800);
+        byte[] e = GameState.getBytes("e");
+        int id = 3;
+        tapTile(e[id], e[101 + id]);
+        sleep(500);
+        check("chon dung mot nguoi (w=" + w() + ", k=" + GameState.getByte("k", -1) + ", F=" + GameState.getByte("F", -9) + ")",
+                w() == 1 && GameState.getByte("k", -1) == id && GameState.getByte("F", -9) == -1);
+        snap("hp-0-chon");
+        int hp0 = e[1919 + id], max0 = e[6767 + id];
+        Touch.down(20, 12);
+        sleep(1100);
+        Touch.up(20, 12);
+        sleep(500);
+        check("chon mot nguoi van mo duoc menu hack", GameState.modOpen());
+        tapWait(213, 22 + 19 * 4 + 9, 800);
+        System.out.println("  dat  mau " + hp0 + "/" + max0 + " -> " + e[1919 + id] + "/" + e[6767 + id]
+                + ", danh " + e[1616 + id] + "/" + e[1717 + id]);
+        check("tang dung nguoi dang chon (ky nang toi da cua game la 9)",
+                e[1616 + id] == 9 && e[1717 + id] == 9 && e[1919 + id] == e[6767 + id]);
+        int others = 0;
+        for (int i = 1; i <= 50; i++) if (i != id && e[1919 + i] > 0 && (e[1616 + i] == 9 && e[1717 + i] == 9)) others++;
+        check("khong ap dung nham nguoi khac (" + others + ")", others == 0);
+        pressKey(48, 700);
+        check("van dang chon nguoi do sau khi dong menu", w() == 1 && GameState.getByte("k", -1) == id);
+        // bỏ chọn để thấy thanh máu nhỏ trên đầu người đó (game vẽ khi người đó bị thương)
+        pressKey(-7, 500);
+        e[1919 + id] = (byte) (e[6767 + id] / 2);
+        GameState.setByte("I", Math.max(0, e[id] - 8));
+        GameState.setByte("K", Math.max(0, e[101 + id] - 5));
+        GameState.setBoolean("A", true);
+        sleep(800);
+        snap("hp-1-sau-hack");
+        int x = (e[id] - GameState.getByte("I", 0)) * 22 + 11, y = 22 + (e[101 + id] - GameState.getByte("K", 0)) * 16;
+        System.out.println("  dat  nguoi o man hinh " + x + "," + y);
+        System.out.println("  dat  " + Hud.describe());
+    }
+
+    /** Thắng màn chiến dịch bằng cách bật bộ đếm kết thúc thắng của game (f.u = 1), rồi chạm qua. */
+    static void winMission(String tag) {
+        int mission = GameState.getByte("q", -1);
+        GameState.setByte("u", 1);
+        check(tag + ": tran ket thuc", waitFor(() -> v() == 0, 20000));
+        String last = "";
+        int same = 0;
+        for (int i = 0; i < 80; i++) {
+            sleep(600);
+            String now = "v=" + v() + " Q=" + q() + " q=" + GameState.getByte("q", -1) + " " + String.join("|", Hud.menuLines());
+            if (!now.equals(last)) {
+                if (q() == 15) {
+                    short[] st = GameState.getShortTable("a")[0];
+                    System.out.println("  dat  so lieu a[0][19..24] = " + st[19] + " " + st[20] + " " + st[21] + " "
+                            + st[22] + " " + st[23] + " " + st[24]);
+                }
+                System.out.println("  dat  " + tag + " " + i + ": " + now + " nut " + Hud.describe());
+                snap(tag + "-" + i);
+                same = 0;
+            } else {
+                same++;
+            }
+            last = now;
+            if (playing() && GameState.getByte("q", -1) != mission) break;
+            // chạm như người chơi: nút ✓ nếu có, không thì giữa màn hình
+            int[] ok = button("ok");
+            if (ok == null) ok = button("next");
+            if (ok != null && same % 2 == 0) tapWait(ok[0], ok[1], 300);
+            else tapWait(213, 120, 300);
+        }
+    }
+
+    static void campaignWin() {
+        newCampaign();
+        sleep(1000);
+        winMission("m1");
+        check("sang man 2 (q=" + GameState.getByte("q", -1) + ")", playing() && GameState.getByte("q", -1) != 0);
+        sleep(1500);
+        winMission("m2");
+        check("thang man 2 xong sang man 3 (v=" + v() + " Q=" + q() + ")", playing());
+        sleep(1500);
+        winMission("m3");
+        check("thang man 3 xong sang man 4 (v=" + v() + " Q=" + q() + " q=" + GameState.getByte("q", -1) + ")",
+                playing() && GameState.getByte("q", -1) == 3);
+    }
+
+    static void Arms_call() {
+        System.out.println("  dat  nut: " + vn.bolac.host.Arms.call());
+    }
+
+    /** Chạy một việc trên luồng game (giữa hai nhịp) và chờ xong. */
+    static void runOnGame(Runnable work) {
+        vn.bolac.host.Touch.onGame(work);
+        waitFor(vn.bolac.host.Touch::idle, 3000);
+    }
+
+    /** Lấy vũ khí theo sở trường từng người và kho gần từng người. */
+    static void armsSkill() {
+        newCampaign();
+        sleep(800);
+        short[][] a = GameState.getShortTable("a");
+        for (int i = 1; i <= 4; i++) a[0][i] = 900;
+        byte[] e = GameState.getBytes("e");
+        int left = makeBuilding(6);                       // lều có sẵn thành Kho
+        int right = left;
+        // mọi người có gậy (không bị gọi), trừ 5 và 6
+        for (int id = 1; id <= 50; id++) if (e[1919 + id] > 0) e[6565 + id] = 0;
+        int A = 5, B = 6;
+        e[6565 + A] = 9;
+        e[6565 + B] = 9;
+        e[1717 + A] = 2;   // cận chiến 2
+        e[1616 + A] = 1;   // ném 1
+        e[1717 + B] = 1;
+        e[1616 + B] = 2;
+        // A đứng sát kho bên trái, B sát kho bên phải
+        // đứng cách kho vài ô (sát kho thì game tự trang bị luôn)
+        int[] spotA = walkable(e[8383 + left] + 1, e[8444 + left] + 6);
+        int[] spotB = walkable(e[8383 + right] + 1, e[8444 + right] + 6);
+        teleport(A, spotA[0], spotA[1]);
+        teleport(B, spotB[0], spotB[1]);
+        a[0][5] = a[0][7] = a[0][8] = 0;
+        a[0][3] = 0;                                     // không có đá
+        // A, B đứng xa kho. Tay không và vũ khí trong kho được đặt cùng một bước với lần bấm (ai
+        // tay không đi ngang kho thì game tự trang bị, đặt sớm hơn thì không còn gì để thử)
+        int[] fa = walkable(e[8383 + left] + 2, e[8444 + left] + 9);
+        int[] fb = walkable(e[8383 + left] + 8, e[8444 + left] + 9);
+        runOnGame(() -> {
+            teleport(A, fa[0], fa[1]);
+            teleport(B, fb[0], fb[1]);
+        });
+        System.out.println("  dat  kho " + left + " o " + e[8383 + left] + "," + e[8444 + left] + "; A o " + e[A] + ","
+                + e[101 + A] + ", B o " + e[B] + "," + e[101 + B]);
+        runOnGame(() -> {
+            a[0][9] = 3;                                 // 3 chùy xương
+            a[0][10] = 3;                                // 3 rìu tomahawk
+            e[6565 + A] = 9;
+            e[6565 + B] = 9;
+            Arms_call();
+        });
+        sleep(300);
+        String choice = vn.bolac.host.Arms.lastChoices;
+        System.out.println("  dat  lua chon: " + choice + " (" + Hud.lastToast() + "), bo qua: "
+                + vn.bolac.host.Arms.lastSkipped);
+        check("A (can chien 2 > nem 1) lay chuy xuong", choice.contains(A + ":4@"));
+        check("B (nem 2 > can chien 1) lay riu tomahawk", choice.contains(B + ":5@"));
+        check("chi 2 nguoi khong co vu khi bi goi", choice.split(" ").length == 2);
+        tap(411, 104);
+        sleep(400);
+        check("bam lan nua khong tao lenh trung (" + vn.bolac.host.Arms.lastChoices + ")",
+                vn.bolac.host.Arms.lastChoices.isEmpty());
+        GameState.setSpeed(10);
+        boolean done = waitFor(() -> e[6565 + A] == 4 && e[6565 + B] == 5, 40000);
+        GameState.setSpeed(1);
+        check("A cam chuy xuong, B cam riu tomahawk (" + e[6565 + A] + ", " + e[6565 + B] + ")", done);
+        check("A lay 1 chuy xuong khi toi kho (3 -> " + a[0][9] + ")", a[0][9] == 2);
+
+        // hết loại ưu tiên: người cận chiến lấy loại dự phòng theo thứ tự của game
+        int C = 7;
+        e[6565 + C] = 9;
+        e[1717 + C] = 4;
+        e[1616 + C] = 1;
+        a[0][9] = 0;                                     // hết chùy xương
+        runOnGame(() -> {
+            e[6565 + C] = 9;
+            a[0][5] = a[0][8] = 0;                       // không gậy, không rìu đá
+            a[0][10] = 2;
+            Arms_call();
+        });
+        sleep(400);
+        check("het chuy xuong (va rieu da, gay): nguoi can chien lay du phong rieu tomahawk theo thu tu cua game ("
+                + vn.bolac.host.Arms.lastChoices + ")", vn.bolac.host.Arms.lastChoices.startsWith(C + ":5@"));
+        // người chơi giao lệnh khác giữa đường: không bị ghi đè
+        int[] elsewhere = walkable(e[C] - 4, e[101 + C] + 2);
+        call("e", new Class<?>[] {int.class, int.class, int.class}, elsewhere[0], elsewhere[1], C);
+        GameState.setSpeed(10);
+        sleep(4000);
+        GameState.setSpeed(1);
+        check("nguoi chơi doi lenh giua duong: giu lenh moi (dich " + e[3131 + C] + "," + e[3232 + C] + ")",
+                e[3131 + C] == elsewhere[0] && e[3232 + C] == elsewhere[1]);
+
+        // không còn vũ khí nào: không ai chạy đi
+        int D = 8;
+        e[6565 + D] = 9;
+        a[0][9] = a[0][10] = a[0][5] = a[0][7] = a[0][8] = 0;
+        a[0][3] = 0;
+        tap(411, 104);
+        sleep(400);
+        check("kho het vu khi: khong cu ai (" + Hud.lastToast() + ")",
+                vn.bolac.host.Arms.lastChoices.isEmpty() && e[2828 + D] != 49);
+
+        // kho bị phá khi đang đi: không kẹt
+        a[0][10] = 1;
+        tap(411, 104);
+        sleep(300);
+        boolean going = e[2828 + D] == 49;
+        for (int q : new int[] {left, right}) e[8505 + q] = 0;
+        GameState.setSpeed(10);
+        sleep(5000);
+        GameState.setSpeed(1);
+        check("kho bi pha khi dang di: khong ket o trang thai di lay (di " + going + ", hd " + e[2828 + D] + ")",
+                e[2828 + D] != 49 || e[6565 + D] == 5);
     }
 
     static int countAction(int action) {
@@ -962,7 +1323,7 @@ public class Tests {
         tapWait(213, 22 + 19 * 4 + 9, 800);     // max máu, sức mạnh
         e = GameState.getBytes("e");
         check("nguoi chon duoc max (mau " + e[6767 + 3] + ", danh " + e[1616 + 3] + ")",
-                e[1616 + 3] == 15 && e[1919 + 3] == e[6767 + 3] && e[6767 + 3] >= 90);
+                e[1616 + 3] == 9 && e[1919 + 3] == e[6767 + 3] && e[6767 + 3] >= 90);
         snap("8-hack2");
         pressKey(48, 800);
         GameState.setByte("k", 0);
@@ -988,6 +1349,292 @@ public class Tests {
             throw new IllegalStateException(ex);
         }
         return null;
+    }
+
+    // ------------------------------------------------------------------ bản đồ mở rộng
+
+    static int[] walkable(int cx, int cy) {
+        byte[][] c = GameState.getByteTable("c");
+        for (int r = 0; r < 20; r++) {
+            for (int y = cy - r; y <= cy + r; y++) {
+                for (int x = cx - r; x <= cx + r; x++) {
+                    if (x > 1 && y > 1 && x < 126 && y < 126 && c[y][x] == 0 && c[y][x + 1] == 0
+                            && c[y + 1][x] == 0) return new int[] {x, y};
+                }
+            }
+        }
+        return null;
+    }
+
+    static int fogBeyond96() {
+        int[][][] fog = (int[][][]) field("a", int[][][].class);
+        int n = 0;
+        for (int y = 0; y < fog[0][0].length; y++) {
+            for (int x = 0; x < 32 * fog[0].length; x++) {
+                if ((x >= 96 || y >= 96) && ((fog[0][x >> 5][y] >> (x & 31)) & 1) != 0) n++;
+            }
+        }
+        return n;
+    }
+
+    static Object field(String name, Class<?> type) {
+        try {
+            for (java.lang.reflect.Field f : Runtime2d.current().getClass().getDeclaredFields()) {
+                if (f.getName().equals(name) && f.getType() == type) {
+                    f.setAccessible(true);
+                    return f.get(Runtime2d.current());
+                }
+            }
+        } catch (IllegalAccessException e) {
+            throw new RuntimeException(e);
+        }
+        return null;
+    }
+
+    static void call(String name, Class<?>[] types, Object... args) {
+        try {
+            java.lang.reflect.Method m = Runtime2d.current().getClass().getDeclaredMethod(name, types);
+            m.setAccessible(true);
+            m.invoke(Runtime2d.current(), args);
+        } catch (ReflectiveOperationException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    /** Ảnh ô chiếm chỗ: trắng = đi được, đen = chặn, xanh = cây/đá, đỏ = người, vàng = công trình. */
+    static void dumpCells(String name) {
+        byte[][] c = GameState.getByteTable("c");
+        int w = GameState.getShort("c", 0), h = GameState.getShort("d", 0);
+        java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(w * 4, h * 4,
+                java.awt.image.BufferedImage.TYPE_INT_RGB);
+        for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
+            int v = c[y][x];
+            int rgb = v == 0 ? 0xFFFFFF : v > 0 ? 0xFF0000 : v >= -60 ? 0xFFD000 : v == -124 ? 0x30A030
+                    : v <= -61 && v >= -110 ? 0x3060FF : 0x000000;
+            for (int k = 0; k < 16; k++) img.setRGB(x * 4 + k % 4, y * 4 + k / 4, rgb);
+        }
+        try {
+            javax.imageio.ImageIO.write(img, "png", new File(System.getProperty("tribes.shots"), name + ".png"));
+        } catch (java.io.IOException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    /** Đường đi ngắn nhất (BFS qua ô trống) từ (x0,y0) tới (x1,y1), lấy mỗi 8 ô một điểm dừng. */
+    static java.util.List<int[]> route(int x0, int y0, int x1, int y1) {
+        byte[][] c = GameState.getByteTable("c");
+        int[][] prev = new int[128 * 128][];
+        java.util.ArrayDeque<int[]> q = new java.util.ArrayDeque<>();
+        q.add(new int[] {x0, y0});
+        prev[y0 * 128 + x0] = new int[] {x0, y0};
+        while (!q.isEmpty()) {
+            int[] p = q.poll();
+            if (p[0] == x1 && p[1] == y1) break;
+            for (int[] d : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                int x = p[0] + d[0], y = p[1] + d[1];
+                if (x < 0 || y < 0 || x > 127 || y > 127 || prev[y * 128 + x] != null) continue;
+                if (c[y][x] != 0) continue;             // tránh cả người đang đứng
+                prev[y * 128 + x] = p;
+                q.add(new int[] {x, y});
+            }
+        }
+        java.util.LinkedList<int[]> path = new java.util.LinkedList<>();
+        int[] at = {x1, y1};
+        if (prev[y1 * 128 + x1] == null) return path;
+        while (at != null && (at[0] != x0 || at[1] != y0)) {
+            path.addFirst(at);
+            at = prev[at[1] * 128 + at[0]];
+        }
+        java.util.List<int[]> stops = new java.util.ArrayList<>();
+        for (int i = 7; i < path.size(); i += 8) stops.add(path.get(i));
+        stops.add(path.getLast());
+        return stops;
+    }
+
+    /** Số ô đi được (ô trống) tới được từ (x, y), đếm theo 4 góc 64 x 64. */
+    static int[] reachable(int x0, int y0) {
+        byte[][] c = GameState.getByteTable("c");
+        boolean[][] seen = new boolean[128][128];
+        java.util.ArrayDeque<int[]> q = new java.util.ArrayDeque<>();
+        q.add(new int[] {x0, y0});
+        seen[y0][x0] = true;
+        int[] count = new int[4];
+        while (!q.isEmpty()) {
+            int[] p = q.poll();
+            count[(p[1] >= 64 ? 2 : 0) + (p[0] >= 64 ? 1 : 0)]++;
+            for (int[] d : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                int x = p[0] + d[0], y = p[1] + d[1];
+                if (x < 0 || y < 0 || x > 127 || y > 127 || seen[y][x]) continue;
+                int v = c[y][x];
+                if (v != 0 && v <= 0) continue;          // chỉ ô trống và ô có người
+                seen[y][x] = true;
+                q.add(new int[] {x, y});
+            }
+        }
+        return count;
+    }
+
+    static String mapSummary() {
+        byte[][] tiles = GameState.getByteTable("b");
+        long hash = 7;
+        for (int y = 0; y < 128; y++) for (int x = 0; x < 128; x++) {
+            int t = tiles[y][x] & 255;
+            hash = hash * 31 + (t <= 10 ? 0 : t);
+        }
+        byte[] e = GameState.getBytes("e");
+        StringBuilder b = new StringBuilder();
+        for (int q = 1; q <= 30; q++) {
+            if (e[8566 + q] > 0) b.append(e[8749 + q]).append('@').append(e[8383 + q]).append(',').append(e[8444 + q]).append(' ');
+        }
+        return GameState.getShort("c", 0) + "x" + GameState.getShort("d", 0) + "|" + hash + "|" + b;
+    }
+
+    /** Bản đồ mở rộng: kích thước thật, ghép đúng địa hình gốc, đi xa, xây sát biên, lưu. */
+    static void bigMap_save() {
+        newCustom(5);
+        check("ban do rong 128 x 128 (" + GameState.getShort("c", 0) + " x " + GameState.getShort("d", 0) + ")",
+                GameState.getShort("c", 0) == 128 && GameState.getShort("d", 0) == 128);
+        check("dang choi ban do rong", vn.bolac.host.BigMap.active());
+        int[][] base = sourceTiles(9), lake = sourceTiles(5), pass = sourceTiles(6), home = sourceTiles(4);
+        int d0 = tileDiff(base, 0, 0, 64, 64), d1 = tileDiff(lake, 64, 0, 64, 64),
+                d2 = tileDiff(pass, 0, 64, 64, 64), d3 = tileDiff(home, 64, 64, 64, 64);
+        int carved = vn.bolac.host.BigMap.carved;
+        check("4 goc dung dia hinh goc, chi khac o cac loi di mo qua duong ghep (khac " + d0 + "+" + d1
+                + "+" + d2 + "+" + d3 + " o, mo " + carved + " o, " + vn.bolac.host.BigMap.passes + " loi)",
+                d0 + d1 + d2 + d3 == carved && vn.bolac.host.BigMap.passes == 8);
+        System.out.println("  dat  vat the dat them o 3 goc moi: " + vn.bolac.host.BigMap.thingsPlaced);
+        dumpCells("big-cells");
+        int[] reach = reachable(GameState.getBytes("e")[3], GameState.getBytes("e")[101 + 3]);
+        System.out.println("  dat  o di duoc tu cho dan ta, theo goc: " + Arrays.toString(reach));
+        check("tu cho dan ta di bo toi ca 4 goc (moi goc > 500 o)",
+                reach[0] > 500 && reach[1] > 500 && reach[2] > 500 && reach[3] > 500);
+        if (System.getProperty("tribes.quick") != null) return;
+        short[][] a = GameState.getShortTable("a");
+        for (int i = 1; i <= 4; i++) a[0][i] = 900;
+
+        // camera tới góc dưới phải
+        GameState.setByte("I", 128 - GameState.getByte("O", 21));
+        GameState.setByte("K", 127 - GameState.getByte("P", 14));
+        GameState.setBoolean("A", true);
+        sleep(1200);
+        snap("big-corner");
+        check("camera toi goc duoi phai (" + GameState.getByte("I", 0) + "," + GameState.getByte("K", 0) + ")",
+                GameState.getByte("I", 0) >= 100 && GameState.getByte("K", 0) >= 100);
+
+        // một người đi tới vùng xa (100, 100), qua lối mở ở đường ghép: ra lệnh từng chặng
+        // như người chơi chạm lần lượt (đường đi của game chỉ tránh vật cản gần)
+        byte[] e = GameState.getBytes("e");
+        int who = 3;
+        int[] far = walkable(116, 116);
+        System.out.println("  dat  nguoi " + who + " tu " + e[who] + "," + e[101 + who] + " di toi " + far[0]
+                + "," + far[1]);
+        GameState.setSpeed(20);
+        int legs = 0, replans = 0;
+        // đi vòng xuống góc dưới trái trước (tránh làng địch ở giữa bản đồ nền), rồi sang phải
+        int[] mid = walkable(30, 100);
+        for (int[] goal : new int[][] {mid, far})
+        while (legs < 60 && replans < 8 && Math.abs(e[who] - goal[0]) + Math.abs(e[101 + who] - goal[1]) > 2) {
+            java.util.List<int[]> route = route(e[who], e[101 + who], goal[0], goal[1]);
+            if (route.isEmpty()) break;
+            int[] stop = route.get(0);
+            call("e", new Class<?>[] {int.class, int.class, int.class}, stop[0], stop[1], who);
+            legs++;
+            if (!waitFor(() -> Math.abs(e[who] - stop[0]) + Math.abs(e[101 + who] - stop[1]) <= 1, 10000)) {
+                replans++;                              // bị người khác chắn: tìm đường lại
+                System.out.println("  dat    ket o " + e[who] + "," + e[101 + who] + " -> " + stop[0] + "," + stop[1] + " hd" + e[2828 + who]);
+            }
+        }
+        System.out.println("  dat  " + legs + " chang, " + replans + " lan tim lai duong");
+        GameState.setSpeed(1);
+        System.out.println("  dat  nguoi " + who + " o " + e[who] + "," + e[101 + who] + " (nhip " + ticks() + ")");
+        check("nguoi 3 toi vung xa sat bien " + far[0] + "," + far[1] + " cua ban do rong",
+                Math.abs(e[who] - far[0]) + Math.abs(e[101 + who] - far[1]) <= 2);
+        GameState.setByte("I", Math.max(0, e[who] - 10));
+        GameState.setByte("K", Math.max(0, e[101 + who] - 7));
+        GameState.setBoolean("A", true);
+        sleep(800);
+        snap("big-far");
+        check("mo suong mu ngoai 96 o (" + fogBeyond96() + " o)", fogBeyond96() > 20);
+        for (int i = 0; i < 3 && w() != 0; i++) {
+            Touch.back();
+            sleep(600);
+        }
+
+        // xây sát biên dưới phải
+        int before = buildings();
+        tapWait(15, 104, 800);
+        tapWait(button("ok")[0], button("ok")[1], 800);
+        check("dang dat mong", w() == 3);
+        GameState.setByte("I", 128 - GameState.getByte("O", 21));
+        GameState.setByte("K", 127 - GameState.getByte("P", 14));
+        GameState.setBoolean("A", true);
+        sleep(600);
+        boolean ok = false;
+        int cols = GameState.getByte("O", 21), rows = GameState.getByte("P", 14);
+        for (int r = rows - 3; r > 1 && !ok; r--) {
+            for (int c = cols - 3; c > 1 && !ok; c--) {
+                GameState.setByte("y", c);
+                GameState.setByte("A", r);
+                sleep(130);
+                ok = GameState.getBoolean("r", false);
+            }
+        }
+        int bx = GameState.getByte("I", 0) + GameState.getByte("y", 0), by = GameState.getByte("K", 0) + GameState.getByte("A", 0);
+        check("tim duoc cho xay sat bien (" + bx + "," + by + ")", ok && bx >= 110 && by >= 110);
+        int[] place = button("place_ok");
+        tapWait(place[0], place[1], 1000);
+        check("co them cong trinh o vung bien (" + before + " -> " + buildings() + ")", buildings() == before + 1);
+        snap("big-edge");
+        check("game chay tiep", advancing());
+        String sum = mapSummary();
+        int fog = fogBeyond96();
+        Runtime2d.pause();
+        sleep(800);
+        try {
+            Files.write(new File(save, "big").toPath(), (sum + "#" + fog + "#" + e[who] + "," + e[101 + who]).getBytes("utf-8"));
+        } catch (java.io.IOException ex) {
+            throw new RuntimeException(ex);
+        }
+    }
+
+    /** Tiếp tục ván tùy chỉnh đã lưu: Chơi -> Tùy Chỉnh -> Tiếp Tục. */
+    static void continueCustom() {
+        toTitle();
+        tapWait(213, 88, 900);
+        tapWait(213, 139, 1500);
+        System.out.println("  dat  man sau Tuy Chinh: Q=" + q() + " " + String.join(" | ", vn.bolac.host.Hud.menuLines()));
+        snap("custom-continue");
+        tapWait(213, 119, 4000);
+        for (int i = 0; i < 10 && !playing(); i++) tapWait(213, 120, 500);
+    }
+
+    static void bigMap_load() throws Exception {
+        String[] want = new String(Files.readAllBytes(new File(save, "big").toPath()), "utf-8").split("#");
+        continueCustom();
+        check("vao lai tran", playing());
+        check("tai lai van la ban do rong", vn.bolac.host.BigMap.active());
+        sleep(1000);
+        String sum = mapSummary();
+        check("ban do, cong trinh giong luc luu", sum.equals(want[0]));
+        if (!sum.equals(want[0])) System.out.println("  " + sum + "\n  " + want[0]);
+        byte[] e = GameState.getBytes("e");
+        check("nguoi 3 van o cho cu (" + e[3] + "," + e[101 + 3] + " / " + want[2] + ")",
+                (e[3] + "," + e[101 + 3]).equals(want[2]));
+        check("suong mu ngoai 96 o duoc giu (" + fogBeyond96() + " >= " + want[1] + ")",
+                fogBeyond96() >= Integer.parseInt(want[1]));
+        check("game chay tiep", advancing());
+        snap("big-load");
+    }
+
+    /** Các bản đồ gốc không đổi: kích thước và từng ô giống file gốc. */
+    static void oldMaps() {
+        newCustom(4);                            // "Vùng Đất" thường
+        check("Vung Dat goc van 64 x 64", GameState.getShort("c", 0) == 64 && GameState.getShort("d", 0) == 64);
+        check("khong phai ban do rong", !vn.bolac.host.BigMap.active());
+        check("tung o giong file goc", tileDiff(sourceTiles(9), 0, 0, 64, 64) == 0);
+        byte[][] c = GameState.getByteTable("c");
+        check("vien ban do goc giu nguyen (hang 63 chan)", c[63][10] == -126 && c[10][63] == -126);
+        snap("old-vungdat");
     }
 
     static void build_save() {
