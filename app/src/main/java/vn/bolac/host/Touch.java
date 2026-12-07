@@ -206,6 +206,7 @@ public final class Touch {
     }
 
     private static void add(Step step) {
+        Camera.wake();
         if (Thread.currentThread() == runner) followUps.add(step);
         else steps.add(step);
     }
@@ -266,7 +267,16 @@ public final class Touch {
 
     // ------------------------------------------------------------------ một ngón
 
+    private static volatile long touchedAt;
+
+    /** Người chơi vừa chạm / nhấc tay trong "ms" mili giây qua. */
+    static boolean touchedWithin(long ms) {
+        return System.currentTimeMillis() - touchedAt < ms;
+    }
+
     public static synchronized void down(float fx, float fy) {
+        touchedAt = System.currentTimeMillis();
+        Camera.wake();
         int x = (int) fx, y = (int) fy;
         downX = x;
         downY = y;
@@ -327,6 +337,7 @@ public final class Touch {
 
     public static synchronized void move(float fx, float fy) {
         if (!pressed) return;
+        Camera.wake();
         int x = (int) fx, y = (int) fy;
         if (!dragging) {
             if (Math.abs(x - downX) <= SLOP && Math.abs(y - downY) <= SLOP) return;
@@ -359,6 +370,8 @@ public final class Touch {
     }
 
     public static synchronized void up(float fx, float fy) {
+        touchedAt = System.currentTimeMillis();
+        Camera.wake();
         if (!pressed) return;
         int x = (int) fx, y = (int) fy;
         pressed = false;

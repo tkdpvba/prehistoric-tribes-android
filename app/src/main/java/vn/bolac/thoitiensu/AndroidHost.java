@@ -54,8 +54,7 @@ class AndroidHost implements Host {
 
     @Override
     public synchronized void present(int[] argb, int width, int height) {
-        if (last == null || last.length != argb.length) last = new int[argb.length];
-        System.arraycopy(argb, 0, last, 0, argb.length);
+        last = argb;                                  // chỉ để vẽ lại khi bề mặt tạo lại: dùng luôn mảng của khung hình, không chép
         lastW = width;
         lastH = height;
         redraw();

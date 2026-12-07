@@ -109,6 +109,8 @@ public final class Hud {
         return out.toString();
     }
 
+    private static final boolean NO_HUD = System.getProperty("tribes.nohud") != null;
+
     static void draw(Image screen) {
         ArrayList<Button> list = new ArrayList<Button>();
         int v = GameState.getByte("v", -1);
@@ -118,13 +120,13 @@ public final class Hud {
             return;
         }
         Graphics g = screen.getGraphics();
-        int[] clean = screen.hostPixels().clone();
+        int[] clean = NO_HUD ? screen.hostPixels().clone() : null;   // chép cả khung hình chỉ để so sánh khi kiểm thử
         if (v == 1) {
             inGame(screen, g, list);
         } else {
             menu(screen, g, list);
         }
-        if (System.getProperty("tribes.nohud") != null) {
+        if (NO_HUD) {
             System.arraycopy(clean, 0, screen.hostPixels(), 0, clean.length);
             buttons = list.toArray(new Button[list.size()]);
             return;

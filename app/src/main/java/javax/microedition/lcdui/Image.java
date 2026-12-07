@@ -78,13 +78,13 @@ public class Image {
      * Vùng (xs, ys, w, h) của ảnh gốc, phóng 3x bằng thuật toán Scale3x (AdvMAME3x): vẫn là điểm ảnh
      * vuông, không nhòe, nhưng đường chéo và nét cong bớt răng cưa. Điểm ngoài vùng coi như lặp lại
      * điểm sát mép, nên ô bản đồ nằm cạnh nhau trong tệp ảnh không "ăn màu" của nhau. Kết quả có
-     * 3w x 3h phần tử, mỗi hàng 3w.
+     * 3w x 3h phần tử, mỗi hàng 3w, cộng một phần tử cờ ở cuối (1: ảnh đặc hoàn toàn).
      */
     public int[] hostSmoothed(int xs, int ys, int w, int h) {
         long key = ((long) xs << 48) | ((long) ys << 32) | ((long) w << 16) | h;
         int[] out = smoothed.get(key);
         if (out != null) return out;
-        out = new int[w * 3 * h * 3];
+        out = new int[w * 3 * h * 3 + 1];                 // phần tử cuối: 1 nếu mọi điểm đều đặc (không trong suốt)
         int ow = w * 3;
         for (int y = 0; y < h; y++) {
             int ym = Math.max(0, y - 1), yp = Math.min(h - 1, y + 1);
@@ -112,6 +112,9 @@ public class Image {
                 out[o] = e6; out[o + 1] = e7; out[o + 2] = e8;
             }
         }
+        boolean opaque = true;
+        for (int i = 0; i < out.length - 1 && opaque; i++) opaque = (out[i] >>> 24) == 255;
+        out[out.length - 1] = opaque ? 1 : 0;
         if (smoothed.size() > 6000) smoothed.clear();     // chặn tốn bộ nhớ quá mức
         smoothed.put(key, out);
         return out;

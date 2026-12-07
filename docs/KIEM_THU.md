@@ -25,6 +25,12 @@ Nhóm `features` kiểm tra giới hạn phóng to, bảng xây, nút − + ở 
 - `bigMap_save` / `bigMap_load`: bản đồ rộng 128 × 128, bốn góc đúng địa hình gốc (chỉ khác ở các
   lối mở), đi bộ tới cả bốn góc, một người đi tới (117,115), xây sát biên, lưu rồi mở lại (bản đồ,
   công trình, vị trí, sương mù ngoài 96 ô giữ nguyên).
+- `tapJump`: chạm vào một người dân (ở 100%, đã kéo lệch phần lẻ trong ô) thì khung nhìn đứng yên,
+  không nhảy theo việc game tự cuộn camera. Chạy ở mức khác bằng `-Dtribes.zoom=0.5`.
+- `panCover`: kéo liên tục khi thu nhỏ 50% trên bản đồ rộng, mọi khung hình dùng ảnh ghép phủ hết
+  khung nhìn (không bị đứng hình hay lem mép).
+- `fpsPan` (đo, không nằm trong bộ chạy mặc định): số khung hình/giây khi kéo ở 100%, 200%, 50%,
+  75% và khi chụm/xòe; thêm `-Dtribes.prof=1` để lấy mẫu hàm tốn thời gian.
 - `armsStores`: chọn Kho gần nhất theo đường đi thật (tường chắn, Kho không tới được).
 - `armsSkill`: cận chiến hơn -> chùy xương, ném hơn -> rìu tomahawk, hết loại ưu tiên thì theo thứ
   tự dự phòng của game, bấm lại không trùng, người chơi đổi lệnh giữa đường không bị ghi đè, hết vũ

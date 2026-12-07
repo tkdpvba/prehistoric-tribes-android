@@ -185,7 +185,27 @@ public class Graphics {
     private void blitSmooth(Image src, int xs, int ys, int w, int h, int transform,
                             int dx, int dy, int x0, int y0, int x1, int y1) {
         int[] hi = src.hostSmoothed(xs, ys, w, h);
+        boolean opaque = hi[hi.length - 1] == 1;
         int hw = w * 3, hh = h * 3, stride = dst.w * 3;
+        int[] out = dst.px;
+        if (transform == 0) {                              // trường hợp thường gặp: không lật, không xoay
+            int len = (x1 - x0) * 3;
+            int u0 = x0 * 3 - dx * 3;
+            for (int y = y0 * 3; y < y1 * 3; y++) {
+                int from = (y - dy * 3) * hw + u0, to = y * stride + x0 * 3;
+                if (opaque) {
+                    System.arraycopy(hi, from, out, to, len);
+                    continue;
+                }
+                for (int i = 0; i < len; i++) {
+                    int c = hi[from + i];
+                    int a = c >>> 24;
+                    if (a == 255) out[to + i] = c;
+                    else if (a != 0) out[to + i] = blend(out[to + i], c, a);
+                }
+            }
+            return;
+        }
         for (int y = y0 * 3; y < y1 * 3; y++) {
             int v = y - dy * 3;
             int row = y * stride;
@@ -205,7 +225,7 @@ public class Graphics {
                 int c = hi[sy * hw + sx];
                 int a = c >>> 24;
                 if (a == 0) continue;
-                dst.px[row + x] = a == 255 ? c : blend(dst.px[row + x], c, a);
+                out[row + x] = a == 255 ? c : blend(out[row + x], c, a);
             }
         }
     }
@@ -213,8 +233,14 @@ public class Graphics {
     /** Chép thẳng giữa hai ảnh cùng mật độ. */
     private void copy(Image src, int xs, int ys, int x, int y, int w, int h) {
         int s = dst.s, from = ys * s * src.w * s + xs * s, to = y * s * dst.w * s + x * s;
+        int[] in = src.px, out = dst.px;
         for (int j = 0; j < h * s; j++, from += src.w * s, to += dst.w * s) {
-            for (int i = 0; i < w * s; i++) put(to + i, src.px[from + i]);
+            for (int i = 0; i < w * s; i++) {
+                int c = in[from + i];
+                int a = c >>> 24;
+                if (a == 255) out[to + i] = c;
+                else if (a != 0) out[to + i] = blend(out[to + i], c, a);
+            }
         }
     }
 
@@ -226,9 +252,12 @@ public class Graphics {
 
     private static int blend(int d, int s, int a) {
         int ia = 255 - a;
-        int r = (((s >> 16) & 255) * a + ((d >> 16) & 255) * ia) / 255;
-        int g = (((s >> 8) & 255) * a + ((d >> 8) & 255) * ia) / 255;
-        int b = ((s & 255) * a + (d & 255) * ia) / 255;
+        int r = ((s >> 16) & 255) * a + ((d >> 16) & 255) * ia + 128;
+        int g = ((s >> 8) & 255) * a + ((d >> 8) & 255) * ia + 128;
+        int b = (s & 255) * a + (d & 255) * ia + 128;
+        r = (r + (r >> 8)) >> 8;                           // chia 255 làm tròn, không dùng phép chia
+        g = (g + (g >> 8)) >> 8;
+        b = (b + (b >> 8)) >> 8;
         return 0xFF000000 | (r << 16) | (g << 8) | b;
     }
 

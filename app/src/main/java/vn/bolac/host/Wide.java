@@ -33,6 +33,8 @@ public final class Wide {
     private static volatile boolean valid;
     /** Số lượt vừa dựng (cho kiểm thử). */
     public static volatile int lastPasses;
+    public static volatile long statRenderNs, statBlitNs;
+    public static volatile int statRenders, statBlits, statUncovered;
 
     private Wide() {}
 
@@ -41,10 +43,21 @@ public final class Wide {
 
     /** Thay f.m() trong vòng lặp game: dựng bản đồ như cũ, rồi dựng thêm các lượt khi đang thu nhỏ. */
     public static void m(Canvas game) {
+        boolean wide = Camera.zoom() < 1 && GameState.getByte("v", 0) == 1;
+        // đang kéo / zoom: ảnh ghép dựng sẵn (dư vài ô mỗi phía) còn phủ khung nhìn thì chỉ cần vẽ lại khung hình.
+        // Bộ đệm thật của game không được hiển thị ở mức này nên cũng không cần dựng.
+        boolean moving = wide && Camera.moving();
+        if (moving && valid && covers() && System.currentTimeMillis() - renderedAt < REUSE_MS) {
+            skipped++;
+            return;
+        }
         GameState.call("m");
-        if (Camera.zoom() < 1 && GameState.getByte("v", 0) == 1) {
+        if (wide) {
             try {
-                render(game);
+                long t0 = System.nanoTime();
+                render(game, moving);
+                statRenderNs += System.nanoTime() - t0;
+                statRenders++;
             } catch (Throwable t) {
                 valid = false;
                 t.printStackTrace();
@@ -53,6 +66,8 @@ public final class Wide {
             valid = false;
         }
     }
+
+    public static volatile int skipped;
 
     private static Field staticField(Class<?> owner, Class<?> type) {
         for (Field f : owner.getDeclaredFields()) {
@@ -64,7 +79,25 @@ public final class Wide {
         throw new IllegalStateException("khong thay truong tinh " + type);
     }
 
-    private static void render(Canvas game) throws ReflectiveOperationException {
+    /** Ảnh ghép còn dùng lại được khi người chơi đang kéo (mili giây), kẻo nhân vật đứng hình lâu. */
+    private static final int REUSE_MS = 450;
+    /** Số ô dựng dư mỗi phía khi đang kéo, để kéo tiếp vài khung hình không phải dựng lại. */
+    private static final int OVERSCAN_COLS = 4, OVERSCAN_ROWS = 3;
+    private static volatile long renderedAt;
+    private static volatile int cellNc, cellNr;
+
+    /** Khung nhìn hiện tại nằm trọn trong ảnh ghép đã dựng (hoặc ảnh ghép đã chạm biên bản đồ ở phía đó). */
+    static boolean covers() {
+        if (!valid) return false;
+        int mapW = GameState.getShort("c", 0), mapH = GameState.getShort("d", 0);
+        float x0 = Camera.viewX(), y0 = Camera.viewY();
+        float x1 = x0 + Camera.viewWidthPx(), y1 = y0 + Camera.viewHeightPx();
+        boolean okX = (x0 >= cellC0 * TW || cellC0 == 0) && (x1 <= (cellC0 + cellNc) * TW || cellC0 + cellNc >= mapW);
+        boolean okY = (y0 >= cellR0 * TH || cellR0 == 0) && (y1 <= (cellR0 + cellNr) * TH || cellR0 + cellNr >= mapH - 1);
+        return okX && okY;
+    }
+
+    private static void render(Canvas game, boolean overscan) throws ReflectiveOperationException {
         if (layersField == null) {
             layersField = staticField(game.getClass(), Graphics[].class);
             imagesField = staticField(game.getClass(), Image[].class);
@@ -84,10 +117,17 @@ public final class Wide {
         int viewW = Camera.viewWidthPx(), viewH = Camera.viewHeightPx();
 
         // ảnh ghép phủ các ô bản đồ từ (c0, r0), dư một ô mỗi phía cho phần lẻ
-        int c0 = Math.max(0, (int) Math.floor(viewX / TW));
-        int r0 = Math.max(0, (int) Math.floor(viewY / TH));
-        int c1 = Math.min(mapW, (int) Math.ceil((viewX + viewW) / TW) + 1);
-        int r1 = Math.min(mapH - 1, (int) Math.ceil((viewY + viewH) / TH) + 1);
+        int extraC = 0, extraR = 0;
+        if (overscan) {
+            // dư thêm cho cả lúc đang xòe / chụm: phủ luôn khung nhìn ở mức thu nhỏ hơn một chút
+            float more = Camera.zoom() / Math.max(Camera.MIN_ZOOM, Camera.zoom() * 0.8f) - 1;
+            extraC = OVERSCAN_COLS + (int) Math.ceil(viewW * more / TW);
+            extraR = OVERSCAN_ROWS + (int) Math.ceil(viewH * more / TH);
+        }
+        int c0 = Math.max(0, (int) Math.floor(viewX / TW) - extraC);
+        int r0 = Math.max(0, (int) Math.floor(viewY / TH) - extraR);
+        int c1 = Math.min(mapW, (int) Math.ceil((viewX + viewW) / TW) + 1 + extraC);
+        int r1 = Math.min(mapH - 1, (int) Math.ceil((viewY + viewH) / TH) + 1 + extraR);
         int nc = Math.max(1, c1 - c0), nr = Math.max(1, r1 - r0);
         int need = nc * TW * nr * TH;
         if (pixels.length < need) pixels = new int[need];
@@ -150,6 +190,9 @@ public final class Wide {
         }
         cellC0 = c0;
         cellR0 = r0;
+        cellNc = nc;
+        cellNr = nr;
+        renderedAt = System.currentTimeMillis();
         if (GameState.getBoolean("u", false)) drawSelectionFrame(cursorXAtEnd(), cursorYAtEnd(), c0, r0);
         lastPasses = passes;
         valid = true;
@@ -225,10 +268,43 @@ public final class Wide {
     static boolean blit(int[] out, int dw, int dh, int sx, int sy, int width, int height,
                         int toX, int toY, int skip, float zoom) {
         if (!valid) return false;
+        long t0 = System.nanoTime();
+        if (!covers()) statUncovered++;               // khung hình dùng ảnh ghép chưa phủ hết khung nhìn (chỉ để kiểm thử)
+        try { return blit0(out, dw, dh, sx, sy, width, height, toX, toY, skip, zoom); } finally { statBlitNs += System.nanoTime() - t0; statBlits++; }
+    }
+
+    /** Trung bình hai điểm ARGB (mỗi kênh), không cần tách kênh. */
+    private static int avg(int a, int b) {
+        return (a & b) + (((a ^ b) & 0xFEFEFEFE) >>> 1);
+    }
+
+    private static int[] colFrom = new int[0], colSpan = new int[0];
+    private static final int[] RECIP = new int[65];
+    static {
+        for (int n = 1; n < RECIP.length; n++) RECIP[n] = 65536 / n + 1;
+    }
+
+    static boolean blit0(int[] out, int dw, int dh, int sx, int sy, int width, int height,
+                        int toX, int toY, int skip, float zoom) {
         float viewX = Camera.viewX(), viewY = Camera.viewY();
         float originX = viewX - cellC0 * TW, originY = viewY - cellR0 * TH;
         float inv = 1 / zoom;
         int[] in = pixels;
+        if (colFrom.length < width) {
+            colFrom = new int[width];
+            colSpan = new int[width];
+        }
+        // khoảng điểm nguồn của từng cột: tính một lần cho cả khung
+        for (int x = 0; x < width; x++) {
+            float fx = originX + (sx * S + x) * inv;
+            int x0 = (int) fx, x1 = (int) (fx + inv - 0.001f);
+            if (x0 < 0) x0 = 0;
+            if (x1 >= pixW) x1 = pixW - 1;
+            if (x0 >= pixW) x0 = pixW - 1;
+            if (x1 < x0) x1 = x0;
+            colFrom[x] = x0;
+            colSpan[x] = x1 - x0 + 1;
+        }
         for (int y = skip; y < height; y++) {
             float fy = originY + (sy * S + y) * inv;
             int y0 = (int) fy, y1 = (int) (fy + inv - 0.001f);
@@ -236,26 +312,64 @@ public final class Wide {
             if (y1 >= pixH) y1 = pixH - 1;
             if (y0 >= pixH) y0 = pixH - 1;
             if (y1 < y0) y1 = y0;
+            int rows = y1 - y0 + 1;
             int to = (toY + y) * dw + toX;
+            int base = y0 * pixW;
+            if (rows == 1) {
+                for (int x = 0; x < width; x++) {
+                    int x0 = colFrom[x], n = colSpan[x];
+                    if (n == 1) {
+                        out[to + x] = in[base + x0] | 0xFF000000;
+                    } else {
+                        int r = 0, g = 0, b = 0;
+                        for (int xx = x0; xx < x0 + n; xx++) {
+                            int c = in[base + xx];
+                            r += (c >> 16) & 255;
+                            g += (c >> 8) & 255;
+                            b += c & 255;
+                        }
+                        int k = RECIP[n];
+                        out[to + x] = 0xFF000000 | (((r * k) >> 16) << 16) | (((g * k) >> 16) << 8) | ((b * k) >> 16);
+                    }
+                }
+                continue;
+            }
+            if (rows == 2) {                               // thu nhỏ 50 .. 100%: trung bình hai hàng, mỗi bên bằng phép bit
+                int base2 = base + pixW;
+                for (int x = 0; x < width; x++) {
+                    int x0 = colFrom[x], n = colSpan[x];
+                    if (n == 2) {
+                        int top = avg(in[base + x0], in[base + x0 + 1]), bottom = avg(in[base2 + x0], in[base2 + x0 + 1]);
+                        out[to + x] = avg(top, bottom) | 0xFF000000;
+                    } else if (n == 1) {
+                        out[to + x] = avg(in[base + x0], in[base2 + x0]) | 0xFF000000;
+                    } else {
+                        int r = 0, g = 0, b = 0;
+                        for (int xx = x0; xx < x0 + n; xx++) {
+                            int c = in[base + xx], d = in[base2 + xx];
+                            r += ((c >> 16) & 255) + ((d >> 16) & 255);
+                            g += ((c >> 8) & 255) + ((d >> 8) & 255);
+                            b += (c & 255) + (d & 255);
+                        }
+                        int k = RECIP[n * 2];
+                        out[to + x] = 0xFF000000 | (((r * k) >> 16) << 16) | (((g * k) >> 16) << 8) | ((b * k) >> 16);
+                    }
+                }
+                continue;
+            }
             for (int x = 0; x < width; x++) {
-                float fx = originX + (sx * S + x) * inv;
-                int x0 = (int) fx, x1 = (int) (fx + inv - 0.001f);
-                if (x0 < 0) x0 = 0;
-                if (x1 >= pixW) x1 = pixW - 1;
-                if (x0 >= pixW) x0 = pixW - 1;
-                if (x1 < x0) x1 = x0;
-                int r = 0, g = 0, b = 0, n = 0;
-                for (int yy = y0; yy <= y1; yy++) {
-                    int row = yy * pixW;
-                    for (int xx = x0; xx <= x1; xx++) {
-                        int c = in[row + xx];
+                int x0 = colFrom[x], n = colSpan[x];
+                int r = 0, g = 0, b = 0;
+                for (int row = base; row <= base + (rows - 1) * pixW; row += pixW) {
+                    for (int xx = row + x0; xx < row + x0 + n; xx++) {
+                        int c = in[xx];
                         r += (c >> 16) & 255;
                         g += (c >> 8) & 255;
                         b += c & 255;
-                        n++;
                     }
                 }
-                out[to + x] = 0xFF000000 | ((r / n) << 16) | ((g / n) << 8) | (b / n);
+                int k = RECIP[n * rows];
+                out[to + x] = 0xFF000000 | (((r * k) >> 16) << 16) | (((g * k) >> 16) << 8) | ((b * k) >> 16);
             }
         }
         return true;

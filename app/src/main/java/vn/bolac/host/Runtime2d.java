@@ -29,6 +29,7 @@ public final class Runtime2d {
     private static volatile Throwable lastError;
     /** Số khung hình đã đưa ra màn hình (để đo độ trễ khi kiểm thử). */
     public static volatile int presents;
+    public static volatile long statPaintNs, statAfterNs, statPresentNs;
 
     private Runtime2d() {}
 
@@ -165,11 +166,18 @@ public final class Runtime2d {
         Displayable d = current;
         if (!(d instanceof Canvas)) return;
         Graphics g = screen.getGraphics();
+        long t0 = System.nanoTime();
         ((Canvas) d).hostPaint(g);
+        long t1 = System.nanoTime();
         Text.painted();
         Touch.presented(screen.hostPixels());
         Image view = Layout.afterPaint(screen);
+        long t2 = System.nanoTime();
         host.present(view.hostPixels(), width * view.hostScale(), height * view.hostScale());
+        long t3 = System.nanoTime();
+        statPaintNs += t1 - t0;
+        statAfterNs += t2 - t1;
+        statPresentNs += t3 - t2;
         presents++;
     }
 }

@@ -21,8 +21,13 @@ public final class Camera {
     private static float pendingX, pendingY;      // lượng kéo chưa áp dụng (điểm ảnh thật)
     private static float speedX, speedY;          // đà trượt, điểm ảnh thật mỗi mili giây
     private static long flingTime;
+    /** Khóa riêng cho đầu vào chạm (kéo, chụm, trượt đà): luồng giao diện không bị chặn khi game đang dựng hình giữ khóa Camera. */
+    private static final Object inputLock = new Object();
+    private static final Object wake = new Object();
+    private static boolean woken;
     private static boolean dirty;
     private static volatile int framesDrawn;
+    private static volatile long lastMoveAt;      // lần cuối khung nhìn đổi do kéo / zoom / trượt đà
 
     /** Thu nhỏ tới 50% (thấy gấp đôi bề ngang / bề dọc, xem Wide.java), phóng to tới 200%. */
     public static final float MIN_ZOOM = 0.5f, MAX_ZOOM = 2f;
@@ -61,33 +66,85 @@ public final class Camera {
     }
 
     /** Chụm / xòe hai ngón: nhân mức phóng với "factor", giữ nguyên điểm bản đồ ở (x, y). */
-    static synchronized void pinch(float factor, float x, float y) {
-        wantFactor *= factor;
-        anchorX = x;
-        anchorY = y;
+    static void pinch(float factor, float x, float y) {
+        synchronized (inputLock) {
+            wantFactor *= factor;
+            anchorX = x;
+            anchorY = y;
+            lastMoveAt = System.currentTimeMillis();
+        }
+        wake();
     }
     public static int extraFrames() { return framesDrawn; }
 
+    /** Người chơi vừa kéo / zoom / trượt đà bản đồ (trong 350 ms qua). */
+    static boolean moving() { return System.currentTimeMillis() - lastMoveAt < 350; }
+
     /** Kéo bản đồ: dx, dy là quãng ngón tay đi (điểm logic); bản đồ đi theo ngón. */
-    static synchronized void drag(float dx, float dy) {
-        pendingX -= dx * S / zoom;
-        pendingY -= dy * S / zoom;
+    static void drag(float dx, float dy) {
+        synchronized (inputLock) {
+            pendingX -= dx * S / zoom;
+            pendingY -= dy * S / zoom;
+            lastMoveAt = System.currentTimeMillis();
+        }
+        wake();
     }
 
     /** Thả tay khi đang kéo: trượt thêm theo đà (vận tốc tính bằng điểm logic mỗi mili giây). */
-    static synchronized void fling(float vx, float vy) {
-        speedX = -vx * S / zoom;
-        speedY = -vy * S / zoom;
-        flingTime = System.currentTimeMillis();
+    static void fling(float vx, float vy) {
+        synchronized (inputLock) {
+            speedX = -vx * S / zoom;
+            speedY = -vy * S / zoom;
+            flingTime = System.currentTimeMillis();
+        }
+        wake();
     }
 
-    static synchronized void stop() {
-        speedX = speedY = 0;
+    static void stop() {
+        synchronized (inputLock) {
+            speedX = speedY = 0;
+        }
     }
 
     /** Camera bị game dời (tới cảnh báo, bản đồ nhỏ, tải game) thì bỏ phần lẻ. */
-    private static void sync() {
+    /**
+     * Chạm vào một người dân thì game tự cuộn camera vài ô (để người đó nằm giữa), trong khi người đó đã
+     * ở ngay trên màn hình: bản đồ nhảy một cái. Nếu ô con trỏ vẫn nằm trọn trong khung nhìn thì giữ khung
+     * nhìn như cũ: trả camera game về chỗ cũ và đổi con trỏ sang tọa độ tương ứng. Chỉ làm ở luồng game.
+     * Trả về true nếu camera game đang bị dời kiểu đó (đã giữ khung nhìn, hoặc chờ luồng game xử lý).
+     */
+    private static boolean keepView(int col, int row, boolean gameThread) {
+        if (lastCol < 0 || GameState.getByte("v", 0) != 1 || !Touch.touchedWithin(1500)) return false;
+        int dc = col - lastCol, dr = row - lastRow;
+        if (Math.abs(dc) > 4 || Math.abs(dr) > 4) return false;
+        int cols = GameState.getByte("O", 21), rows = GameState.getByte("P", 14);
+        int gx = col + GameState.getByte("y", 0), gy = row + GameState.getByte("A", 0);
+        if (zoom < 1) {
+            // thu nhỏ: khung nhìn không phụ thuộc camera của game, chỉ cần không kéo khung nhìn theo nó
+            if (gx * TW < wx || (gx + 1) * TW > wx + viewWidth() || gy * TH < wy || (gy + 1) * TH > wy + viewHeight()) return false;
+            lastCol = col;
+            lastRow = row;
+            dirty = true;
+            return true;
+        }
+        int x0 = lastCol * TW + offX, y0 = lastRow * TH + offY;
+        if (gx * TW < x0 || (gx + 1) * TW > x0 + viewWidth() || gy * TH < y0 || (gy + 1) * TH > y0 + viewHeight()) return false;
+        int relX = gx - lastCol, relY = gy - lastRow;
+        if (relX < 0 || relX >= cols || relY < 0 || relY >= rows) return false;
+        if (gameThread) {
+            GameState.setByte("I", lastCol);
+            GameState.setByte("K", lastRow);
+            GameState.setByte("y", relX);
+            GameState.setByte("A", relY);
+            GameState.setBoolean("A", true);               // vẽ lại cả bản đồ ở camera cũ
+            dirty = true;
+        }
+        return true;
+    }
+
+    private static void sync(boolean gameThread) {
         int col = GameState.getByte("I", 0), row = GameState.getByte("K", 0);
+        if ((col != lastCol || row != lastRow) && keepView(col, row, gameThread)) return;
         if (col != lastCol || row != lastRow) {
             // game đặt camera giữa vùng đệm: lấy phần giữa tương ứng với khung đang nhìn
             int cols = GameState.getByte("O", 21), rows = GameState.getByte("P", 14);
@@ -126,6 +183,12 @@ public final class Camera {
      * Trả về true nếu hình cần vẽ lại.
      */
     static synchronized boolean apply() {
+        synchronized (inputLock) {
+            return apply0();
+        }
+    }
+
+    private static boolean apply0() {
         if (GameState.getByte("v", 0) != 1) {
             pendingX = pendingY = speedX = speedY = 0;
             return false;
@@ -141,7 +204,7 @@ public final class Camera {
             speedY *= slow;
             if (Math.abs(speedX) < 0.03f && Math.abs(speedY) < 0.03f) speedX = speedY = 0;
         }
-        sync();
+        sync(true);
         boolean zoomed = false;
         float prevZoom = zoom;
         if (wantFactor != 1) {
@@ -176,6 +239,10 @@ public final class Camera {
             boolean moved = zoomed || nx != wx || ny != wy;
             wx = nx;
             wy = ny;
+            if (moved) {
+                lastMoveAt = System.currentTimeMillis();
+                if (!Wide.covers()) dirty = true;      // chạm mép ảnh ghép: dựng lại ngay, không chờ nhịp game
+            }
             return moved;
         }
         boolean fromWide = prevZoom < 1;
@@ -224,7 +291,7 @@ public final class Camera {
     public static boolean map(Graphics g, Image src, int sx, int sy, int w, int h,
                               int dx, int dy, int anchor) {
         synchronized (Camera.class) {
-            sync();
+            sync(false);
             boolean done = blit(g.hostTarget(), src, sx, sy, w, h, dx, dy);
             // mép giấy rách của hai thanh: vẽ theo màn hình, không theo bản đồ (hết sọc ngang)
             if (GameState.getByte("v", 0) == 1) {
@@ -276,9 +343,27 @@ public final class Camera {
     /** Có thay đổi cần thấy ngay (chạm vừa đổi trạng thái game): vẽ thêm một khung lúc nghỉ. */
     static void redraw() {
         dirty = true;
+        wake();
     }
 
+    /** Có việc mới cho luồng game (chạm, kéo, zoom): đánh thức vòng chờ giữa hai nhịp, khỏi đợi hết bước ngủ. */
+    static void wake() {
+        synchronized (wake) {
+            woken = true;
+            wake.notifyAll();
+        }
+    }
+
+    public static volatile long statOutsideNs, statSleepNs, statExtraNs;
+    private static long leftSleepAt;
+
     public static void sleep(int ms) {
+        long enter = System.nanoTime();
+        if (leftSleepAt != 0) statOutsideNs += enter - leftSleepAt;
+        try { sleep0(ms); } finally { leftSleepAt = System.nanoTime(); statSleepNs += leftSleepAt - enter; }
+    }
+
+    private static void sleep0(int ms) {
         long end = System.currentTimeMillis() + Math.max(0, ms);
         do {
             Touch.poll();
@@ -291,7 +376,11 @@ public final class Camera {
             long left = end - System.currentTimeMillis();
             if (left <= 0) break;
             try {
-                Thread.sleep(Math.min(redraw ? 2 : 8, left));
+                synchronized (wake) {
+                    // có khung hình cần vẽ thì nghỉ ngắn; rảnh thì chờ tối đa 8 ms nhưng dậy ngay khi có chạm / kéo
+                    if (!woken) wake.wait(Math.min(redraw ? 2 : 8, left));
+                    woken = false;
+                }
             } catch (InterruptedException e) {
                 return;
             }
@@ -299,6 +388,11 @@ public final class Camera {
     }
 
     private static void drawExtraFrame() {
+        long t0 = System.nanoTime();
+        try { drawExtraFrame0(); } finally { statExtraNs += System.nanoTime() - t0; }
+    }
+
+    private static void drawExtraFrame0() {
         if (dirty) {
             dirty = false;
             Wide.m((javax.microedition.lcdui.Canvas) Runtime2d.current());   // dựng lại bộ đệm bản đồ và nhân vật
