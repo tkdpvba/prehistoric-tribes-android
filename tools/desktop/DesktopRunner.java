@@ -117,6 +117,14 @@ public class DesktopRunner implements Host {
         }
     }
 
+    /** Khung hình vừa vẽ: {rộng, cao} ở phần tử 0 của mảng trả về thứ hai; null nếu chưa có. */
+    synchronized int[] frame(int[] size) {
+        if (last == null) return null;
+        size[0] = lastW;
+        size[1] = lastH;
+        return last.clone();
+    }
+
     @Override public synchronized void present(int[] argb, int width, int height) {
         last = argb.clone();
         lastW = width;

@@ -29,13 +29,21 @@ public final class Camera {
     private static volatile int framesDrawn;
     private static volatile long lastMoveAt;      // lần cuối khung nhìn đổi do kéo / zoom / trượt đà
 
-    /** Thu nhỏ tới 50% (thấy gấp đôi bề ngang / bề dọc, xem Wide.java), phóng to tới 200%. */
-    public static final float MIN_ZOOM = 0.5f, MAX_ZOOM = 2f;
+    /** Thu nhỏ tới 2/3 (thấy gấp rưỡi bề ngang / bề dọc, xem Wide.java), phóng to tới 200%. */
+    public static final float MIN_ZOOM = 2f / 3, MAX_ZOOM = 2f;
     private static volatile float zoom = 1;
+    private static float rawZoom = 1;     // mức zoom chưa bị hít về 100%: chụm chậm từng chút vẫn thoát được 100%
     private static float wantFactor = 1, anchorX, anchorY;   // lần phóng chưa áp dụng
     private static int[] columnMap = new int[0];
     /** Khi đang thu nhỏ (zoom < 1) góc trên trái của khung nhìn là (wx, wy) trên bản đồ, điểm thật; không gắn với camera của game. */
     private static int wx, wy;
+
+    /**
+     * Chỗ trên màn hình mà hàng đầu của bản đồ được neo vào lúc thanh trên ở cỡ thường (ba 22 - ax 6).
+     * Chọn một người thì thanh trên đổi thành bảng thông tin cao hơn và game vẽ bản đồ từ chỗ thấp hơn,
+     * làm cả bản đồ tụt xuống. Ta giữ nguyên chỗ neo này: bảng chỉ che lên bản đồ, bản đồ đứng yên.
+     */
+    public static final int MAP_TOP = 16;
 
     private Camera() {}
 
@@ -69,6 +77,7 @@ public final class Camera {
     static void pinch(float factor, float x, float y) {
         synchronized (inputLock) {
             wantFactor *= factor;
+            if (factor < 1) Wide.prewarm();           // sắp thu nhỏ: dựng sẵn ảnh ghép từng lượt, tới lúc qua 100% không bị khựng
             anchorX = x;
             anchorY = y;
             lastMoveAt = System.currentTimeMillis();
@@ -142,7 +151,19 @@ public final class Camera {
         return true;
     }
 
+    /**
+     * Số hàng ô bản đồ game vẽ vào bộ đệm tính theo chỗ neo cố định MAP_TOP. Chọn một người thì game coi
+     * bản đồ bắt đầu thấp hơn (bảng thông tin) nên giảm số hàng xuống 12: phần lẻ cuộn bị cắt về 0 và đáy
+     * bản đồ thiếu 10 điểm. Ta giữ số hàng như lúc thường (bảng chỉ che lên bản đồ). Chỉ gọi ở luồng game.
+     */
+    static void keepRows() {
+        if (GameState.getByte("v", 0) != 1) return;
+        int rows = (255 - MAP_TOP - GameState.getInt("aZ", 22)) / 16 + 1;
+        if (GameState.getByte("P", rows) < rows) GameState.setByte("P", rows);
+    }
+
     private static void sync(boolean gameThread) {
+        if (gameThread) keepRows();
         int col = GameState.getByte("I", 0), row = GameState.getByte("K", 0);
         if ((col != lastCol || row != lastRow) && keepView(col, row, gameThread)) return;
         if (col != lastCol || row != lastRow) {
@@ -170,12 +191,19 @@ public final class Camera {
 
     /** Bề rộng, cao của phần bản đồ đang nhìn thấy, tính bằng điểm ảnh thật của vùng đệm. */
     private static int viewWidth() {
-        return Math.round(Runtime2d.width() * S / zoom);
+        return viewWidthAt(zoom);
+    }
+
+    static int viewWidthAt(float z) {
+        return Math.round(Runtime2d.width() * S / z);
+    }
+
+    static int viewHeightAt(float z) {
+        return Math.round((Runtime2d.height() - GameState.getInt("aZ", 22) - MAP_TOP) * S / z);
     }
 
     private static int viewHeight() {
-        int top = GameState.getInt("ba", 22) - GameState.getByte("ax", 0);
-        return Math.round((Runtime2d.height() - GameState.getInt("aZ", 22) - top) * S / zoom);
+        return viewHeightAt(zoom);
     }
 
     /**
@@ -208,11 +236,11 @@ public final class Camera {
         boolean zoomed = false;
         float prevZoom = zoom;
         if (wantFactor != 1) {
-            float next = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, zoom * wantFactor));
-            if (Math.abs(next - 1) < 0.03f) next = 1;
+            rawZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, rawZoom * wantFactor));
+            float next = Math.abs(rawZoom - 1) < 0.03f ? 1 : rawZoom;
             wantFactor = 1;
             if (next != zoom) {
-                int screenTop = GameState.getInt("ba", 22) - GameState.getByte("ax", 0);
+                int screenTop = MAP_TOP;
                 pendingX += anchorX * S * (1 / zoom - 1 / next);
                 pendingY += Math.max(0, anchorY - screenTop) * S * (1 / zoom - 1 / next);
                 zoom = next;
@@ -239,10 +267,7 @@ public final class Camera {
             boolean moved = zoomed || nx != wx || ny != wy;
             wx = nx;
             wy = ny;
-            if (moved) {
-                lastMoveAt = System.currentTimeMillis();
-                if (!Wide.covers()) dirty = true;      // chạm mép ảnh ghép: dựng lại ngay, không chờ nhịp game
-            }
+            if (moved) lastMoveAt = System.currentTimeMillis();
             return moved;
         }
         boolean fromWide = prevZoom < 1;
@@ -292,7 +317,9 @@ public final class Camera {
                               int dx, int dy, int anchor) {
         synchronized (Camera.class) {
             sync(false);
-            boolean done = blit(g.hostTarget(), src, sx, sy, w, h, dx, dy);
+            // bảng thông tin che xuống thấp hơn chỗ neo: lấy phần bản đồ tương ứng để nội dung không dịch chỗ
+            int shift = GameState.getByte("v", 0) == 1 && dy > MAP_TOP ? dy - MAP_TOP : 0;
+            boolean done = blit(g.hostTarget(), src, sx, sy + shift, w, h, dx, dy);
             // mép giấy rách của hai thanh: vẽ theo màn hình, không theo bản đồ (hết sọc ngang)
             if (GameState.getByte("v", 0) == 1) {
                 Sprites.drawEdges(g, g.hostTarget().getWidth(), GameState.getInt("ba", 22),
@@ -370,6 +397,9 @@ public final class Camera {
             Touch.runSteps();                         // chạm được xử lý ngay, không chờ nhịp sau
             Touch.applyDrag();
             boolean redraw = apply() || dirty;
+            if (Runtime2d.current() instanceof javax.microedition.lcdui.Canvas) {
+                Wide.maintain((javax.microedition.lcdui.Canvas) Runtime2d.current());
+            }
             if (redraw && GameState.getByte("v", 0) == 1) {
                 drawExtraFrame();
             }

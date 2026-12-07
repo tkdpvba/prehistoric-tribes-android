@@ -26,10 +26,13 @@ Nhóm `features` kiểm tra giới hạn phóng to, bảng xây, nút − + ở 
   lối mở), đi bộ tới cả bốn góc, một người đi tới (117,115), xây sát biên, lưu rồi mở lại (bản đồ,
   công trình, vị trí, sương mù ngoài 96 ô giữ nguyên).
 - `tapJump`: chạm vào một người dân (ở 100%, đã kéo lệch phần lẻ trong ô) thì khung nhìn đứng yên,
-  không nhảy theo việc game tự cuộn camera. Chạy ở mức khác bằng `-Dtribes.zoom=0.5`.
-- `panCover`: kéo liên tục khi thu nhỏ 50% trên bản đồ rộng, mọi khung hình dùng ảnh ghép phủ hết
+  không nhảy theo việc game tự cuộn camera. Chạy ở mức khác bằng `-Dtribes.zoom=0.67`.
+- `selectStill`: chọn một người dân ở 100%, 200% và 80% thì bản đồ trên màn hình không dịch chỗ (so điểm
+  ảnh trước / sau).
+- `zoomHitch` (đo): khung hình dài nhất khi chụm / xòe qua mức 100%.
+- `panCover`: kéo liên tục khi thu nhỏ tối đa (2/3, thấy gấp rưỡi) trên bản đồ rộng, mọi khung hình dùng ảnh ghép phủ hết
   khung nhìn (không bị đứng hình hay lem mép).
-- `fpsPan` (đo, không nằm trong bộ chạy mặc định): số khung hình/giây khi kéo ở 100%, 200%, 50%,
+- `fpsPan` (đo, không nằm trong bộ chạy mặc định): số khung hình/giây khi kéo ở 100%, 200%, 67%,
   75% và khi chụm/xòe; thêm `-Dtribes.prof=1` để lấy mẫu hàm tốn thời gian.
 - `armsStores`: chọn Kho gần nhất theo đường đi thật (tường chắn, Kho không tới được).
 - `armsSkill`: cận chiến hơn -> chùy xương, ném hơn -> rìu tomahawk, hết loại ưu tiên thì theo thứ

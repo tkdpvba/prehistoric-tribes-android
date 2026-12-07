@@ -26,48 +26,129 @@ public final class Wide {
     static final int TW = 22 * S, TH = 16 * S;
     private static final int MARGIN = 3;
 
+    /** Ảnh ghép còn dùng lại được khi người chơi đang kéo (mili giây), kẻo nhân vật đứng hình lâu. */
+    private static final int REUSE_MS = 450;
+    /** Số ô dựng dư mỗi phía khi đang kéo, để kéo tiếp vài khung hình không phải dựng lại. */
+    private static final int OVERSCAN_COLS = 6, OVERSCAN_ROWS = 4;
+    /** Mức thu nhỏ giả định khi dựng sẵn từ lúc còn ở 100% trở lên. */
+    private static final float PREWARM_ZOOM = 0.8f;
+    /** Chụm lại khi đang phóng tới mức này thì bắt đầu dựng sẵn ảnh ghép. */
+    private static final float PREWARM_BELOW = 1.4f;
+
     private static Field layersField, imagesField;
     private static Image[] scratch = new Image[2];
-    private static int[] pixels = new int[0];
-    private static int pixW, pixH, cellC0, cellR0;
-    private static volatile boolean valid;
-    /** Số lượt vừa dựng (cho kiểm thử). */
+
+    /** Ảnh ghép các lượt dựng: phủ các ô bản đồ [c0, c0 + nc) x [r0, r0 + nr). */
+    private static final class Mosaic {
+        int[] px = new int[0];
+        int w, h, c0, r0, nc, nr;
+        long builtAt;
+    }
+
+    /** Ba ảnh luân phiên: đang hiển thị, vừa hiển thị xong (luồng vẽ có thể còn đọc) và ảnh để dựng tiếp. */
+    private static final Mosaic[] pool = {new Mosaic(), new Mosaic(), new Mosaic()};
+    private static volatile Mosaic shown;
+    private static Mosaic previous;
+
+    /** Một lần dựng đang làm dở: mỗi lượt một vị trí camera của game, làm lần lượt qua nhiều khung hình. */
+    private static final class Build {
+        Mosaic target;
+        int[] gcs, grs;
+        int next;
+        int passesDone;
+    }
+    private static Build build;
+    private static float planX, planY;     // vị trí khung nhìn lúc lập kế hoạch lần trước (để biết đang kéo về đâu)
+    private static volatile long prewarmUntil;
+
+    /** Số lượt của lần dựng vừa xong (cho kiểm thử). */
     public static volatile int lastPasses;
     public static volatile long statRenderNs, statBlitNs;
-    public static volatile int statRenders, statBlits, statUncovered;
+    public static volatile int statRenders, statBlits, statUncovered, statSkipped;
 
     private Wide() {}
 
-    /** Ảnh ghép có hợp lệ cho khung hình hiện tại không. */
-    static boolean valid() { return valid; }
+    /** Có ảnh ghép dùng được cho khung hình hiện tại không. */
+    static boolean valid() { return shown != null; }
+
+    static boolean building() { return build != null; }
+
+    /** Người chơi đang chụm lại gần mức 100%: dựng sẵn ảnh ghép để lúc qua 100% không phải chờ. */
+    static void prewarm() {
+        if (Camera.zoom() < PREWARM_BELOW) prewarmUntil = System.currentTimeMillis() + 1500;
+    }
+
+    private static boolean prewarming() { return System.currentTimeMillis() < prewarmUntil; }
 
     /** Thay f.m() trong vòng lặp game: dựng bản đồ như cũ, rồi dựng thêm các lượt khi đang thu nhỏ. */
     public static void m(Canvas game) {
+        Camera.keepRows();
         boolean wide = Camera.zoom() < 1 && GameState.getByte("v", 0) == 1;
-        // đang kéo / zoom: ảnh ghép dựng sẵn (dư vài ô mỗi phía) còn phủ khung nhìn thì chỉ cần vẽ lại khung hình.
+        if (!wide) {
+            if (!prewarming()) {
+                shown = null;
+                build = null;
+            }
+            GameState.call("m");
+            return;
+        }
+        // đang kéo / zoom: ảnh ghép đã có thì chỉ vẽ lại khung hình; maintain() làm tươi nó từng lượt một.
         // Bộ đệm thật của game không được hiển thị ở mức này nên cũng không cần dựng.
-        boolean moving = wide && Camera.moving();
-        if (moving && valid && covers() && System.currentTimeMillis() - renderedAt < REUSE_MS) {
-            skipped++;
+        if (Camera.moving() && shown != null) {
+            statSkipped++;
             return;
         }
         GameState.call("m");
-        if (wide) {
-            try {
-                long t0 = System.nanoTime();
-                render(game, moving);
-                statRenderNs += System.nanoTime() - t0;
-                statRenders++;
-            } catch (Throwable t) {
-                valid = false;
-                t.printStackTrace();
-            }
-        } else {
-            valid = false;
+        try {
+            long t0 = System.nanoTime();
+            if (build == null) plan(game, false, 0);
+            while (build != null) runPass(game);
+            statRenderNs += System.nanoTime() - t0;
+            statRenders++;
+        } catch (Throwable t) {
+            shown = null;
+            build = null;
+            t.printStackTrace();
         }
     }
 
-    public static volatile int skipped;
+    /**
+     * Gọi ở luồng game mỗi vòng chờ giữa hai nhịp: làm tươi ảnh ghép khi đang kéo (một lượt mỗi vòng, giữa
+     * hai khung hình, nên không có khung nào bị chặn lâu) và dựng sẵn khi sắp thu nhỏ.
+     */
+    static void maintain(Canvas game) {
+        if (game == null || GameState.getByte("v", 0) != 1) return;
+        boolean wide = Camera.zoom() < 1;
+        if (!wide && !prewarming()) return;
+        try {
+            if (build == null) {
+                Mosaic cur = shown;
+                long age = System.currentTimeMillis() - (cur == null ? 0 : cur.builtAt);
+                if (wide) {
+                    if (!Camera.moving() && cur != null) return;           // nhịp game sẽ dựng lại
+                    if (cur != null && covers(cur, 2, 0) && age < REUSE_MS) return;
+                    plan(game, true, 0);
+                } else {
+                    if (cur != null && covers(cur, 1, PREWARM_ZOOM) && age < REUSE_MS) return;
+                    plan(game, true, PREWARM_ZOOM);
+                }
+            }
+            if (build == null) return;
+            Mosaic cur = shown;
+            if (cur == null || !covers(cur, 0, wide ? 0 : PREWARM_ZOOM)) {
+                if (wide) {
+                    // ảnh đang hiển thị không phủ hết khung nhìn (kéo quá nhanh): dựng nốt ngay, đừng để lộ vùng đen
+                    while (build != null) runPass(game);
+                    return;
+                }
+            }
+            runPass(game);
+        } catch (Throwable t) {
+            shown = null;
+            build = null;
+            t.printStackTrace();
+        }
+    }
 
     private static Field staticField(Class<?> owner, Class<?> type) {
         for (Field f : owner.getDeclaredFields()) {
@@ -79,25 +160,93 @@ public final class Wide {
         throw new IllegalStateException("khong thay truong tinh " + type);
     }
 
-    /** Ảnh ghép còn dùng lại được khi người chơi đang kéo (mili giây), kẻo nhân vật đứng hình lâu. */
-    private static final int REUSE_MS = 450;
-    /** Số ô dựng dư mỗi phía khi đang kéo, để kéo tiếp vài khung hình không phải dựng lại. */
-    private static final int OVERSCAN_COLS = 4, OVERSCAN_ROWS = 3;
-    private static volatile long renderedAt;
-    private static volatile int cellNc, cellNr;
-
-    /** Khung nhìn hiện tại nằm trọn trong ảnh ghép đã dựng (hoặc ảnh ghép đã chạm biên bản đồ ở phía đó). */
-    static boolean covers() {
-        if (!valid) return false;
+    /** Ảnh ghép "m" phủ trọn khung nhìn (nới "margin" ô mỗi phía, trừ phía đã chạm biên bản đồ). */
+    private static boolean covers(Mosaic m, int margin, float assumedZoom) {
         int mapW = GameState.getShort("c", 0), mapH = GameState.getShort("d", 0);
         float x0 = Camera.viewX(), y0 = Camera.viewY();
-        float x1 = x0 + Camera.viewWidthPx(), y1 = y0 + Camera.viewHeightPx();
-        boolean okX = (x0 >= cellC0 * TW || cellC0 == 0) && (x1 <= (cellC0 + cellNc) * TW || cellC0 + cellNc >= mapW);
-        boolean okY = (y0 >= cellR0 * TH || cellR0 == 0) && (y1 <= (cellR0 + cellNr) * TH || cellR0 + cellNr >= mapH - 1);
+        float x1 = x0 + (assumedZoom > 0 ? Camera.viewWidthAt(assumedZoom) : Camera.viewWidthPx());
+        float y1 = y0 + (assumedZoom > 0 ? Camera.viewHeightAt(assumedZoom) : Camera.viewHeightPx());
+        int mx = margin * TW, my = margin * TH;
+        boolean okX = (x0 >= m.c0 * TW + mx || m.c0 == 0) && (x1 <= (m.c0 + m.nc) * TW - mx || m.c0 + m.nc >= mapW);
+        boolean okY = (y0 >= m.r0 * TH + my || m.r0 == 0) && (y1 <= (m.r0 + m.nr) * TH - my || m.r0 + m.nr >= mapH - 1);
         return okX && okY;
     }
 
-    private static void render(Canvas game, boolean overscan) throws ReflectiveOperationException {
+    /** Ảnh ghép hiện tại phủ trọn khung nhìn thật (cho kiểm thử). */
+    static boolean covers() {
+        Mosaic cur = shown;
+        return cur != null && covers(cur, 0, 0);
+    }
+
+    /** Lập kế hoạch một lần dựng mới (bỏ lần đang làm dở nếu có). */
+    private static void plan(Canvas game, boolean overscan, float assumedZoom) {
+        int cols = GameState.getByte("O", 21), rows = GameState.getByte("P", 14);
+        int mapW = GameState.getShort("c", 0), mapH = GameState.getShort("d", 0);
+        build = null;
+        if (mapW <= 0 || mapH <= 0 || cols <= 2 * MARGIN) return;
+        float viewX = Camera.viewX(), viewY = Camera.viewY();
+        int viewW = assumedZoom > 0 ? Camera.viewWidthAt(assumedZoom) : Camera.viewWidthPx();
+        int viewH = assumedZoom > 0 ? Camera.viewHeightAt(assumedZoom) : Camera.viewHeightPx();
+        int lowC = 0, highC = 0, lowR = 0, highR = 0;
+        if (overscan) {
+            // dư thêm cho cả lúc đang xòe / chụm: phủ luôn khung nhìn ở mức thu nhỏ hơn một chút
+            float more = Camera.zoom() / Math.max(Camera.MIN_ZOOM, Camera.zoom() * 0.8f) - 1;
+            int ec = OVERSCAN_COLS + (int) Math.ceil(viewW * more / TW);
+            int er = OVERSCAN_ROWS + (int) Math.ceil(viewH * more / TH);
+            lowC = highC = ec;
+            lowR = highR = er;
+            // đang kéo về hướng nào thì dựng dư nhiều về hướng đó, ít ở phía sau
+            float vx = viewX - planX, vy = viewY - planY;
+            if (vx > TW) { highC = ec * 2; lowC = 2; } else if (vx < -TW) { lowC = ec * 2; highC = 2; }
+            if (vy > TH) { highR = er * 2; lowR = 2; } else if (vy < -TH) { lowR = er * 2; highR = 2; }
+        }
+        planX = viewX;
+        planY = viewY;
+        // ảnh ghép phủ các ô bản đồ từ (c0, r0), dư một ô mỗi phía cho phần lẻ
+        int c0 = Math.max(0, (int) Math.floor(viewX / TW) - lowC);
+        int r0 = Math.max(0, (int) Math.floor(viewY / TH) - lowR);
+        int c1 = Math.min(mapW, (int) Math.ceil((viewX + viewW) / TW) + 1 + highC);
+        int r1 = Math.min(mapH - 1, (int) Math.ceil((viewY + viewH) / TH) + 1 + highR);
+        int nc = Math.max(1, c1 - c0), nr = Math.max(1, r1 - r0);
+
+        Mosaic target = null;
+        for (Mosaic m : pool) {
+            if (m != shown && m != previous) { target = m; break; }
+        }
+        int need = nc * TW * nr * TH;
+        if (target.px.length < need) target.px = new int[need];
+        target.w = nc * TW;
+        target.h = nr * TH;
+        target.c0 = c0;
+        target.r0 = r0;
+        target.nc = nc;
+        target.nr = nr;
+        Arrays.fill(target.px, 0, need, 0xFF000000);
+
+        int stepC = cols - 2 * MARGIN, stepR = rows;
+        int count = 0;
+        for (int gr = r0; gr < r1; gr += stepR) {
+            for (int gc = c0; gc < c1; gc += stepC) count++;
+        }
+        Build b = new Build();
+        b.target = target;
+        b.gcs = new int[count];
+        b.grs = new int[count];
+        int at = 0;
+        for (int gr = r0; gr < r1; gr += stepR) {
+            for (int gc = c0; gc < c1; gc += stepC) {
+                b.gcs[at] = gc;
+                b.grs[at] = gr;
+                at++;
+            }
+        }
+        build = b;
+    }
+
+    /** Dựng một lượt của lần dựng đang làm dở; lượt cuối xong thì đưa ảnh mới ra hiển thị. */
+    private static void runPass(Canvas game) throws ReflectiveOperationException {
+        Build b = build;
+        if (b == null) return;
         if (layersField == null) {
             layersField = staticField(game.getClass(), Graphics[].class);
             imagesField = staticField(game.getClass(), Image[].class);
@@ -105,125 +254,101 @@ public final class Wide {
         Graphics[] layers = (Graphics[]) layersField.get(null);
         Image[] images = (Image[]) imagesField.get(null);
         short[] index = GameState.getWords("c");
-        if (layers == null || images == null || index == null) return;
+        if (layers == null || images == null || index == null) {
+            build = null;
+            return;
+        }
         int n0 = index[0], n1 = index[1];
         Image real = images[n1];
         int bufW = real.getWidth(), bufH = real.getHeight();
-
-        int cols = GameState.getByte("O", 21), rows = GameState.getByte("P", 14);
-        int mapW = GameState.getShort("c", 0), mapH = GameState.getShort("d", 0);
-        if (mapW <= 0 || mapH <= 0 || cols <= 2 * MARGIN) return;
-        float viewX = Camera.viewX(), viewY = Camera.viewY();
-        int viewW = Camera.viewWidthPx(), viewH = Camera.viewHeightPx();
-
-        // ảnh ghép phủ các ô bản đồ từ (c0, r0), dư một ô mỗi phía cho phần lẻ
-        int extraC = 0, extraR = 0;
-        if (overscan) {
-            // dư thêm cho cả lúc đang xòe / chụm: phủ luôn khung nhìn ở mức thu nhỏ hơn một chút
-            float more = Camera.zoom() / Math.max(Camera.MIN_ZOOM, Camera.zoom() * 0.8f) - 1;
-            extraC = OVERSCAN_COLS + (int) Math.ceil(viewW * more / TW);
-            extraR = OVERSCAN_ROWS + (int) Math.ceil(viewH * more / TH);
-        }
-        int c0 = Math.max(0, (int) Math.floor(viewX / TW) - extraC);
-        int r0 = Math.max(0, (int) Math.floor(viewY / TH) - extraR);
-        int c1 = Math.min(mapW, (int) Math.ceil((viewX + viewW) / TW) + 1 + extraC);
-        int r1 = Math.min(mapH - 1, (int) Math.ceil((viewY + viewH) / TH) + 1 + extraR);
-        int nc = Math.max(1, c1 - c0), nr = Math.max(1, r1 - r0);
-        int need = nc * TW * nr * TH;
-        if (pixels.length < need) pixels = new int[need];
-        pixW = nc * TW;
-        pixH = nr * TH;
-        Arrays.fill(pixels, 0, need, 0xFF000000);
-
         for (int i = 0; i < 2; i++) {
             if (scratch[i] == null || scratch[i].getWidth() != bufW || scratch[i].getHeight() != bufH) {
                 scratch[i] = Image.createImage(bufW, bufH);
             }
         }
-        Graphics saved0 = layers[n0], saved1 = layers[n1];
+        int cols = GameState.getByte("O", 21), rows = GameState.getByte("P", 14);
+        int mapW = GameState.getShort("c", 0), mapH = GameState.getShort("d", 0);
         int stepC = cols - 2 * MARGIN, stepR = rows;
         int maxCol = Math.max(0, mapW - cols), maxRow = Math.max(0, mapH - 1 - rows);
-        int passes = 0;
+        Mosaic t = b.target;
+        int c1 = Math.min(mapW, t.c0 + t.nc), r1 = Math.min(mapH - 1, t.r0 + t.nr);
+        int gc = b.gcs[b.next], gr = b.grs[b.next];
         long started = System.nanoTime();
         // giữ khóa Camera: Touch (luồng khác) dời camera game bằng Camera.moveGame, không được xen vào giữa
         synchronized (Camera.class) {
-        Snapshot snapshot = new Snapshot(game);
-        // ô con trỏ trên toàn bản đồ: khung chọn, mũi tên đích, bóng công trình đều vẽ theo con trỏ
-        int cursorX = GameState.getByte("I", 0) + GameState.getByte("y", 0);
-        int cursorY = GameState.getByte("K", 0) + GameState.getByte("A", 0);
-        int savedY = GameState.getByte("y", 0), savedA = GameState.getByte("A", 0);
-        try {
-            layers[n0] = scratch[0].getGraphics();
-            layers[n1] = scratch[1].getGraphics();
-            for (int gr = r0; gr < r1; gr += stepR) {
+            Graphics saved0 = layers[n0], saved1 = layers[n1];
+            Snapshot snapshot = new Snapshot(game);
+            // ô con trỏ trên toàn bản đồ: khung chọn, mũi tên đích, bóng công trình đều vẽ theo con trỏ
+            int cursorX = GameState.getByte("I", 0) + GameState.getByte("y", 0);
+            int cursorY = GameState.getByte("K", 0) + GameState.getByte("A", 0);
+            int savedY = GameState.getByte("y", 0), savedA = GameState.getByte("A", 0);
+            try {
+                layers[n0] = scratch[0].getGraphics();
+                layers[n1] = scratch[1].getGraphics();
                 int k = clamp(gr, 0, maxRow);
-                for (int gc = c0; gc < c1; gc += stepC) {
-                    int i = clamp(gc - MARGIN, 0, maxCol);
-                    GameState.setByte("I", i);
-                    GameState.setByte("K", k);
-                    GameState.setByte("N", n1);
-                    GameState.setBoolean("A", true);
-                    GameState.setInt("ad", 0);
-                    GameState.setInt("ae", 0);
-                    // con trỏ tính theo vùng của lượt này (có thể ngoài 0..20 / 0..13: vẽ bị cắt ở mép ảnh nháp)
-                    int cy = cursorX - i, ca = cursorY - k;
-                    GameState.setByte("y", clamp(cy, -100, 100));
-                    GameState.setByte("A", clamp(ca, -100, 100));
-                    GameState.call("n");
-                    GameState.call("w");                  // khung quét chọn, khung công trình dưới con trỏ
-                    GameState.call("u");
-                    callCursor(game, clamp(cy, -100, 100) * 22, clamp(ca, -100, 100) * 16);   // mũi tên đích, bóng công trình
-                    passes++;
-                    int fromC = Math.max(gc, i), toC = Math.min(Math.min(gc + stepC, i + cols), c1);
-                    int fromR = Math.max(gr, k), toR = Math.min(Math.min(gr + stepR, k + rows), r1);
-                    copy(scratch[1], i, k, fromC, toC, fromR, toR, c0, r0, bufW * S);
-                    snapshot.restore();      // c() tắt cờ hiệu ứng đích khi hết hình: lượt sau phải thấy lại
-                }
+                int i = clamp(gc - MARGIN, 0, maxCol);
+                GameState.setByte("I", i);
+                GameState.setByte("K", k);
+                GameState.setByte("N", n1);
+                GameState.setBoolean("A", true);
+                GameState.setInt("ad", 0);
+                GameState.setInt("ae", 0);
+                // con trỏ tính theo vùng của lượt này (có thể ngoài 0..20 / 0..13: vẽ bị cắt ở mép ảnh nháp)
+                int cy = cursorX - i, ca = cursorY - k;
+                GameState.setByte("y", clamp(cy, -100, 100));
+                GameState.setByte("A", clamp(ca, -100, 100));
+                GameState.call("n");
+                GameState.call("w");                      // khung quét chọn, khung công trình dưới con trỏ
+                GameState.call("u");
+                callCursor(game, clamp(cy, -100, 100) * 22, clamp(ca, -100, 100) * 16);   // mũi tên đích, bóng công trình
+                int fromC = Math.max(gc, i), toC = Math.min(Math.min(gc + stepC, i + cols), c1);
+                int fromR = Math.max(gr, k), toR = Math.min(Math.min(gr + stepR, k + rows), r1);
+                copy(t, scratch[1], i, k, fromC, toC, fromR, toR, bufW * S);
+            } finally {
+                layers[n0] = saved0;
+                layers[n1] = saved1;
+                GameState.setByte("y", savedY);
+                GameState.setByte("A", savedA);
+                snapshot.restore();                      // c() tắt cờ hiệu ứng đích khi hết hình: lượt sau phải thấy lại
             }
-        } finally {
-            layers[n0] = saved0;
-            layers[n1] = saved1;
-            GameState.setByte("y", savedY);
-            GameState.setByte("A", savedA);
-            snapshot.restore();
         }
+        b.passesDone++;
+        b.next++;
+        if (b.next < b.gcs.length) return;
+        // lượt cuối: khung quét chọn, rồi đưa ảnh mới ra hiển thị
+        if (GameState.getBoolean("u", false)) {
+            drawSelectionFrame(t, GameState.getByte("I", 0) + GameState.getByte("y", 0), GameState.getByte("K", 0) + GameState.getByte("A", 0));
         }
-        cellC0 = c0;
-        cellR0 = r0;
-        cellNc = nc;
-        cellNr = nr;
-        renderedAt = System.currentTimeMillis();
-        if (GameState.getBoolean("u", false)) drawSelectionFrame(cursorXAtEnd(), cursorYAtEnd(), c0, r0);
-        lastPasses = passes;
-        valid = true;
+        t.builtAt = System.currentTimeMillis();
+        previous = shown;
+        shown = t;
+        lastPasses = b.passesDone;
+        build = null;
     }
-
-    private static int cursorXAtEnd() { return GameState.getByte("I", 0) + GameState.getByte("y", 0); }
-    private static int cursorYAtEnd() { return GameState.getByte("K", 0) + GameState.getByte("A", 0); }
 
     /**
      * Khung quét chọn: game vẽ nó dày 1 điểm, thu nhỏ xuống thì mờ mất. Vẽ lại đè lên ảnh ghép với bề dày
      * đủ để sau khi thu nhỏ vẫn còn khoảng 3 điểm màn hình.
      */
-    private static void drawSelectionFrame(int cx, int cy, int c0, int r0) {
+    private static void drawSelectionFrame(Mosaic m, int cx, int cy) {
         int g = GameState.getInt("G", -1), h = GameState.getInt("H", -1);
         if (g < 0 || h < 0) return;
-        int left = Math.min(g, cx) * TW - c0 * TW, right = (Math.max(g, cx) + 1) * TW - c0 * TW;
-        int top = Math.min(h, cy) * TH - r0 * TH, bottom = (Math.max(h, cy) + 1) * TH - r0 * TH;
+        int left = Math.min(g, cx) * TW - m.c0 * TW, right = (Math.max(g, cx) + 1) * TW - m.c0 * TW;
+        int top = Math.min(h, cy) * TH - m.r0 * TH, bottom = (Math.max(h, cy) + 1) * TH - m.r0 * TH;
         int t = Math.max(S, Math.round(3 / Math.max(0.1f, Camera.zoom())));
         int color = 0xFF10DD64;
-        fillRect(left - t / 2, top - t / 2, right + t / 2, top + t - t / 2, color);
-        fillRect(left - t / 2, bottom - t / 2, right + t / 2, bottom + t - t / 2, color);
-        fillRect(left - t / 2, top - t / 2, left + t - t / 2, bottom + t / 2, color);
-        fillRect(right - t / 2, top - t / 2, right + t - t / 2, bottom + t / 2, color);
+        fillRect(m, left - t / 2, top - t / 2, right + t / 2, top + t - t / 2, color);
+        fillRect(m, left - t / 2, bottom - t / 2, right + t / 2, bottom + t - t / 2, color);
+        fillRect(m, left - t / 2, top - t / 2, left + t - t / 2, bottom + t / 2, color);
+        fillRect(m, right - t / 2, top - t / 2, right + t - t / 2, bottom + t / 2, color);
     }
 
-    private static void fillRect(int x0, int y0, int x1, int y1, int color) {
-        x0 = clamp(x0, 0, pixW);
-        x1 = clamp(x1, 0, pixW);
-        y0 = clamp(y0, 0, pixH);
-        y1 = clamp(y1, 0, pixH);
-        for (int y = y0; y < y1; y++) Arrays.fill(pixels, y * pixW + x0, y * pixW + x1, color);
+    private static void fillRect(Mosaic m, int x0, int y0, int x1, int y1, int color) {
+        x0 = clamp(x0, 0, m.w);
+        x1 = clamp(x1, 0, m.w);
+        y0 = clamp(y0, 0, m.h);
+        y1 = clamp(y1, 0, m.h);
+        for (int y = y0; y < y1; y++) Arrays.fill(m.px, y * m.w + x0, y * m.w + x1, color);
     }
 
     private static java.lang.reflect.Method cursorMethod;
@@ -242,16 +367,16 @@ public final class Wide {
     }
 
     /** Chép các ô toàn cục [fromC, toC) x [fromR, toR) của một lượt vào ảnh ghép. */
-    private static void copy(Image pass, int winC, int winR, int fromC, int toC, int fromR, int toR,
-                             int c0, int r0, int passStride) {
+    private static void copy(Mosaic m, Image pass, int winC, int winR, int fromC, int toC, int fromR, int toR,
+                             int passStride) {
         if (toC <= fromC || toR <= fromR) return;
         int[] src = pass.hostPixels();
         int run = (toC - fromC) * TW;
         for (int gr = fromR; gr < toR; gr++) {
             for (int line = 0; line < TH; line++) {
                 int from = ((gr - winR) * TH + line) * passStride + (fromC - winC) * TW;
-                int to = ((gr - r0) * TH + line) * pixW + (fromC - c0) * TW;
-                System.arraycopy(src, from, pixels, to, run);
+                int to = ((gr - m.r0) * TH + line) * m.w + (fromC - m.c0) * TW;
+                System.arraycopy(src, from, m.px, to, run);
             }
         }
     }
@@ -267,10 +392,11 @@ public final class Wide {
      */
     static boolean blit(int[] out, int dw, int dh, int sx, int sy, int width, int height,
                         int toX, int toY, int skip, float zoom) {
-        if (!valid) return false;
+        Mosaic m = shown;
+        if (m == null) return false;
         long t0 = System.nanoTime();
-        if (!covers()) statUncovered++;               // khung hình dùng ảnh ghép chưa phủ hết khung nhìn (chỉ để kiểm thử)
-        try { return blit0(out, dw, dh, sx, sy, width, height, toX, toY, skip, zoom); } finally { statBlitNs += System.nanoTime() - t0; statBlits++; }
+        if (!covers(m, 0, 0)) statUncovered++;           // khung hình dùng ảnh ghép chưa phủ hết khung nhìn (chỉ để kiểm thử)
+        try { return blit0(m, out, dw, dh, sx, sy, width, height, toX, toY, skip, zoom); } finally { statBlitNs += System.nanoTime() - t0; statBlits++; }
     }
 
     /** Trung bình hai điểm ARGB (mỗi kênh), không cần tách kênh. */
@@ -284,12 +410,13 @@ public final class Wide {
         for (int n = 1; n < RECIP.length; n++) RECIP[n] = 65536 / n + 1;
     }
 
-    static boolean blit0(int[] out, int dw, int dh, int sx, int sy, int width, int height,
+    static boolean blit0(Mosaic m, int[] out, int dw, int dh, int sx, int sy, int width, int height,
                         int toX, int toY, int skip, float zoom) {
         float viewX = Camera.viewX(), viewY = Camera.viewY();
-        float originX = viewX - cellC0 * TW, originY = viewY - cellR0 * TH;
+        float originX = viewX - m.c0 * TW, originY = viewY - m.r0 * TH;
         float inv = 1 / zoom;
-        int[] in = pixels;
+        int[] in = m.px;
+        int pixW = m.w, pixH = m.h;
         if (colFrom.length < width) {
             colFrom = new int[width];
             colSpan = new int[width];
@@ -375,53 +502,71 @@ public final class Wide {
         return true;
     }
 
-    /** Chụp mọi biến số của game để trả lại sau khi dựng các lượt phụ. */
+    /** Chụp mọi biến số của game để trả lại sau khi dựng một lượt phụ. */
     private static final class Snapshot {
+        private static Field[] fields;
+        private static boolean[] skip;
         private final Object game;
-        private final ArrayList<Field> fields = new ArrayList<Field>();
-        private final ArrayList<Object> values = new ArrayList<Object>();
+        private final long[] values;
 
         Snapshot(Object game) {
             this.game = game;
-            for (Field f : game.getClass().getDeclaredFields()) {
-                if (Modifier.isStatic(f.getModifiers()) || !f.getType().isPrimitive()) continue;
-                try {
+            if (fields == null) {
+                ArrayList<Field> list = new ArrayList<Field>();
+                for (Field f : game.getClass().getDeclaredFields()) {
+                    if (Modifier.isStatic(f.getModifiers()) || !f.getType().isPrimitive()) continue;
                     f.setAccessible(true);
-                    values.add(f.get(game));
-                    fields.add(f);
-                } catch (IllegalAccessException ignored) {
-                    // khong xay ra sau setAccessible
+                    list.add(f);
                 }
+                Field[] all = list.toArray(new Field[0]);
+                boolean[] sk = new boolean[all.length];
+                for (int i = 0; i < all.length; i++) {
+                    String n = all[i].getName();
+                    Class<?> t = all[i].getType();
+                    // không đụng tới ô con trỏ (y, A kiểu byte) vì Touch có thể đổi nó đúng lúc đang dựng
+                    sk[i] = (t == short.class || t == byte.class) && (n.equals("y") || n.equals("A") || n.equals("y_w") || n.equals("A_w"));
+                }
+                skip = sk;
+                fields = all;
+            }
+            values = new long[fields.length];
+            try {
+                for (int i = 0; i < fields.length; i++) values[i] = read(fields[i]);
+            } catch (IllegalAccessException e) {
+                throw new IllegalStateException(e);
             }
         }
 
-        /** Tên các biến số mà các lượt phụ đã làm đổi (để biết cần trả lại những biến nào). */
-        String changed() {
-            StringBuilder sb = new StringBuilder();
-            for (int i = 0; i < fields.size(); i++) {
-                try {
-                    Object now = fields.get(i).get(game);
-                    if (!now.equals(values.get(i))) {
-                        sb.append(fields.get(i).getName()).append(':').append(fields.get(i).getType())
-                                .append('=').append(values.get(i)).append("->").append(now).append(' ');
-                    }
-                } catch (IllegalAccessException ignored) {
-                    // khong xay ra sau setAccessible
-                }
-            }
-            return sb.toString();
+        private long read(Field f) throws IllegalAccessException {
+            Class<?> t = f.getType();
+            if (t == int.class) return f.getInt(game);
+            if (t == boolean.class) return f.getBoolean(game) ? 1 : 0;
+            if (t == byte.class) return f.getByte(game);
+            if (t == short.class) return f.getShort(game);
+            if (t == long.class) return f.getLong(game);
+            if (t == char.class) return f.getChar(game);
+            if (t == float.class) return Float.floatToRawIntBits(f.getFloat(game));
+            return Double.doubleToRawLongBits(f.getDouble(game));
         }
 
-        /**
-         * Trả lại các biến mà các lượt phụ đã đổi. Không đụng tới ô con trỏ (y, A kiểu byte) vì
-         * Touch có thể đổi nó đúng lúc đang dựng.
-         */
+        private void write(Field f, long v) throws IllegalAccessException {
+            Class<?> t = f.getType();
+            if (t == int.class) f.setInt(game, (int) v);
+            else if (t == boolean.class) f.setBoolean(game, v != 0);
+            else if (t == byte.class) f.setByte(game, (byte) v);
+            else if (t == short.class) f.setShort(game, (short) v);
+            else if (t == long.class) f.setLong(game, v);
+            else if (t == char.class) f.setChar(game, (char) v);
+            else if (t == float.class) f.setFloat(game, Float.intBitsToFloat((int) v));
+            else f.setDouble(game, Double.longBitsToDouble(v));
+        }
+
+        /** Trả lại các biến mà lượt phụ đã đổi. */
         void restore() {
-            for (int i = 0; i < fields.size(); i++) {
-                Field f = fields.get(i);
-                if ((f.getType() == short.class || f.getType() == byte.class) && (f.getName().equals("y") || f.getName().equals("A") || f.getName().equals("y_w") || f.getName().equals("A_w"))) continue;
+            for (int i = 0; i < fields.length; i++) {
+                if (skip[i]) continue;
                 try {
-                    if (!f.get(game).equals(values.get(i))) f.set(game, values.get(i));
+                    if (read(fields[i]) != values[i]) write(fields[i], values[i]);
                 } catch (IllegalAccessException ignored) {
                     // khong xay ra sau setAccessible
                 }

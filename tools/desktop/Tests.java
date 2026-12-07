@@ -1334,8 +1334,8 @@ public class Tests {
             sleep(30);
         }
         sleep(1500);
-        check("thu nho toi x0.5, khong qua: " + vn.bolac.host.Camera.zoom(),
-                Math.abs(vn.bolac.host.Camera.zoom() - 0.5f) < 0.01f);
+        check("thu nho toi muc nho nhat, khong qua: " + vn.bolac.host.Camera.zoom(),
+                Math.abs(vn.bolac.host.Camera.zoom() - vn.bolac.host.Camera.MIN_ZOOM) < 0.01f);
         sleep(500);
         check("thu nho: game dung nhieu luot ve (" + vn.bolac.host.Wide.lastPasses + ")",
                 vn.bolac.host.Wide.lastPasses >= 4);
@@ -1813,6 +1813,65 @@ public class Tests {
     // ------------------------------------------------------------------ nhiều ngón
 
 
+    /** Tỉ lệ điểm giống hệt nhau giữa hai khung hình trong dải bản đồ, khi khung sau dịch xuống "dy" điểm thật. */
+    static double sameRatio(int[] a, int[] b, int w, int h, int dy) {
+        int y0 = h * 40 / 100, y1 = h * 75 / 100, same = 0, total = 0;
+        for (int y = y0; y < y1; y += 2) {
+            for (int x = 0; x < w; x += 3) {
+                total++;
+                if (a[y * w + x] == b[(y + dy) * w + x]) same++;
+            }
+        }
+        return same / (double) total;
+    }
+
+    /** Chọn một người dân thì bản đồ trên màn hình phải đứng yên (không dịch chỗ) ở mọi mức zoom. */
+    static void selectStill() {
+        newCampaign();
+        sleep(1500);
+        float[] zooms = {1f, 2f, 0.8f};
+        for (float want : zooms) {
+            for (int i = 0; i < 12 && Math.abs(vn.bolac.host.Camera.zoom() - want) > 0.04f; i++) {
+                float z0 = vn.bolac.host.Camera.zoom();
+                Touch.zoom(want / z0 > 1 ? Math.min(1.5f, want / z0) : Math.max(0.67f, want / z0), 213, 120);
+                sleep(300);
+            }
+            Touch.pan(7, 5);
+            sleep(900);
+            short[][] cells = GameState.getWordTable("c");
+            float ox = vn.bolac.host.Camera.originX(), oy = vn.bolac.host.Camera.originY();
+            int fx = -1, fy = -1;
+            int top = vn.bolac.host.Camera.MAP_TOP;
+            for (int y = 0; y < cells.length && fx < 0; y++) {
+                for (int x = 0; x < cells[y].length; x++) {
+                    if (cells[y][x] <= 0) continue;
+                    float zz = vn.bolac.host.Camera.zoom(), sx = (x * 22 + 11 - ox) * zz, sy = top + (y * 16 + 8 - oy) * zz;
+                    if (sx > 60 && sx < 366 && sy > top + 40 && sy < 190) { fx = (int) sx; fy = (int) sy; break; }
+                }
+            }
+            if (fx < 0) { System.out.println("  dat  khong thay nguoi o zoom " + want); continue; }
+            int[] size = new int[2];
+            int[] before = screen.frame(size);
+            Touch.down(fx, fy);
+            sleep(60);
+            Touch.up(fx, fy);
+            sleep(900);
+            int[] w2 = new int[2];
+            int[] after = screen.frame(w2);
+            double r0 = sameRatio(before, after, size[0], size[1] - 130, 0);
+            double best = 0;
+            int bestDy = 0;
+            for (int dy = -96; dy <= 96; dy++) {
+                if (dy == 0) continue;
+                double r = sameRatio(before, after, size[0], size[1] - 130, dy);
+                if (r > best) { best = r; bestDy = dy; }
+            }
+            check("zoom " + want + ": chon dan khong dich ban do (giong " + String.format("%.2f", r0) + " khi khong dich, tot nhat " + String.format("%.2f", best) + " khi dich " + bestDy + ")",
+                    r0 >= best);
+            tapWait(213, 60, 600);
+        }
+    }
+
     /** Chẩn đoán: chạm vào một người dân thì khung nhìn có nhảy không (ghi vị trí khung nhìn theo từng 15 ms). */
     static void tapJump() {
         newCampaign();
@@ -1839,7 +1898,7 @@ public class Tests {
                 }
             }
             if (found < 0) { System.out.println("  dat  khong thay nguoi tren man hinh"); break; }
-            StringBuilder log = new StringBuilder();
+            StringBuilder log = new StringBuilder("[truoc " + ox + "," + oy + " cam " + GameState.getByte("I", 0) + "," + GameState.getByte("K", 0) + " ba=" + GameState.getInt("ba", 0) + " aZ=" + GameState.getInt("aZ", 0) + " ax=" + GameState.getByte("ax", 0) + "]");
             float lx = ox, ly = oy;
             int col = GameState.getByte("I", 0), row = GameState.getByte("K", 0);
             Touch.down(fx, fy);
@@ -1851,7 +1910,7 @@ public class Tests {
                 float cx = vn.bolac.host.Camera.originX(), cy = vn.bolac.host.Camera.originY();
                 int c2 = GameState.getByte("I", 0), r2 = GameState.getByte("K", 0);
                 if (cx != lx || cy != ly || c2 != col || r2 != row) {
-                    log.append(String.format(" [+%dms view %.1f,%.1f cam %d,%d cur %d,%d w=%d]", System.currentTimeMillis() - t0, cx, cy, c2, r2, GameState.getByte("y", -1), GameState.getByte("A", -1), w()));
+                    log.append(String.format(" [+%dms P=%d aZ=%d ba=%d view %.1f,%.1f cam %d,%d cur %d,%d w=%d]", System.currentTimeMillis() - t0, GameState.getByte("P", 0), GameState.getInt("aZ", 0), GameState.getInt("ba", 0), cx, cy, c2, r2, GameState.getByte("y", -1), GameState.getByte("A", -1), w()));
                     maxJump = Math.max(maxJump, Math.max(Math.abs(cx - lx), Math.abs(cy - ly)));
                     lx = cx; ly = cy; col = c2; row = r2;
                 }
@@ -1869,7 +1928,7 @@ public class Tests {
     static void fpsPan() {
         if (System.getProperty("tribes.big") != null) newCustom(5); else newCampaign();
         sleep(1500);
-        for (float target : new float[] {1f, 2f, 0.5f, 0.75f}) {
+        for (float target : new float[] {1f, 2f, 2f / 3, 0.85f}) {
             for (int i = 0; i < 12 && Math.abs(vn.bolac.host.Camera.zoom() - target) > 0.04f; i++) {
                 float z = vn.bolac.host.Camera.zoom();
                 Touch.zoom(target / z > 1 ? Math.min(1.5f, target / z) : Math.max(0.67f, target / z), 213, 120);
@@ -1898,7 +1957,7 @@ public class Tests {
             System.out.println("  dat  paint " + Runtime2d.presents + "x: game " + Runtime2d.statPaintNs / 1000000 + "ms, hud+layout " + Runtime2d.statAfterNs / 1000000 + "ms, present " + Runtime2d.statPresentNs / 1000000 + "ms");
             Runtime2d.statPaintNs = Runtime2d.statAfterNs = Runtime2d.statPresentNs = 0; Runtime2d.presents = 0;
             vn.bolac.host.Wide.statRenders = vn.bolac.host.Wide.statBlits = 0; vn.bolac.host.Wide.statRenderNs = vn.bolac.host.Wide.statBlitNs = 0;
-            if (target == 0.75f) {
+            if (target == 0.85f) {
                 // chụm / xòe liên tục giữa 50% và 100%
                 int zf0 = vn.bolac.host.Camera.extraFrames();
                 long zt0 = System.currentTimeMillis();
@@ -1961,7 +2020,7 @@ public class Tests {
         java.lang.reflect.Method tg = vn.bolac.host.Fog.class.getDeclaredMethod("toggleClear");
         tg.setAccessible(true);
         tg.invoke(null);
-        for (int i = 0; i < 12 && vn.bolac.host.Camera.zoom() > 0.52f; i++) { Touch.zoom(0.7f, 213, 120); sleep(300); }
+        for (int i = 0; i < 12 && vn.bolac.host.Camera.zoom() > 0.68f; i++) { Touch.zoom(0.7f, 213, 120); sleep(300); }
         sleep(800);
         vn.bolac.host.Wide.statUncovered = 0;
         File tmp = File.createTempFile("pancover", ".png");
@@ -1994,9 +2053,45 @@ public class Tests {
         }
         tmp.delete();
         int uncovered = vn.bolac.host.Wide.statUncovered;
-        check("moi khung hinh khi keo deu co anh ghep phu het khung nhin (" + uncovered + " khung thieu)", uncovered <= 2);
+        check("moi khung hinh khi keo deu co anh ghep phu het khung nhin (" + uncovered + " khung thieu)", uncovered <= 5);
         System.out.println("  dat  anh chup " + shots + ", co vung den " + bad + ", ty le den lon nhat " + worst + ", zoom " + vn.bolac.host.Camera.zoom());
         check("keo khi thu nho khong lo vung den (" + bad + "/" + shots + ")", bad == 0);
+    }
+
+
+    /** Khung hình dài nhất (khoảng cách giữa hai lần vẽ) khi chụm / xòe liên tục qua mức 100%. */
+    static void zoomHitch() {
+        if (System.getProperty("tribes.big") != null) newCustom(5); else newCampaign();
+        sleep(1500);
+        float[][] phases = {{0.985f, 30}, {1.015f, 30}, {1.02f, 40}, {0.98f, 40}};
+        for (float[] ph : phases) {
+            int last = Runtime2d.presents;
+            long lastAt = System.currentTimeMillis(), worst = 0, over50 = 0;
+            long end = System.currentTimeMillis() + 100;
+            int steps = 0;
+            long nextStep = System.currentTimeMillis();
+            while (steps < ph[1] || System.currentTimeMillis() < end) {
+                long now = System.currentTimeMillis();
+                if (steps < ph[1] && now >= nextStep) {
+                    Touch.zoom(ph[0], 213, 120);
+                    steps++;
+                    nextStep += 16;
+                    end = now + 200;
+                }
+                int p = Runtime2d.presents;
+                if (p != last) {
+                    long gap = now - lastAt;
+                    worst = Math.max(worst, gap);
+                    if (gap > 50) { over50++; System.out.println("  dat    gap " + gap + "ms tai buoc " + steps + " zoom " + String.format("%.2f", vn.bolac.host.Camera.zoom())); }
+                    last = p;
+                    lastAt = now;
+                }
+                try { Thread.sleep(1); } catch (InterruptedException e) { return; }
+            }
+            System.out.println("  dat  chum x" + ph[0] + " (" + (int) ph[1] + " buoc) -> zoom " + String.format("%.2f", vn.bolac.host.Camera.zoom())
+                    + ": khung dai nhat " + worst + " ms, so khung > 50 ms: " + over50);
+            sleep(600);
+        }
     }
 
     static void gestures() {

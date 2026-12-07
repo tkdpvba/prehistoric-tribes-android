@@ -177,7 +177,7 @@ public final class Touch {
     private static void setCursorLocked(int x, int y) {
         int visW = GameState.getByte("O", 21), visH = GameState.getByte("P", 14);
         int mapW = GameState.getShort("c", 0), mapH = GameState.getShort("d", 0);
-        int top = GameState.getInt("ba", 22) - GameState.getByte("ax", 0);
+        int top = Camera.MAP_TOP;
         float z = Camera.zoom();
         // ô trên toàn bản đồ ở chỗ ngón tay chạm
         int gx = clamp((int) ((Camera.originX() + x / z) / TILE_W), 0, Math.max(0, mapW - 1));

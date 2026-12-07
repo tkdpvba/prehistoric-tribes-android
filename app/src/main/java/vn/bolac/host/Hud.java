@@ -496,7 +496,7 @@ public final class Hud {
             cols = Math.max(1, Math.min(6, GameState.table(138, 104 + type)));
             rows = Math.max(1, Math.min(6, GameState.table(138, 130 + type)));
         }
-        int top = GameState.getInt("ba", BAR) - GameState.getByte("ax", 0);
+        int top = Camera.MAP_TOP;
         float z = Camera.zoom();
         int cellX, cellY;
         synchronized (Camera.class) {       // Wide đổi tạm camera game khi dựng lượt thu nhỏ
