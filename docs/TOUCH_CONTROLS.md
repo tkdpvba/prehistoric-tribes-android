@@ -37,7 +37,7 @@ Tọa độ dưới đây tính trên khung logic 426×240 (mã trong `Touch.jav
 
 Giữ ô **dân số** ở góc trên trái (hoặc ảnh người đang chọn) khoảng 0,8 giây. Menu hiện giữa màn hình. Đóng bằng dòng "Đóng Menu" hoặc nút Back. Gồm: tài nguyên ta / địch +1000, thêm 10 chùy xương
 và 10 rìu tomahawk vào kho (kho ô 9, 10; tối đa 99), đưa máu và kỹ năng đánh của người đang chọn lên tối
-đa (máu theo tuổi, kỹ năng 9 là mức cao nhất của game), thêm 5 dân ta / địch, tự đóng gợi ý, **Xóa sương mù** (bật / tắt: thấy hết bản đồ, kể cả khi chưa khám phá) và **Mở full map** (bật / tắt: coi như đã khám phá toàn bộ, nền bản đồ và bản đồ nhỏ đều hiện đủ; địch vẫn bị che nếu không bật xóa sương mù). Tốc độ game chỉnh bằng nút tua trên màn hình.
+đa (máu theo tuổi, kỹ năng 9 là mức cao nhất của game), thêm 5 dân ta / địch, tự đóng gợi ý, **Xóa sương mù** (bật / tắt: mọi ô coi như đang nhìn thấy, thấy cả quân địch đang đi) và **Mở full map** (bật / tắt: mọi ô coi như đã khám phá, thấy hết địa hình; ô ngoài tầm nhìn vẫn tối). Cả hai chỉ đổi cách hiển thị, không đổi file lưu. Tốc độ game chỉnh bằng nút tua trên màn hình.
 
 ## Bản đồ mở rộng
 
