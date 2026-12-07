@@ -1,0 +1,48 @@
+# Mở rộng giới hạn game: tiến độ và việc còn lại (12/2026)
+
+Mục tiêu của yêu cầu: tối đa 100 dân mỗi bên (gốc 50) và 70 công trình mỗi bên (gốc 30), trên bản đồ
+mới "Vùng Đất Rộng" 128 x 128. Công việc chia ba bước (M1 -> M2 -> M3); lý do vì sao không thể chỉ đổi
+vài hằng số nằm ở [DE_XUAT_MO_RONG.md](DE_XUAT_MO_RONG.md).
+
+## M1 (XONG): mọi giá trị byte của mã game thành short
+
+Mã người / công trình được ghi thẳng vào mảng bản đồ và bảng thực thể kiểu byte có dấu (-128..127). Muốn có
+hơn 127 mã thì trước hết phải bỏ giới hạn byte. `tools/widen/Widen.java` (ASM, thư viện nằm ở
+`tools/lib/asm-jb.jar`) biến đổi bytecode của lớp `b`, `f`, `H` sau khi các bản vá cũ đã chạy:
+
+- mọi trường, tham số, kết quả, mảng `byte` thành `short` (trừ các bảng tài nguyên nạp từ tệp: `f.a`, `f.v`, `f.w`);
+- `baload/bastore` thành `saload/sastore` theo kiểu mảng thật (phân tích luồng dữ liệu), `i2b` thành `i2s`;
+- đọc / ghi luồng và `System.arraycopy` giữa mảng byte và short đi qua `vn.bolac.host.Wide16`
+  (tệp tài nguyên: từng byte thành một short có dấu; bản lưu RecordStore: 2 byte mỗi phần tử);
+- host (Arms, BigMap, Touch, ModMenu, ...) đọc trường theo tên và kiểu `short` (trùng tên thì thêm hậu tố `_w`).
+
+Kết quả: hành vi giữ nguyên, cả 29 bộ kiểm thử (`tools/desktop/test.sh`) đều đạt, CI dựng APK thành công.
+Định dạng file lưu đổi (16 bit mỗi phần tử), file lưu của bản APK trước không tải lại được.
+
+## M2 (CHƯA LÀM): 100 dân mỗi bên
+
+Phải đổi đồng thời, nhất quán, trong `b` và `f` (kèm host):
+
+1. Bảng thực thể `e` (nay là `short[9983]`, mỗi thuộc tính 101 ô): bước 101 thành 201, các khối công trình (bước 61),
+   khối thú / vật (bước 22) và các khối 100 / 50 ô ở cuối dời theo. Khoảng 690 chỗ truy cập có dạng
+   `hằng + biến` (liệt kê bằng `tools/widen/audit/EntityIndexes.java`) và nhiều chỗ chỉ số tuyệt đối.
+2. Cách đánh số: phe ta 1..100, phe địch 101..200, thú / vật 201..222 (hiện 101..122); `(id-1)/50`, `u*50`,
+   các vòng lặp, danh sách nhóm quân `[5][50]` và mọi mảng cỡ 50 / 100 / 101 phải theo.
+3. Hằng 50 / 51 / 99 / 100 / 101 nằm rải ở khoảng 136 phương thức (liệt kê bằng
+   `tools/widen/audit/CandidateLiterals.java`); mỗi hằng có thể là mã người, số lượng, điểm ảnh hay bộ đếm nên
+   cần đọc từng chỗ. Thử suy luận tự động theo "đơn vị" cho kết quả nhiễu (các trường nháp dùng chung trộn mọi loại
+   số), nên cách khả thi là rà từng phương thức bằng mã giả `docs/handoff/code/*.pseudo.txt`, kiểm bằng so sánh trạng thái
+   mô phỏng giữa bản gốc và bản mới (khi dân <= 50 hai bên phải giống hệt) và thử ca dân > 50.
+4. Host: Arms, Touch, ModMenu, BigMap, Hud, Sprites dùng các độ lệch 101 / 50 cứng.
+
+## M3 (CHƯA LÀM): 70 công trình mỗi bên
+
+Mã công trình -1..-60 thành -1..-140; mã vật thể (cây, đá, thú) từ -61 trở xuống phải dời xuống dưới -140
+(mọi so sánh với -60 / -61, bảng chỉ số vật thể); khối `e` của công trình bước 61 thành 141; các vòng `< 30`, `< 60`,
+`(id-1)/30`.
+
+## Công cụ
+
+- `python3 tools/build_game_jar.py` dựng `app/libs/tribes-game.jar` (vá màn hình rộng, sắp xếp lại, rồi Widen).
+- `tools/desktop/test.sh [tên...]` chạy các kịch bản kiểm thử trên máy tính.
+- Gỡ lỗi: `WIDEN_LINES=1 python3 tools/build_game_jar.py --jar /tmp/x.jar --assets /tmp/x` cho jar có số dòng là chỉ số lệnh.

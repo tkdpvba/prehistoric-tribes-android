@@ -6,6 +6,8 @@ Bằng chứng lấy từ mã giả trong `docs/handoff/code/` và từ chạy t
 
 ## 1. 100 nhân vật, 70 công trình mỗi bộ lạc
 
+Tiến độ (bước M1 đã xong, M2 và M3 còn lại): xem [MO_RONG_GIOI_HAN.md](MO_RONG_GIOI_HAN.md).
+
 Hiện tại: mỗi phe tối đa 50 người (ô 1..50 phe ta, 51..100 phe địch) và 30 công trình (1..30, 31..60).
 
 Lý do không đổi được bằng cách sửa vài hằng số:
