@@ -616,7 +616,7 @@ public final class Touch {
                     Hud.toast("Lệnh này chưa dùng được");
                     return true;
                 }
-                byte[] commands = GameState.getBytes("r");
+                short[] commands = GameState.getWords("r");
                 int count = GameState.getByte("ar", 0);
                 for (int i = 0; commands != null && i < count; i++) {
                     if (commands[i] == code || commands[i] == other) {
@@ -678,7 +678,7 @@ public final class Touch {
 
     /** Mục "index" của thanh lệnh là một loại vũ khí ở lò rèn (chỉnh được số lượng). */
     static boolean adjustable(int index) {
-        byte[] codes = GameState.getBytes("r"), entities = GameState.getBytes("e");
+        short[] codes = GameState.getWords("r"), entities = GameState.getWords("e");
         int building = GameState.getInt("q", -1);
         boolean[] modes = GameState.getBooleans("a");
         if (codes == null || entities == null || modes == null || !modes[2] || modes[6]) return false;
@@ -840,7 +840,7 @@ public final class Touch {
                 if (what.equals("win")) {
                     GameState.setByte("u", 1);          // bộ đếm kết thúc thắng của game (f.j)
                 } else if (what.equals("talk")) {
-                    byte[] e = GameState.getBytes("e");
+                    short[] e = GameState.getWords("e");
                     short[][] tribe = GameState.getShortTable("a");
                     int chief = tribe == null ? 0 : tribe[0][17];
                     if (e != null && chief > 0 && chief <= 50) e[1414 + chief] = 6;   // trưởng tộc hóa trẻ con

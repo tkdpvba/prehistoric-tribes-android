@@ -201,7 +201,7 @@ public final class Hud {
     private static void quantity(Graphics g, int w, int y, ArrayList<Button> list) {
         int index = GameState.getByte("as", -1);
         if (!Touch.adjustable(index)) return;
-        byte[] codes = GameState.getBytes("r"), amounts = GameState.getBytes("s");
+        short[] codes = GameState.getWords("r"), amounts = GameState.getWords("s");
         if (codes == null || amounts == null || index >= amounts.length) return;
         int code = codes[index];
         String label = BuildPanel.name(12 + code) + ": " + amounts[index];

@@ -84,7 +84,7 @@ public final class Sprites {
         lastMessageY = y + below;
         try {
             if (layoutMethod == null) {
-                layoutMethod = game.getClass().getDeclaredMethod("a", byte.class, int.class,
+                layoutMethod = game.getClass().getDeclaredMethod("a", short.class, int.class,
                         int.class);
                 layoutMethod.setAccessible(true);
             }
@@ -113,7 +113,7 @@ public final class Sprites {
     public static void fog(Canvas game, int group, int x, int y) {
         try {
             if (layers == null) findLayers(game);
-            byte[] index = GameState.getBytes("c");
+            short[] index = GameState.getWords("c");
             if (index == null) return;
             ((Graphics[]) layers.get(null))[index[1]].hostShade(x + 2, y + 4, 22, 16);
         } catch (IllegalAccessException e) {

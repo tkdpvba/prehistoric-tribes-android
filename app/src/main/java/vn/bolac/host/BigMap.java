@@ -13,9 +13,9 @@ import javax.microedition.lcdui.Canvas;
 /**
  * Bản đồ mở rộng "Vùng Đất Rộng" (chế độ tùy chỉnh) và mở khóa chế độ tùy chỉnh.
  *
- * Game gốc giữ bản đồ trong hai mảng byte[96][96] của lớp f: b (số hình của từng ô) và c (ô bị
+ * Game gốc giữ bản đồ trong hai mảng short[96][96] của lớp f: b (số hình của từng ô) và c (ô bị
  * chiếm: người, công trình, vật thể, -126 = không đi được...). Sương mù là bitset int[2][3][96].
- * Tọa độ ô là byte có dấu (tối đa 127). Lớp này:
+ * Tọa độ ô là short có dấu (tối đa 127). Lớp này:
  *  - nới hai mảng bản đồ thành 128 x 128 và sương mù thành int[2][4][128] (bản đồ cũ chỉ dùng
  *    phần đầu nên không đổi gì);
  *  - khi người chơi chọn "Vùng Đất Rộng": để game nạp bản đồ gốc "Vùng Đất" (64 x 64, giữ nguyên
@@ -58,14 +58,23 @@ public final class BigMap {
         return m;
     }
 
+    /** Trường đã đổi từ byte sang short có thể mang tên "<tên>_w" (Widen.java): thử tên đó trước. */
     private static Field field(Class<?> owner, String name, Class<?> type) {
+        for (String candidate : new String[] {name + "_w", name}) {
+            Field f = find(owner, candidate, type);
+            if (f != null) return f;
+        }
+        throw new IllegalStateException("khong thay truong " + name);
+    }
+
+    private static Field find(Class<?> owner, String name, Class<?> type) {
         for (Field f : owner.getDeclaredFields()) {
             if (f.getName().equals(name) && f.getType() == type) {
                 f.setAccessible(true);
                 return f;
             }
         }
-        throw new IllegalStateException("khong thay truong " + name);
+        return null;
     }
 
     /** Thay f.g() trong f.run(): tạo mảng như cũ rồi nới ra. */
@@ -80,11 +89,11 @@ public final class BigMap {
         ensure(game);
         call(game, "aM");
         try {
-            for (byte[] row : (byte[][]) field(game.getClass(), "b", byte[][].class).get(game)) {
-                java.util.Arrays.fill(row, (byte) 0);
+            for (short[] row : (short[][]) field(game.getClass(), "b", short[][].class).get(game)) {
+                java.util.Arrays.fill(row, (short) 0);
             }
-            for (byte[] row : (byte[][]) field(game.getClass(), "c", byte[][].class).get(game)) {
-                java.util.Arrays.fill(row, (byte) 0);
+            for (short[] row : (short[][]) field(game.getClass(), "c", short[][].class).get(game)) {
+                java.util.Arrays.fill(row, (short) 0);
             }
             for (int[][] team : (int[][][]) field(game.getClass(), "a", int[][][].class).get(game)) {
                 for (int[] col : team) java.util.Arrays.fill(col, 0);
@@ -167,15 +176,15 @@ public final class BigMap {
     static synchronized void ensure(Object game) {
         try {
             Class<?> f = game.getClass();
-            Field tiles = field(f, "b", byte[][].class), cells = field(f, "c", byte[][].class);
+            Field tiles = field(f, "b", short[][].class), cells = field(f, "c", short[][].class);
             Field fog = field(f, "a", int[][][].class);
-            byte[][] oldTiles = (byte[][]) tiles.get(game), oldCells = (byte[][]) cells.get(game);
+            short[][] oldTiles = (short[][]) tiles.get(game), oldCells = (short[][]) cells.get(game);
             if (oldCells != null && oldCells.length < SIZE) {
                 tiles.set(game, grow(oldTiles));
-                byte[][] grown = grow(oldCells);
+                short[][] grown = grow(oldCells);
                 cells.set(game, grown);
                 Object sim = field(f, "a", Class.forName("b")).get(game);
-                if (sim != null) field(sim.getClass(), "b", byte[][].class).set(sim, grown);
+                if (sim != null) field(sim.getClass(), "b", short[][].class).set(sim, grown);
             }
             int[][][] oldFog = (int[][][]) fog.get(game);
             if (oldFog != null && (oldFog[0].length < 4 || oldFog[0][0].length < SIZE)) {
@@ -192,8 +201,8 @@ public final class BigMap {
         }
     }
 
-    private static byte[][] grow(byte[][] old) {
-        byte[][] out = new byte[SIZE][SIZE];
+    private static short[][] grow(short[][] old) {
+        short[][] out = new short[SIZE][SIZE];
         if (old != null) {
             for (int y = 0; y < old.length && y < SIZE; y++) {
                 System.arraycopy(old[y], 0, out[y], 0, Math.min(old[y].length, SIZE));
@@ -207,9 +216,9 @@ public final class BigMap {
     /** Một vật thể (bụi quả, cá...) của bản đồ nguồn: dựng lại ở chỗ mới. */
     private static final class Thing {
         final int type, x, y;
-        final byte value;
+        final short value;
 
-        Thing(int type, int x, int y, byte value) {
+        Thing(int type, int x, int y, short value) {
             this.type = type;
             this.x = x;
             this.y = y;
@@ -225,15 +234,15 @@ public final class BigMap {
     private static void expand(Canvas game) {
         try {
             Class<?> f = game.getClass();
-            byte[][] tiles = (byte[][]) field(f, "b", byte[][].class).get(game);
-            byte[][] cells = (byte[][]) field(f, "c", byte[][].class).get(game);
-            byte[] e = GameState.getBytes("e");
+            short[][] tiles = (short[][]) field(f, "b", short[][].class).get(game);
+            short[][] cells = (short[][]) field(f, "c", short[][].class).get(game);
+            short[] e = GameState.getWords("e");
             int base = GameState.getByte("q", BASE);
 
-            byte[][][] parts = new byte[QUADRANTS.length][HALF][HALF];
+            short[][][] parts = new short[QUADRANTS.length][HALF][HALF];
             java.util.ArrayList<Thing> things = new java.util.ArrayList<Thing>();
             for (int i = 0; i < OBJECT_SLOTS; i++) e[OBJ_TYPE + i] = 0;
-            byte[] objects = snapshotObjects(e);
+            short[] objects = snapshotObjects(e);
             for (int k = 0; k < QUADRANTS.length; k++) {
                 int[] quad = QUADRANTS[k];
                 GameState.setByte("q", quad[0]);
@@ -266,7 +275,7 @@ public final class BigMap {
             // ô chiếm chỗ: tính lại theo đúng luật của f.aN() cho mọi ô ngoài bản đồ nền và cho hai
             // đường viền cũ của nó (hàng 63, cột 63 nay ở giữa bản đồ)
             short[][] art = GameState.getShortTable("b");
-            byte[][] info = GameState.getByteTable("j");
+            short[][] info = GameState.getWordTable("j");
             for (int y = 0; y < SIZE; y++) {
                 for (int x = 0; x < SIZE; x++) {
                     boolean inBase = x < HALF - 1 && y < HALF - 1;
@@ -314,7 +323,7 @@ public final class BigMap {
      * các ô chặn trên lối được thay bằng ô đất trống lấy từ đầu lối. Chọn lối theo cùng một cách
      * mỗi lần nên tải lại bản lưu cho đúng bản đồ cũ.
      */
-    private static void carve(byte[][] tiles, byte[][] cells, boolean vertical) {
+    private static void carve(short[][] tiles, short[][] cells, boolean vertical) {
         int[] cost = new int[SIZE], from = new int[SIZE], to = new int[SIZE];
         for (int k = 3; k < SIZE - 3; k++) {
             int a = -1, b = -1;
@@ -344,7 +353,7 @@ public final class BigMap {
             int b = Math.max(to[best - 1], Math.max(to[best], to[best + 1]));
             for (int j = -1; j <= 1; j++) {
                 int k = best + j;
-                byte ground = vertical ? tiles[k][from[k]] : tiles[from[k]][k];
+                short ground = vertical ? tiles[k][from[k]] : tiles[from[k]][k];
                 for (int t = a; t <= b; t++) {
                     int x = vertical ? t : k, y = vertical ? k : t;
                     if (cells[y][x] == 0) continue;
@@ -360,42 +369,42 @@ public final class BigMap {
 
     public static volatile int passes, carved;
 
-    private static boolean free(byte[][] cells, boolean vertical, int k, int t) {
+    private static boolean free(short[][] cells, boolean vertical, int k, int t) {
         return (vertical ? cells[k][t] : cells[t][k]) == 0;
     }
 
     /** Ô chiếm chỗ của một ô địa hình, theo f.aN(): -126 chặn, -125, -124 cây / đá, 0 trống. */
-    static byte occupancy(int tile, short[][] art, byte[][] info) {
+    static short occupancy(int tile, short[][] art, short[][] info) {
         int cell = 0;
         boolean blocked = tile >= 175 || (((art[9][tile] & 65535) >> 13) & 1) == 1;
         if (blocked) cell = -126;
         if ((((info[16][tile] & 65535) >> 6) & 3) == 2) cell = -125;
         if (tile >= 180 && tile <= 231) cell = -124;
-        return (byte) cell;
+        return (short) cell;
     }
 
-    private static int freeObjects(byte[] e) {
+    private static int freeObjects(short[] e) {
         int n = 0;
         for (int i = 0; i < OBJECT_SLOTS; i++) if (e[OBJ_TYPE + i] == 0) n++;
         return n;
     }
 
-    private static byte[] snapshotObjects(byte[] e) {
-        byte[] copy = new byte[OBJECT_SLOTS * 5];
+    private static short[] snapshotObjects(short[] e) {
+        short[] copy = new short[OBJECT_SLOTS * 5];
         int[] bases = {OBJ_X, OBJ_Y, OBJ_TYPE, OBJ_VALUE, OBJ_STATE};
         for (int b = 0; b < 5; b++) System.arraycopy(e, bases[b], copy, b * OBJECT_SLOTS, OBJECT_SLOTS);
         return copy;
     }
 
-    private static void restoreObjects(byte[] e, byte[] copy) {
+    private static void restoreObjects(short[] e, short[] copy) {
         int[] bases = {OBJ_X, OBJ_Y, OBJ_TYPE, OBJ_VALUE, OBJ_STATE};
         for (int b = 0; b < 5; b++) System.arraycopy(copy, b * OBJECT_SLOTS, e, bases[b], OBJECT_SLOTS);
     }
 
-    private static void clear(byte[][] tiles, byte[][] cells) {
+    private static void clear(short[][] tiles, short[][] cells) {
         for (int y = 0; y < SIZE; y++) {
-            java.util.Arrays.fill(tiles[y], (byte) 0);
-            java.util.Arrays.fill(cells[y], (byte) 0);
+            java.util.Arrays.fill(tiles[y], (short) 0);
+            java.util.Arrays.fill(cells[y], (short) 0);
         }
     }
 

@@ -71,7 +71,7 @@ public final class Arms {
     }
 
     /** Thứ tự vũ khí người này muốn (mã 0..5), theo luật b.L() của game. */
-    public static int[] preference(byte[] e, int id) {
+    public static int[] preference(short[] e, int id) {
         int from = e[MELEE + id] >= e[RANGED + id] ? 0 : 3;
         int[] order = new int[6];
         for (int i = 0; i < 6; i++) order[i] = GameState.table(PREFERENCE, from + i);
@@ -80,8 +80,8 @@ public final class Arms {
 
     /** Bấm nút. Trả về câu thông báo ngắn. */
     public static String call() {
-        byte[] e = GameState.getBytes("e");
-        byte[][] map = GameState.getByteTable("c");
+        short[] e = GameState.getWords("e");
+        short[][] map = GameState.getWordTable("c");
         short[][] tribe = GameState.getShortTable("a");
         if (e == null || map == null || tribe == null) return "Chưa vào trận";
         ArrayList<Integer> stores = stores(e);
@@ -140,7 +140,7 @@ public final class Arms {
                 skipped.append(id).append(":w").append(GameState.getByte("w", 0)).append(' ');
                 continue;
             }
-            byte[] codes = GameState.getBytes("r");
+            short[] codes = GameState.getWords("r");
             int items = GameState.getByte("ar", 0), index = -1;
             for (int i = 0; i < items; i++) if (codes[i] == best) index = i;
             if (index < 0) {
@@ -180,8 +180,8 @@ public final class Arms {
     /** Mỗi nhịp game: ai lấy xong thì giao lại việc cũ. */
     static void tick() {
         if (trips.isEmpty()) return;
-        byte[] e = GameState.getBytes("e");
-        byte[][] map = GameState.getByteTable("c");
+        short[] e = GameState.getWords("e");
+        short[][] map = GameState.getWordTable("c");
         if (e == null || map == null || GameState.getByte("v", 0) != 1) return;
         int now = GameState.getInt("c", 0);
         for (int i = trips.size() - 1; i >= 0; i--) {
@@ -214,7 +214,7 @@ public final class Arms {
     }
 
     /** Giao lại việc cũ: ghi đích cũ như một lệnh mới (giống f.a(BB) khi người chơi chạm đích). */
-    private static void resume(byte[] e, byte[][] map, Trip t) {
+    private static void resume(short[] e, short[][] map, Trip t) {
         int x = t.jobX, y = t.jobY;
         if (y < 0 || y >= map.length || x < 0 || x >= map[y].length) return;
         int cell = map[y][x];
@@ -228,7 +228,7 @@ public final class Arms {
     }
 
     /** Một ô thuộc kho trên bản đồ (ô mang số -kho), ưu tiên ô giữa. */
-    private static int[] door(byte[] e, byte[][] map, int store) {
+    private static int[] door(short[] e, short[][] map, int store) {
         int x0 = e[B_X + store] & 255, y0 = e[B_Y + store] & 255;
         int[][] tries = {{1, 1}, {0, 0}, {1, 0}, {0, 1}, {2, 1}, {1, 2}, {2, 2}};
         for (int[] d : tries) {
@@ -241,7 +241,7 @@ public final class Arms {
     }
 
     /** Các Kho (công trình loại 6) của ta còn đứng và đã xây xong. */
-    private static ArrayList<Integer> stores(byte[] e) {
+    private static ArrayList<Integer> stores(short[] e) {
         ArrayList<Integer> out = new ArrayList<Integer>();
         for (int q = 1; q <= 30; q++) {
             if (e[B_TYPE + q] == STORE && e[B_HP + q] > 0 && e[B_LEVEL + q] > 0) out.add(q);
@@ -253,7 +253,7 @@ public final class Arms {
      * Kho gần người "id" nhất tính theo số bước đi thật (tìm theo ô trống từ chỗ người đó đứng tới
      * ô kề kho), không phải đường chim bay hay kho mới xây. Không tới được kho nào: 0.
      */
-    public static int nearestReachable(byte[] e, byte[][] map, ArrayList<Integer> stores, int id) {
+    public static int nearestReachable(short[] e, short[][] map, ArrayList<Integer> stores, int id) {
         int w = GameState.getShort("c", map[0].length), h = GameState.getShort("d", map.length);
         int sx = e[X + id], sy = e[Y + id];
         if (sx < 0 || sy < 0 || sx >= w || sy >= h) return 0;

@@ -9,7 +9,20 @@ import vn.bolac.host.Touch;
  */
 final class ScriptExtensions {
     static void run(String[] c) throws Exception {
-        if (c[0].equals("reveal")) {
+        if (c[0].equals("dump")) {
+            Dump.dump(Runtime2d.current());
+        } else if (c[0].equals("rows")) {
+            Object g = Runtime2d.current();
+            for (java.lang.reflect.Field f : g.getClass().getDeclaredFields()) {
+                if (f.getType() == short[][].class) {
+                    f.setAccessible(true);
+                    short[][] t = (short[][]) f.get(g);
+                    StringBuilder sb = new StringBuilder("rows " + f.getName() + ":");
+                    for (short[] r : t) sb.append(' ').append(r == null ? -1 : r.length);
+                    System.out.println(sb);
+                }
+            }
+        } else if (c[0].equals("reveal")) {
             // bỏ sương mù của phe ta (để chụp ảnh kiểm tra vùng ghép khi thu nhỏ)
             Object g = Runtime2d.current();
             for (java.lang.reflect.Field f : g.getClass().getDeclaredFields()) {

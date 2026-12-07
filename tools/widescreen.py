@@ -93,7 +93,7 @@ def hooks():
         # chế độ tùy chỉnh mở ngay từ đầu (bản gốc bắt qua màn 1 chiến dịch)
         ("f", ("ao", "()V"), ("f", "aw", "()V"), (BIGMAP, "custom", f"({CANVAS})V"), None, 1),
         # menu hack viết lại bằng tiếng Việt có dấu (thay phần nhận phím và vẽ của lớp H)
-        ("f", None, ("H", "k", "(Lf;[[S[BI)I"), (MOD, "key", f"({CANVAS}[[S[BI)I"), None, 1),
+        ("f", None, ("H", "k", "(Lf;[[S[BI)I"), (MOD, "key", f"({CANVAS}[[S[SI)I"), None, 1),
         ("f", None, ("H", "p", f"({G})V"), (MOD, "paint", f"({G})V"), None, 1),
         # (lớp, method, lời gọi gốc, hàm thay thế, thứ tự lần gọi, số chỗ)
         # paint gọi BLIT 3 lần: [0] bản đồ, [1] thanh HUD, [2] màn menu. Đổi từ sau ra trước

@@ -71,7 +71,7 @@ public final class ModMenu {
     }
 
     /** Thay H.k: trả về 0 nếu phím đã được menu dùng, ngược lại trả nguyên mã phím cho game. */
-    public static int key(Canvas game, short[][] store, byte[] entities, int code) {
+    public static int key(Canvas game, short[][] store, short[] entities, int code) {
         boolean toggle = code == 48 || code == 109;
         if (!open) {
             if (!toggle) return code;
@@ -90,7 +90,7 @@ public final class ModMenu {
         return 0;
     }
 
-    private static void run(Canvas game, short[][] store, byte[] entities, int row) {
+    private static void run(Canvas game, short[][] store, short[] entities, int row) {
         switch (row) {
             case RES_MINE:
             case RES_ENEMY: {
@@ -142,10 +142,10 @@ public final class ModMenu {
     }
 
     /** Đưa máu tối đa (theo giới hạn của tuổi) và kỹ năng đánh của những người đang chọn lên mức cao nhất. */
-    private static String empower(byte[] e) {
+    private static String empower(short[] e) {
         int group = GameState.getByte("F", -1), single = GameState.getByte("k", 0);
         int[] ids;
-        byte[][] groups = GameState.getByteTable("a");
+        short[][] groups = GameState.getWordTable("a");
         if (group >= 0 && groups != null && group < groups.length) {
             ids = new int[groups[group].length];
             for (int i = 0; i < ids.length; i++) ids[i] = groups[group][i];
@@ -157,7 +157,7 @@ public final class ModMenu {
             if (id <= 0 || id > 50 || e[HP + id] <= 0) continue;
             int age = Math.max(0, e[AGE + id]);
             int top = GameState.table(98, age);
-            e[MAX_HP + id] = (byte) Math.max(e[MAX_HP + id], top);
+            e[MAX_HP + id] = (short) Math.max(e[MAX_HP + id], top);
             e[HP + id] = e[MAX_HP + id];
             e[MELEE + id] = MAX_SKILL;
             e[RANGED + id] = MAX_SKILL;
@@ -166,7 +166,7 @@ public final class ModMenu {
         return count == 0 ? "Hãy chọn người trước" : "Đã tăng sức cho " + count + " người";
     }
 
-    private static int living(byte[] e, int team) {
+    private static int living(short[] e, int team) {
         int n = 0;
         for (int id = 1 + team * 50; id <= (team + 1) * 50; id++) {
             if (e[HP + id] != 0) n++;
@@ -174,7 +174,7 @@ public final class ModMenu {
         return n;
     }
 
-    private static void spawn(Canvas game, byte[] e, int team) {
+    private static void spawn(Canvas game, short[] e, int team) {
         int before = living(e, team);
         try {
             for (Method m : Class.forName("H").getDeclaredMethods()) {

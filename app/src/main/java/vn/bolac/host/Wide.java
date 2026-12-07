@@ -71,7 +71,7 @@ public final class Wide {
         }
         Graphics[] layers = (Graphics[]) layersField.get(null);
         Image[] images = (Image[]) imagesField.get(null);
-        byte[] index = GameState.getBytes("c");
+        short[] index = GameState.getWords("c");
         if (layers == null || images == null || index == null) return;
         int n0 = index[0], n1 = index[1];
         Image real = images[n1];
@@ -305,7 +305,7 @@ public final class Wide {
         void restore() {
             for (int i = 0; i < fields.size(); i++) {
                 Field f = fields.get(i);
-                if (f.getType() == byte.class && (f.getName().equals("y") || f.getName().equals("A"))) continue;
+                if ((f.getType() == short.class || f.getType() == byte.class) && (f.getName().equals("y") || f.getName().equals("A") || f.getName().equals("y_w") || f.getName().equals("A_w"))) continue;
                 try {
                     if (!f.get(game).equals(values.get(i))) f.set(game, values.get(i));
                 } catch (IllegalAccessException ignored) {

@@ -36,12 +36,23 @@ public final class GameState {
         return d != null && d.getClass().getName().equals("f") ? d : null;
     }
 
+    /**
+     * Trường kiểu byte của game gốc nay là short (Widen.java), đổi tên thành "<tên>_w" khi trùng với
+     * một trường short có sẵn. Thứ tự tìm: tên_w (short), tên (byte), tên (short).
+     */
+    private static Field findNumber(Class<?> owner, String name) {
+        Field f = find(owner, name + "_w", short.class);
+        if (f == null) f = find(owner, name, byte.class);
+        if (f == null) f = find(owner, name, short.class);
+        return f;
+    }
+
     public static int getByte(String name, int fallback) {
         Object g = game();
         if (g == null) return fallback;
-        Field f = find(g.getClass(), name, byte.class);
+        Field f = findNumber(g.getClass(), name);
         try {
-            return f == null ? fallback : f.getByte(g);
+            return f == null ? fallback : (f.getType() == byte.class ? f.getByte(g) : f.getShort(g));
         } catch (IllegalAccessException e) {
             return fallback;
         }
@@ -56,6 +67,20 @@ public final class GameState {
         } catch (IllegalAccessException e) {
             return fallback;
         }
+    }
+
+    /** Mảng đã đổi từ byte sang short: "<tên>_w" nếu bị đổi tên, không thì "<tên>". */
+    public static short[] getWords(String name) {
+        Object o = getObject(name + "_w", short[].class);
+        if (o == null) o = getObject(name, short[].class);
+        return o == null ? null : (short[]) o;
+    }
+
+    /** Bảng hai chiều đã đổi từ byte sang short. */
+    public static short[][] getWordTable(String name) {
+        Object o = getObject(name + "_w", short[][].class);
+        if (o == null) o = getObject(name, short[][].class);
+        return o == null ? null : (short[][]) o;
     }
 
     public static byte[] getBytes(String name) {
@@ -98,9 +123,10 @@ public final class GameState {
     public static void setByte(String name, int value) {
         Object g = game();
         if (g == null) return;
-        Field f = find(g.getClass(), name, byte.class);
+        Field f = findNumber(g.getClass(), name);
         try {
-            if (f != null) f.setByte(g, (byte) value);
+            if (f != null && f.getType() == byte.class) f.setByte(g, (byte) value);
+            else if (f != null) f.setShort(g, (short) value);
         } catch (IllegalAccessException ignored) {
             // truong da setAccessible nen khong xay ra
         }
@@ -196,12 +222,12 @@ public final class GameState {
     }
 
     /** Đặt một vật thể (bụi quả, cá...) bằng hàm của game f.a(loại, x, y, giá trị). */
-    public static void addObject(int type, int x, int y, byte value) {
+    public static void addObject(int type, int x, int y, int value) {
         Object g = game();
         if (g == null) return;
-        Method m = method(g.getClass(), "a", void.class, int.class, int.class, int.class, byte.class);
+        Method m = method(g.getClass(), "a", void.class, int.class, int.class, int.class, short.class);
         try {
-            if (m != null) m.invoke(g, type, x, y, value);
+            if (m != null) m.invoke(g, type, x, y, (short) value);
         } catch (Exception e) {
             e.printStackTrace();
         }
@@ -211,10 +237,10 @@ public final class GameState {
     public static boolean order(int villager, int cell) {
         Object g = game();
         if (g == null) return false;
-        Method m = method(g.getClass(), "a", void.class, byte.class, byte.class);
+        Method m = method(g.getClass(), "a", void.class, short.class, short.class);
         try {
             if (m == null) return false;
-            m.invoke(g, (byte) villager, (byte) cell);
+            m.invoke(g, (short) villager, (short) cell);
             return true;
         } catch (Exception e) {
             e.printStackTrace();
@@ -321,7 +347,7 @@ public final class GameState {
         if (System.getProperty("tribes.debug") == null) return "";
         StringBuilder out = new StringBuilder(" as=" + getByte("as", -99) + "/" + getByte("ar", -99)
                 + " cmd=");
-        byte[] r = getBytes("r");
+        short[] r = getWords("r");
         for (int i = 0; r != null && i < getByte("ar", 0); i++) out.append(r[i]).append(',');
         short[][] store = getShortTable("a");
         out.append(" kho=");
@@ -331,7 +357,7 @@ public final class GameState {
         out.append(" s=").append(getInt("s", -99)).append(" S=").append(getBoolean("S", false))
                 .append(" u=").append(getByte("u", -99)).append(" q=").append(getByte("q", -99))
                 .append(" Z=").append(getInt("Z", -99)).append("/").append(getInt("ab", -99));
-        byte[] e = getBytes("e");
+        short[] e = getWords("e");
         out.append(" dan=");
         for (int i = 1; e != null && i <= 12; i++) {
             if (e[1919 + i] != 0) {

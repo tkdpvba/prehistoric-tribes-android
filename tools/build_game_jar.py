@@ -7,7 +7,9 @@ Dùng: python3 tools/build_game_jar.py [--width 426] [--no-patch] [--jar ...] [-
 import argparse
 import os
 import shutil
+import subprocess
 import sys
+import tempfile
 import zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -20,6 +22,26 @@ import widescreen    # noqa: E402
 
 CLASSES = ["tribes", "a", "b", "c", "d", "e", "f", "H"]
 RESOURCES = ["a", "icon.png", "l0", "l1", "l2", "ma", "pd0", "pi0", "pi8", "pi9", "sa"]
+
+
+def widen(files):
+    """Mở rộng byte -> short trong lớp b, f, H (tools/widen/Widen.java, dùng ASM trong tools/lib)."""
+    with tempfile.TemporaryDirectory() as tmp:
+        src, dst = os.path.join(tmp, "in"), os.path.join(tmp, "out")
+        os.makedirs(src)
+        for name, data in files.items():
+            with open(os.path.join(src, name), "wb") as fh:
+                fh.write(bytes(data))
+        tools = os.path.join(ROOT, "tools")
+        build = os.path.join(tmp, "classes")
+        os.makedirs(build)
+        cp = os.path.join(tools, "lib", "asm-jb.jar")
+        subprocess.run(["javac", "-nowarn", "-cp", cp, "-d", build,
+                        os.path.join(tools, "widen", "Widen.java")], check=True)
+        subprocess.run(["java", "-cp", cp + os.pathsep + build, "Widen", src, dst], check=True)
+        for name in list(files):
+            with open(os.path.join(dst, name), "rb") as fh:
+                files[name] = bytearray(fh.read())
 
 
 def main():
@@ -45,6 +67,8 @@ def main():
         files[name], n = classfile.redirect_calls(files[name], callee, target)
         redirected += n
     dex_fix.apply(files)
+    if not args.no_patch:
+        widen(files)
 
     os.makedirs(os.path.dirname(os.path.abspath(args.jar)), exist_ok=True)
     with zipfile.ZipFile(args.jar, "w", zipfile.ZIP_DEFLATED) as jar:

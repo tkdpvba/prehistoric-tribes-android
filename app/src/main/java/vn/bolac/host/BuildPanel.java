@@ -52,7 +52,7 @@ public final class BuildPanel {
 
     /** Vẽ bảng và thêm các vùng chạm. "icons": hình gỗ, đá, xương cắt từ thanh tài nguyên. */
     static void draw(Image screen, Graphics g, Image[] icons, ArrayList<Hud.Button> list) {
-        byte[] codes = GameState.getBytes("r");
+        short[] codes = GameState.getWords("r");
         int count = Math.min(12, GameState.getByte("ar", 0));
         if (codes == null || count <= 0) return;
         preload();
