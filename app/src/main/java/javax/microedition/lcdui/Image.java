@@ -2,6 +2,7 @@ package javax.microedition.lcdui;
 
 import java.io.IOException;
 import java.util.Arrays;
+import java.util.concurrent.ConcurrentHashMap;
 import vn.bolac.host.Res;
 import vn.bolac.host.Runtime2d;
 import vn.bolac.host.Screen16x9;
@@ -67,4 +68,58 @@ public class Image {
     /** Mảng điểm thật, mỗi hàng getWidth() * hostScale() phần tử. */
     public int[] hostPixels() { return px; }
     public int hostScale() { return s; }
+
+    // ------------------------------------------------------------ làm mịn điểm ảnh (Scale3x)
+
+    /** Bản làm mịn 3x của từng vùng đã vẽ, nhớ lại để lần sau vẽ lại không phải tính (chỉ ảnh gốc, s = 1). */
+    private final ConcurrentHashMap<Long, int[]> smoothed = new ConcurrentHashMap<Long, int[]>();
+
+    /**
+     * Vùng (xs, ys, w, h) của ảnh gốc, phóng 3x bằng thuật toán Scale3x (AdvMAME3x): vẫn là điểm ảnh
+     * vuông, không nhòe, nhưng đường chéo và nét cong bớt răng cưa. Điểm ngoài vùng coi như lặp lại
+     * điểm sát mép, nên ô bản đồ nằm cạnh nhau trong tệp ảnh không "ăn màu" của nhau. Kết quả có
+     * 3w x 3h phần tử, mỗi hàng 3w.
+     */
+    public int[] hostSmoothed(int xs, int ys, int w, int h) {
+        long key = ((long) xs << 48) | ((long) ys << 32) | ((long) w << 16) | h;
+        int[] out = smoothed.get(key);
+        if (out != null) return out;
+        out = new int[w * 3 * h * 3];
+        int ow = w * 3;
+        for (int y = 0; y < h; y++) {
+            int ym = Math.max(0, y - 1), yp = Math.min(h - 1, y + 1);
+            for (int x = 0; x < w; x++) {
+                int xm = Math.max(0, x - 1), xp = Math.min(w - 1, x + 1);
+                int a = at(xs + xm, ys + ym), b = at(xs + x, ys + ym), c = at(xs + xp, ys + ym);
+                int d = at(xs + xm, ys + y), e = at(xs + x, ys + y), f = at(xs + xp, ys + y);
+                int g = at(xs + xm, ys + yp), hh = at(xs + x, ys + yp), i = at(xs + xp, ys + yp);
+                int e0 = e, e1 = e, e2 = e, e3 = e, e5 = e, e6 = e, e7 = e, e8 = e;
+                if (b != hh && d != f) {
+                    e0 = d == b ? d : e;
+                    e1 = (d == b && e != c) || (b == f && e != a) ? b : e;
+                    e2 = b == f ? f : e;
+                    e3 = (d == b && e != g) || (d == hh && e != a) ? d : e;
+                    e5 = (b == f && e != i) || (hh == f && e != c) ? f : e;
+                    e6 = d == hh ? d : e;
+                    e7 = (d == hh && e != i) || (hh == f && e != g) ? hh : e;
+                    e8 = hh == f ? f : e;
+                }
+                int o = y * 3 * ow + x * 3;
+                out[o] = e0; out[o + 1] = e1; out[o + 2] = e2;
+                o += ow;
+                out[o] = e3; out[o + 1] = e; out[o + 2] = e5;
+                o += ow;
+                out[o] = e6; out[o + 1] = e7; out[o + 2] = e8;
+            }
+        }
+        if (smoothed.size() > 6000) smoothed.clear();     // chặn tốn bộ nhớ quá mức
+        smoothed.put(key, out);
+        return out;
+    }
+
+    /** Điểm ảnh gốc; mọi điểm trong suốt coi như một màu để so sánh. */
+    private int at(int x, int y) {
+        int c = px[y * w + x];
+        return (c >>> 24) == 0 ? 0 : c;
+    }
 }

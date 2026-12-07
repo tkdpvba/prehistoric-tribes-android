@@ -29,7 +29,7 @@ public final class BigMap {
     public static final int SIZE = 128;
     /** Màn chọn bản đồ của chế độ tùy chỉnh và vị trí mục "Vùng Đất" trong đó. */
     static final int MENU_SCREEN = 9, MENU_BASE_ROW = 4;
-    static final String MENU_LABEL = "Vùng Đất Rộng (Mới)";
+    static final String MENU_LABEL = "Map 1";
     /** Slot bản đồ gốc làm nền (góc trên trái) và ba slot lấy địa hình cho ba góc còn lại. */
     static final int BASE = 11;
     private static final int[][] QUADRANTS = {{7, 64, 0}, {8, 0, 64}, {6, 64, 64}};

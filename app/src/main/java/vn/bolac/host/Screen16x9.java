@@ -10,6 +10,9 @@ public final class Screen16x9 {
     /** Game được vẽ vào khung nét gấp RENDER lần (1278x720); phải khớp tools/make_font.py. */
     public static final int RENDER = 3;
 
+    /** Làm mịn hình nhân vật, công trình, bản đồ khi phóng 3x (Scale3x): bớt răng cưa mà vẫn nét. */
+    public static final boolean SMOOTH_SPRITES = !"0".equals(System.getProperty("tribes.smooth"));
+
     /** Chỉnh màu nhẹ: 1.0 = giữ nguyên bản. */
     public static final float SATURATION = 1.10f;
     public static final float CONTRAST = 1.06f;

@@ -615,8 +615,10 @@ public class Tests {
         }
         sleep(500);
         long worst3 = latencyRound("phong to x" + vn.bolac.host.Camera.zoom());
-        Touch.zoom(0.1f, 213, 120);
+        Touch.zoom(0.5f, 213, 120);
         sleep(500);
+        check("tro ve x1 de do khung hinh: " + vn.bolac.host.Camera.zoom(),
+                Math.abs(vn.bolac.host.Camera.zoom() - 1f) < 0.01f);
 
         double idle = fps(3000, null);
         final float[] dx = {0};
@@ -1253,9 +1255,34 @@ public class Tests {
             sleep(30);
         }
         sleep(1500);
-        check("khong thu nho qua x1: " + vn.bolac.host.Camera.zoom(),
-                Math.abs(vn.bolac.host.Camera.zoom() - 1f) < 0.01f);
+        check("thu nho toi x0.5, khong qua: " + vn.bolac.host.Camera.zoom(),
+                Math.abs(vn.bolac.host.Camera.zoom() - 0.5f) < 0.01f);
+        sleep(500);
+        check("thu nho: game dung nhieu luot ve (" + vn.bolac.host.Wide.lastPasses + ")",
+                vn.bolac.host.Wide.lastPasses >= 4);
         snap("2-zoomout");
+        // chạm lúc đang thu nhỏ: ô chạm là ô trên toàn bản đồ ở đúng chỗ ngón tay, kể cả ngoài vùng 21 x 14
+        for (int[] at : new int[][] {{300, 120}, {60, 60}, {400, 200}}) {
+            int top = GameState.getInt("ba", 22) - GameState.getByte("ax", 0);
+            float z = vn.bolac.host.Camera.zoom();
+            int gx0 = 0, gy0 = 0;
+            int wantX = (int) ((vn.bolac.host.Camera.originX() + at[0] / z) / 22);
+            int wantY = (int) ((vn.bolac.host.Camera.originY() + (at[1] - top) / z) / 16);
+            Touch.down(at[0], at[1]);
+            sleep(80);
+            Touch.up(at[0], at[1]);
+            sleep(500);
+            if (false) System.out.println("  DO  cham: truoc I,K=" + gx0 + "," + gy0 + " sau I,K=" + GameState.getByte("I", 0) + ","
+                    + GameState.getByte("K", 0) + " y,A=" + GameState.getByte("y", 0) + "," + GameState.getByte("A", 0)
+                    + " goc " + vn.bolac.host.Camera.originX() + "," + vn.bolac.host.Camera.originY());
+            int gotX, gotY;
+            synchronized (vn.bolac.host.Camera.class) {      // Wide đổi tạm camera game khi dựng lượt
+                gotX = GameState.getByte("I", 0) + GameState.getByte("y", 0);
+                gotY = GameState.getByte("K", 0) + GameState.getByte("A", 0);
+            }
+            check("cham o (" + at[0] + "," + at[1] + ") luc thu nho -> o " + wantX + "," + wantY + " (co "
+                    + gotX + "," + gotY + ")", Math.abs(gotX - wantX) <= 1 && Math.abs(gotY - wantY) <= 1);
+        }
         for (int i = 0; i < 30; i++) {
             Touch.zoom(1.1f, 213, 120);
             sleep(30);

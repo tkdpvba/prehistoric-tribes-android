@@ -24,16 +24,41 @@ public final class Camera {
     private static boolean dirty;
     private static volatile int framesDrawn;
 
-    public static final float MIN_ZOOM = 1f, MAX_ZOOM = 2f;
+    /** Thu nhỏ tới 50% (thấy gấp đôi bề ngang / bề dọc, xem Wide.java), phóng to tới 200%. */
+    public static final float MIN_ZOOM = 0.5f, MAX_ZOOM = 2f;
     private static volatile float zoom = 1;
     private static float wantFactor = 1, anchorX, anchorY;   // lần phóng chưa áp dụng
     private static int[] columnMap = new int[0];
+    /** Khi đang thu nhỏ (zoom < 1) góc trên trái của khung nhìn là (wx, wy) trên bản đồ, điểm thật; không gắn với camera của game. */
+    private static int wx, wy;
 
     private Camera() {}
 
     public static int offsetX() { return offX / S; }
     public static int offsetY() { return offY / S; }
     public static float zoom() { return zoom; }
+
+    /** Góc trên trái của khung nhìn trên toàn bản đồ, tính bằng điểm thật (bội của Screen16x9.RENDER). */
+    static float viewX() { return zoom < 1 ? wx : lastCol * TW + offX; }
+    static float viewY() { return zoom < 1 ? wy : lastRow * TH + offY; }
+    static int viewWidthPx() { return viewWidth(); }
+    static int viewHeightPx() { return viewHeight(); }
+    /** Góc trên trái của khung nhìn theo điểm logic (cho Hud, Touch). */
+    public static float originX() { return viewX() / S; }
+    public static float originY() { return viewY() / S; }
+
+    /**
+     * Touch dời vùng 21 x 14 của game tới chỗ chạm (khi đang thu nhỏ, ô chạm có thể nằm ngoài vùng
+     * đó). Khung nhìn của người chơi không đổi: Camera không coi đây là game tự dời camera.
+     */
+    static synchronized void moveGame(int col, int row) {
+        GameState.setByte("I", col);
+        GameState.setByte("K", row);
+        GameState.setBoolean("A", true);
+        lastCol = col;
+        lastRow = row;
+        if (zoom >= 1) dirty = true;
+    }
 
     /** Chụm / xòe hai ngón: nhân mức phóng với "factor", giữ nguyên điểm bản đồ ở (x, y). */
     static synchronized void pinch(float factor, float x, float y) {
@@ -67,12 +92,20 @@ public final class Camera {
             // game đặt camera giữa vùng đệm: lấy phần giữa tương ứng với khung đang nhìn
             int cols = GameState.getByte("O", 21), rows = GameState.getByte("P", 14);
             int mapW = GameState.getShort("c", 0), mapH = GameState.getShort("d", 0);
-            offX = zoom == 1 || col <= 0 ? 0
-                    : col >= mapW - cols ? Math.max(0, cols * TW - viewWidth())
-                    : Math.max(0, (cols * TW - viewWidth()) / 2);
-            offY = zoom == 1 || row <= 0 ? 0
-                    : row >= mapH - 1 - rows ? Math.max(0, rows * TH - viewHeight())
-                    : Math.max(0, (rows * TH - viewHeight()) / 2);
+            if (zoom < 1) {
+                // đang thu nhỏ: đưa tâm khung nhìn về tâm vùng game vừa chọn
+                wx = clamp(col * TW + (cols * TW - viewWidth()) / 2, 0, Math.max(0, mapW * TW - viewWidth()));
+                wy = clamp(row * TH + (rows * TH - viewHeight()) / 2, 0,
+                        Math.max(0, (mapH - 1) * TH - viewHeight()));
+                offX = offY = 0;
+            } else {
+                offX = zoom == 1 || col <= 0 ? 0
+                        : col >= mapW - cols ? Math.max(0, cols * TW - viewWidth())
+                        : Math.max(0, (cols * TW - viewWidth()) / 2);
+                offY = zoom == 1 || row <= 0 ? 0
+                        : row >= mapH - 1 - rows ? Math.max(0, rows * TH - viewHeight())
+                        : Math.max(0, (rows * TH - viewHeight()) / 2);
+            }
             lastCol = col;
             lastRow = row;
         }
@@ -110,6 +143,7 @@ public final class Camera {
         }
         sync();
         boolean zoomed = false;
+        float prevZoom = zoom;
         if (wantFactor != 1) {
             float next = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, zoom * wantFactor));
             if (Math.abs(next - 1) < 0.03f) next = 1;
@@ -134,13 +168,27 @@ public final class Camera {
         int maxX = Math.max(0, mapW * TW - viewW), maxY = Math.max(0, (mapH - 1) * TH - viewH);
 
         int col = lastCol, row = lastRow;
-        int x = col * TW + offX, y = row * TH + offY;
+        // vị trí khung nhìn trước khi kéo / phóng (lúc trước đó đang thu nhỏ thì lấy theo wx, wy)
+        int x = prevZoom < 1 ? wx : col * TW + offX, y = prevZoom < 1 ? wy : row * TH + offY;
+        if (zoom < 1) {
+            // thu nhỏ: khung nhìn tự do trên bản đồ, camera của game đứng yên (Wide dựng nhiều lượt)
+            int nx = clamp(x + dx, 0, maxX), ny = clamp(y + dy, 0, maxY);
+            boolean moved = zoomed || nx != wx || ny != wy;
+            wx = nx;
+            wy = ny;
+            return moved;
+        }
+        boolean fromWide = prevZoom < 1;
         if (dx != 0 || zoomed) {
             x = clamp(x + dx, 0, maxX);
+            col = Math.min(x / TW, maxCol);
+        } else if (fromWide) {
             col = Math.min(x / TW, maxCol);
         }
         if (dy != 0 || zoomed) {
             y = clamp(y + dy, 0, maxY);
+            row = Math.min(y / TH, maxRow);
+        } else if (fromWide) {
             row = Math.min(y / TH, maxRow);
         }
         // camera do game đặt (hoặc file lưu cũ) không được vượt quá số cột/hàng của bộ đệm
@@ -148,10 +196,10 @@ public final class Camera {
         row = clamp(row, 0, maxRow);
         int newX = clamp(x - col * TW, 0, Math.max(0, cols * TW - viewW));
         int newY = clamp(y - row * TH, 0, Math.max(0, rows * TH - viewH));
-        boolean moved = zoomed || newX != offX || newY != offY;
+        boolean moved = zoomed || fromWide || newX != offX || newY != offY;
         offX = newX;
         offY = newY;
-        if (col != lastCol || row != lastRow) {
+        if (col != lastCol || row != lastRow || fromWide) {
             keepPlacement(col - lastCol, row - lastRow);
             GameState.setByte("I", col);
             GameState.setByte("K", row);
@@ -201,6 +249,7 @@ public final class Camera {
         int height = Math.min(h * S, dh - toY);
         if (width <= 0 || height <= 0 || toX < 0) return false;
         int[] in = src.hostPixels(), out = dst.hostPixels();
+        if (z < 1) return Wide.blit(out, dw, dh, sx, sy, width, height, toX, toY, skip, z);
         if (z == 1) {
             int fromX = sx * S + offX, fromY = sy * S + offY;
             width = Math.min(width, sw - fromX);
@@ -252,7 +301,7 @@ public final class Camera {
     private static void drawExtraFrame() {
         if (dirty) {
             dirty = false;
-            GameState.call("m");                      // dựng lại bộ đệm bản đồ và nhân vật
+            Wide.m((javax.microedition.lcdui.Canvas) Runtime2d.current());   // dựng lại bộ đệm bản đồ và nhân vật
         }
         GameState.call("l");                          // yêu cầu vẽ ra màn hình
         long limit = System.currentTimeMillis() + 60;

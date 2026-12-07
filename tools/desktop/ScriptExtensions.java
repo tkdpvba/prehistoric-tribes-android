@@ -1,3 +1,4 @@
+import vn.bolac.host.Runtime2d;
 import vn.bolac.host.Touch;
 
 /**
@@ -8,7 +9,21 @@ import vn.bolac.host.Touch;
  */
 final class ScriptExtensions {
     static void run(String[] c) throws Exception {
-        if (c[0].equals("tap")) {
+        if (c[0].equals("reveal")) {
+            // bỏ sương mù của phe ta (để chụp ảnh kiểm tra vùng ghép khi thu nhỏ)
+            Object g = Runtime2d.current();
+            for (java.lang.reflect.Field f : g.getClass().getDeclaredFields()) {
+                if (f.getName().equals("a") && f.getType() == int[][][].class) {
+                    f.setAccessible(true);
+                    for (int[] col : ((int[][][]) f.get(g))[0]) java.util.Arrays.fill(col, -1);
+                }
+            }
+            Thread.sleep(500);
+        } else if (c[0].equals("zoom")) {
+            // zoom:<hệ số * 100>:<x>:<y>  chụm / xòe quanh điểm (x, y)
+            Touch.zoom(n(c[1]) / 100f, n(c[2]), n(c[3]));
+            Thread.sleep(700);
+        } else if (c[0].equals("tap")) {
             int x = n(c[1]), y = n(c[2]);
             Touch.down(x, y);
             Thread.sleep(80);

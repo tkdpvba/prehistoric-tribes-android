@@ -113,6 +113,8 @@ def hooks():
         ("f", ("O", "()V"), BLIT, (LAYOUT, "underlay", BLIT[2]), None, 1),
         ("d", PAINT, ("javax/microedition/lcdui/Graphics", "drawImage", f"({I}III)V"),
          (LAYOUT, "splash", f"({G}{I}III)V"), None, 1),
+        # thu nhỏ bản đồ (zoom xa): sau khi dựng bản đồ như thường, dựng thêm các lượt khác (Wide.java)
+        ("f", ("run", "()V"), ("f", "m", "()V"), ("vn/bolac/host/Wide", "m", f"({CANVAS})V"), None, 1),
         # mỗi khung hình game gọi Touch.frame() để xử lý thao tác chạm trên đúng luồng game
         ("f", ("h", "()V"), ("java/lang/Thread", "yield", "()V"),
          ("vn/bolac/host/Touch", "frame", "()V"), None, 1),

@@ -31,11 +31,16 @@ phe của mục 1.
 Bốn bộ lạc: toàn bộ phần mô phỏng (lớp `b`) chỉ biết 2 phe: kho tài nguyên `a[2][...]`, đối thủ
 tính bằng `phe ^ 1` (khoảng 15 chỗ), id phe từ `(id - 1) / 50`. Cần thêm dữ liệu, AI và luật thắng thua.
 
-## 3. Thu nhỏ bản đồ dưới 100%
+## 3. Thu nhỏ bản đồ dưới 100%: ĐÃ LÀM (x0,5), bằng cách dựng nhiều lượt
 
-Phóng to 100–200% đã chạy. Thu nhỏ cần game vẽ nhiều ô hơn khung 21 × 14 hiện có. Đã thử nới bộ đệm
-vẽ (35 × 23 ô): game ghép bảng giao diện vào cùng bộ đệm với bản đồ và có nhiều chỗ cố định 240, 192,
-208 điểm, nên bị lẫn hình (chữ hội thoại cũ, vệt đen). Đã quay lại cách an toàn.
+Nới bộ đệm của game thì lẫn hình (bảng giao diện cùng bộ đệm với bản đồ). Cách đã làm (`Wide.java`): khi
+mức phóng dưới 1, sau mỗi lần game dựng bản đồ, ta gọi lại đúng các hàm vẽ nền `n()` và vẽ người / vật /
+sương mù `u()` của game ở vài vị trí camera khác, mỗi lượt vẽ vào một ảnh nháp (đổi lớp vẽ của game, nên bộ
+đệm thật và trạng thái game không đổi), rồi ghép các lượt (mỗi lượt giữ phần giữa, chồng 6 cột) thành ảnh
+rộng và co về màn hình bằng trung bình điểm. Ở x0,5 là 6 lượt, khoảng 37 ms trên máy tính (nhịp game 120 ms);
+trên điện thoại chậm hơn, chưa đo. Chạm lúc thu nhỏ: `Touch.setCursor` đổi ô chạm trên màn hình thành ô
+trên toàn bản đồ rồi dời vùng 21 × 14 của game tới đó. Giới hạn: hình nhân vật / công trình rộng hơn 3 ô
+sát mép giữa hai lượt có thể bị cụt; chọn quét một vùng lớn hơn 21 × 14 ô chưa được.
 
 ## 4. Hoạt ảnh nhân vật mượt hơn
 

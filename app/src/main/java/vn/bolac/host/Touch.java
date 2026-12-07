@@ -168,16 +168,30 @@ public final class Touch {
     }
 
     private static void setCursor(int x, int y) {
+        // khóa Camera: Wide đổi tạm camera của game khi dựng các lượt thu nhỏ, không đọc / ghi xen vào đó
+        synchronized (Camera.class) {
+            setCursorLocked(x, y);
+        }
+    }
+
+    private static void setCursorLocked(int x, int y) {
         int visW = GameState.getByte("O", 21), visH = GameState.getByte("P", 14);
         int mapW = GameState.getShort("c", 0), mapH = GameState.getShort("d", 0);
         int top = GameState.getInt("ba", 22) - GameState.getByte("ax", 0);
         float z = Camera.zoom();
-        int col = clamp(((int) (x / z) + Camera.offsetX()) / TILE_W, 0,
-                Math.min(visW - 1, mapW - 1 - GameState.getByte("I", 0)));
-        int row = clamp(((int) ((y - top) / z) + Camera.offsetY()) / TILE_H, 0,
-                Math.min(visH - 1, mapH - 2 - GameState.getByte("K", 0)));
-        GameState.setByte("y", col);
-        GameState.setByte("A", row);
+        // ô trên toàn bản đồ ở chỗ ngón tay chạm
+        int gx = clamp((int) ((Camera.originX() + x / z) / TILE_W), 0, Math.max(0, mapW - 1));
+        int gy = clamp((int) ((Camera.originY() + (y - top) / z) / TILE_H), 0, Math.max(0, mapH - 2));
+        int camX = GameState.getByte("I", 0), camY = GameState.getByte("K", 0);
+        int newX = camX, newY = camY;
+        if (gx < camX || gx >= camX + visW) newX = clamp(gx - visW / 2, 0, Math.max(0, mapW - visW));
+        if (gy < camY || gy >= camY + visH) newY = clamp(gy - visH / 2, 0, Math.max(0, mapH - 1 - visH));
+        if (newX != camX || newY != camY) {
+            // đang thu nhỏ: ô chạm nằm ngoài vùng 21 x 14 của game, dời vùng đó tới chỗ chạm
+            Camera.moveGame(newX, newY);
+        }
+        GameState.setByte("y", gx - newX);
+        GameState.setByte("A", gy - newY);
     }
 
     // ------------------------------------------------------------------ gửi phím

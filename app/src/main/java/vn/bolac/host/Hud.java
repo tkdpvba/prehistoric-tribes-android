@@ -496,8 +496,13 @@ public final class Hud {
         }
         int top = GameState.getInt("ba", BAR) - GameState.getByte("ax", 0);
         float z = Camera.zoom();
-        int x = (int) (((GameState.getByte("y", 0) - cols / 2) * 22 - Camera.offsetX()) * z);
-        int y = top + (int) (((GameState.getByte("A", 0) - rows / 2) * 16 - Camera.offsetY()) * z);
+        int cellX, cellY;
+        synchronized (Camera.class) {       // Wide đổi tạm camera game khi dựng lượt thu nhỏ
+            cellX = GameState.getByte("I", 0) + GameState.getByte("y", 0);
+            cellY = GameState.getByte("K", 0) + GameState.getByte("A", 0);
+        }
+        int x = (int) (((cellX - cols / 2) * 22 - Camera.originX()) * z);
+        int y = top + (int) (((cellY - rows / 2) * 16 - Camera.originY()) * z);
         return new int[] {x, y, (int) (cols * 22 * z), (int) (rows * 16 * z)};
     }
 

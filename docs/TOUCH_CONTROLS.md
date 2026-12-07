@@ -10,7 +10,7 @@ Tọa độ dưới đây tính trên khung logic 426×240 (mã trong `Touch.jav
 | Kéo một ngón | Dời bản đồ (mượt theo từng điểm ảnh, thả tay còn trượt theo đà) |
 | Giữ khoảng 0,35 giây (hiện vòng vàng) rồi kéo | Quét chọn nhiều dân |
 | Kéo hai ngón | Cũng dời bản đồ |
-| Xòe / chụm hai ngón | Phóng to tới x2 / thu về x1 (chưa thu nhỏ quá cỡ gốc) |
+| Xòe / chụm hai ngón | Phóng to tới x2, thu nhỏ tới x0,5 (thấy gấp đôi bề ngang và bề dọc; xem `Wide.java`). Khi thu nhỏ, chạm vào ô nào thì game dời vùng 21 × 14 ô của nó tới ô đó |
 | Đang đặt công trình / cờ: kéo bóng | Bóng bám theo ngón tay từng ô, vẽ lại ngay (không chờ nhịp game) |
 | Đang đặt công trình: chạm, hoặc kéo chính bóng công trình | Dời bóng |
 | Đang đặt công trình: ✓ / ✗ cạnh bóng | Xây (đặt được thì tự đóng bảng xây, về màn chơi; chỗ sai thì vẫn ở chế độ đặt) / hủy |
@@ -41,8 +41,7 @@ và 10 rìu tomahawk vào kho (kho ô 9, 10; tối đa 99), đưa máu và kỹ 
 
 ## Bản đồ mở rộng
 
-Chơi → Tùy Chỉnh (mở ngay, không cần qua màn 1 chiến dịch) → độ khó → hàng vàng **"Vùng Đất Rộng
-(Mới)"** dưới danh sách bản đồ gốc. Bản đồ 128 × 128 ô: góc trên trái là "Vùng Đất" gốc (dân, kẻ địch,
+Chơi → Tùy Chỉnh (mở ngay, không cần qua màn 1 chiến dịch) → độ khó → hàng vàng **"Map 1"** dưới danh sách bản đồ gốc. Bản đồ 128 × 128 ô: góc trên trái là "Vùng Đất" gốc (dân, kẻ địch,
 vật thể giữ nguyên), ba góc còn lại ghép địa hình của "Hồ Lớn", "Đèo Sa Mạc", "Nhà Mới" (cắt 64 × 64),
 có 8 lối đi mở qua đường ghép. File bản đồ gốc không bị sửa; chọn "Vùng Đất" thường vẫn ra bản 64 × 64.
 Lưu / tải: dùng ô lưu như mọi ván tùy chỉnh, kèm tệp phụ `xmap_t2.dat` (cờ bản đồ rộng và sương mù

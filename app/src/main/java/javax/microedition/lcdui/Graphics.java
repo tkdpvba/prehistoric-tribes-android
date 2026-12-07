@@ -1,5 +1,7 @@
 package javax.microedition.lcdui;
 
+import vn.bolac.host.Screen16x9;
+
 import vn.bolac.host.GameFont;
 
 public class Graphics {
@@ -139,6 +141,10 @@ public class Graphics {
         }
         if (src.s != 1 && src.s != dst.s) throw new IllegalStateException("mat do anh khong khop");
         int s = dst.s, stride = dst.w * s;
+        if (src.s == 1 && s == 3 && Screen16x9.SMOOTH_SPRITES) {
+            blitSmooth(src, xs, ys, w, h, transform, dx, dy, x0, y0, x1, y1);
+            return;
+        }
         for (int y = y0; y < y1; y++) {
             int v = y - dy;
             for (int x = x0; x < x1; x++) {
@@ -171,6 +177,35 @@ public class Graphics {
                         for (int i = 0; i < s; i++) put(at + i, src.px[from + i]);
                     }
                 }
+            }
+        }
+    }
+
+    /** Như vòng vẽ chính nhưng lấy từng điểm con của bản làm mịn 3x (Image.hostSmoothed). */
+    private void blitSmooth(Image src, int xs, int ys, int w, int h, int transform,
+                            int dx, int dy, int x0, int y0, int x1, int y1) {
+        int[] hi = src.hostSmoothed(xs, ys, w, h);
+        int hw = w * 3, hh = h * 3, stride = dst.w * 3;
+        for (int y = y0 * 3; y < y1 * 3; y++) {
+            int v = y - dy * 3;
+            int row = y * stride;
+            for (int x = x0 * 3; x < x1 * 3; x++) {
+                int u = x - dx * 3;
+                int sx, sy;
+                switch (transform) {
+                    case 1: sx = u;          sy = hh - 1 - v; break;
+                    case 2: sx = hw - 1 - u; sy = v;          break;
+                    case 3: sx = hw - 1 - u; sy = hh - 1 - v; break;
+                    case 4: sx = v;          sy = u;          break;
+                    case 5: sx = v;          sy = hh - 1 - u; break;
+                    case 6: sx = hw - 1 - v; sy = u;          break;
+                    case 7: sx = hw - 1 - v; sy = hh - 1 - u; break;
+                    default: sx = u;         sy = v;          break;
+                }
+                int c = hi[sy * hw + sx];
+                int a = c >>> 24;
+                if (a == 0) continue;
+                dst.px[row + x] = a == 255 ? c : blend(dst.px[row + x], c, a);
             }
         }
     }
