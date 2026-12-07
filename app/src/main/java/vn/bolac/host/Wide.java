@@ -108,6 +108,10 @@ public final class Wide {
         // giữ khóa Camera: Touch (luồng khác) dời camera game bằng Camera.moveGame, không được xen vào giữa
         synchronized (Camera.class) {
         Snapshot snapshot = new Snapshot(game);
+        // ô con trỏ trên toàn bản đồ: khung chọn, mũi tên đích, bóng công trình đều vẽ theo con trỏ
+        int cursorX = GameState.getByte("I", 0) + GameState.getByte("y", 0);
+        int cursorY = GameState.getByte("K", 0) + GameState.getByte("A", 0);
+        int savedY = GameState.getByte("y", 0), savedA = GameState.getByte("A", 0);
         try {
             layers[n0] = scratch[0].getGraphics();
             layers[n1] = scratch[1].getGraphics();
@@ -121,27 +125,77 @@ public final class Wide {
                     GameState.setBoolean("A", true);
                     GameState.setInt("ad", 0);
                     GameState.setInt("ae", 0);
+                    // con trỏ tính theo vùng của lượt này (có thể ngoài 0..20 / 0..13: vẽ bị cắt ở mép ảnh nháp)
+                    int cy = cursorX - i, ca = cursorY - k;
+                    GameState.setByte("y", clamp(cy, -100, 100));
+                    GameState.setByte("A", clamp(ca, -100, 100));
                     GameState.call("n");
+                    GameState.call("w");                  // khung quét chọn, khung công trình dưới con trỏ
                     GameState.call("u");
+                    callCursor(game, clamp(cy, -100, 100) * 22, clamp(ca, -100, 100) * 16);   // mũi tên đích, bóng công trình
                     passes++;
                     int fromC = Math.max(gc, i), toC = Math.min(Math.min(gc + stepC, i + cols), c1);
                     int fromR = Math.max(gr, k), toR = Math.min(Math.min(gr + stepR, k + rows), r1);
                     copy(scratch[1], i, k, fromC, toC, fromR, toR, c0, r0, bufW * S);
+                    snapshot.restore();      // c() tắt cờ hiệu ứng đích khi hết hình: lượt sau phải thấy lại
                 }
             }
         } finally {
             layers[n0] = saved0;
             layers[n1] = saved1;
-            if (System.getProperty("tribes.widedebug") != null) {
-                System.out.println("wide " + passes + " luot, " + (System.nanoTime() - started) / 1000000 + " ms");
-            }
+            GameState.setByte("y", savedY);
+            GameState.setByte("A", savedA);
             snapshot.restore();
         }
         }
         cellC0 = c0;
         cellR0 = r0;
+        if (GameState.getBoolean("u", false)) drawSelectionFrame(cursorXAtEnd(), cursorYAtEnd(), c0, r0);
         lastPasses = passes;
         valid = true;
+    }
+
+    private static int cursorXAtEnd() { return GameState.getByte("I", 0) + GameState.getByte("y", 0); }
+    private static int cursorYAtEnd() { return GameState.getByte("K", 0) + GameState.getByte("A", 0); }
+
+    /**
+     * Khung quét chọn: game vẽ nó dày 1 điểm, thu nhỏ xuống thì mờ mất. Vẽ lại đè lên ảnh ghép với bề dày
+     * đủ để sau khi thu nhỏ vẫn còn khoảng 3 điểm màn hình.
+     */
+    private static void drawSelectionFrame(int cx, int cy, int c0, int r0) {
+        int g = GameState.getInt("G", -1), h = GameState.getInt("H", -1);
+        if (g < 0 || h < 0) return;
+        int left = Math.min(g, cx) * TW - c0 * TW, right = (Math.max(g, cx) + 1) * TW - c0 * TW;
+        int top = Math.min(h, cy) * TH - r0 * TH, bottom = (Math.max(h, cy) + 1) * TH - r0 * TH;
+        int t = Math.max(S, Math.round(3 / Math.max(0.1f, Camera.zoom())));
+        int color = 0xFF10DD64;
+        fillRect(left - t / 2, top - t / 2, right + t / 2, top + t - t / 2, color);
+        fillRect(left - t / 2, bottom - t / 2, right + t / 2, bottom + t - t / 2, color);
+        fillRect(left - t / 2, top - t / 2, left + t - t / 2, bottom + t / 2, color);
+        fillRect(right - t / 2, top - t / 2, right + t - t / 2, bottom + t / 2, color);
+    }
+
+    private static void fillRect(int x0, int y0, int x1, int y1, int color) {
+        x0 = clamp(x0, 0, pixW);
+        x1 = clamp(x1, 0, pixW);
+        y0 = clamp(y0, 0, pixH);
+        y1 = clamp(y1, 0, pixH);
+        for (int y = y0; y < y1; y++) Arrays.fill(pixels, y * pixW + x0, y * pixW + x1, color);
+    }
+
+    private static java.lang.reflect.Method cursorMethod;
+
+    /** Gọi f.c(II)V: vẽ mũi tên đích của lệnh vừa ra, con trỏ / bóng công trình ở (x, y) của bộ đệm. */
+    private static void callCursor(Canvas game, int x, int y) {
+        try {
+            if (cursorMethod == null) {
+                cursorMethod = game.getClass().getDeclaredMethod("c", int.class, int.class);
+                cursorMethod.setAccessible(true);
+            }
+            cursorMethod.invoke(game, x, y);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     /** Chép các ô toàn cục [fromC, toC) x [fromR, toR) của một lượt vào ảnh ghép. */

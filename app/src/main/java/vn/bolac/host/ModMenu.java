@@ -26,7 +26,7 @@ public final class ModMenu {
     private static final int HP = 1919, MAX_HP = 6767, AGE = 1414, MELEE = 1616, RANGED = 1717;
 
     private static final int RES_MINE = 0, RES_ENEMY = 1, WEAPONS = 2, POWER = 3, SPAWN_MINE = 4,
-            SPAWN_ENEMY = 5, AUTO = 6, CLOSE = 7, ITEMS = 8;
+            SPAWN_ENEMY = 5, AUTO = 6, NO_FOG = 7, FULL_MAP = 8, CLOSE = 9, ITEMS = 10;
 
     private static volatile boolean open;
     private static volatile int sel;
@@ -64,6 +64,8 @@ public final class ModMenu {
             case SPAWN_MINE: return "Thêm 5 Dân Ta";
             case SPAWN_ENEMY: return "Thêm 5 Dân Địch";
             case AUTO: return "Tự Đóng Gợi Ý: " + (GameState.modAuto() ? "Bật" : "Tắt");
+            case NO_FOG: return "Xóa Sương Mù: " + (Fog.cleared() ? "Bật" : "Tắt");
+            case FULL_MAP: return "Mở Full Map: " + (Fog.fullMap() ? "Bật" : "Tắt");
             default: return "Đóng Menu";
         }
     }
@@ -114,6 +116,14 @@ public final class ModMenu {
             case AUTO:
                 GameState.setModAuto(!GameState.modAuto());
                 message = label(AUTO);
+                break;
+            case NO_FOG:
+                Fog.toggleClear();
+                message = label(NO_FOG);
+                break;
+            case FULL_MAP:
+                Fog.toggleFull();
+                message = label(FULL_MAP);
                 break;
             default:
                 open = false;

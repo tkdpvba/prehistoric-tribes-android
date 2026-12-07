@@ -115,6 +115,8 @@ def hooks():
          (LAYOUT, "splash", f"({G}{I}III)V"), None, 1),
         # thu nhỏ bản đồ (zoom xa): sau khi dựng bản đồ như thường, dựng thêm các lượt khác (Wide.java)
         ("f", ("run", "()V"), ("f", "m", "()V"), ("vn/bolac/host/Wide", "m", f"({CANVAS})V"), None, 1),
+        # mức sương mù của ô (menu hack: xóa sương mù, mở full map)
+        ("f", None, ("f", "a", "(II)B"), ("vn/bolac/host/Fog", "level", f"({CANVAS}II)B"), None, 11),
         # mỗi khung hình game gọi Touch.frame() để xử lý thao tác chạm trên đúng luồng game
         ("f", ("h", "()V"), ("java/lang/Thread", "yield", "()V"),
          ("vn/bolac/host/Touch", "frame", "()V"), None, 1),

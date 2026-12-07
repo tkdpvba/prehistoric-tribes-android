@@ -668,8 +668,8 @@ public class Tests {
     static void spawnMany(int each) {
         pressKey(48, 600);                               // mở menu hack
         for (int i = 0; i < each / 5; i++) {
-            tapWait(213, 22 + 19 * 5 + 9, 400);          // thêm 5 dân ta
-            tapWait(213, 22 + 19 * 6 + 9, 400);          // thêm 5 dân địch
+            tapWait(213, 3 + 19 * 5 + 9, 400);           // thêm 5 dân ta
+            tapWait(213, 3 + 19 * 6 + 9, 400);           // thêm 5 dân địch
         }
         pressKey(48, 600);
     }
@@ -1035,7 +1035,7 @@ public class Tests {
         Touch.up(20, 12);
         sleep(500);
         check("chon mot nguoi van mo duoc menu hack", GameState.modOpen());
-        tapWait(213, 22 + 19 * 4 + 9, 800);
+        tapWait(213, 3 + 19 * 4 + 9, 800);
         System.out.println("  dat  mau " + hp0 + "/" + max0 + " -> " + e[1919 + id] + "/" + e[6767 + id]
                 + ", danh " + e[1616 + id] + "/" + e[1717 + id]);
         check("tang dung nguoi dang chon (ky nang toi da cua game la 9)",
@@ -1336,7 +1336,7 @@ public class Tests {
         pressKey(48, 800);
         snap("7-hack");
         short[] kho = GameState.getShortTable("a")[0].clone();
-        tapWait(213, 22 + 19 * 3 + 9, 800);     // thêm vũ khí (menu nằm giữa màn hình)
+        tapWait(213, 3 + 19 * 3 + 9, 800);     // thêm vũ khí (menu nằm giữa màn hình)
         short[] sau = GameState.getShortTable("a")[0];
         boolean khac = true;
         for (int i = 5; i <= 8; i++) {                 // các vũ khí khác (đá ở ô 6 game tự tính lại)
@@ -1347,7 +1347,7 @@ public class Tests {
                 sau[9] == kho[9] + 10 && sau[10] == kho[10] + 10 && khac
                         && sau[5] == kho[5] && sau[7] == kho[7] && sau[8] == kho[8]);
         GameState.setByte("k", 3);
-        tapWait(213, 22 + 19 * 4 + 9, 800);     // max máu, sức mạnh
+        tapWait(213, 3 + 19 * 4 + 9, 800);     // max máu, sức mạnh
         e = GameState.getBytes("e");
         check("nguoi chon duoc max (mau " + e[6767 + 3] + ", danh " + e[1616 + 3] + ")",
                 e[1616 + 3] == 9 && e[1919 + 3] == e[6767 + 3] && e[6767 + 3] >= 90);

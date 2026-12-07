@@ -30,6 +30,8 @@ public class DesktopRunner implements Host {
         File shots = new File(args[2]);
         shots.mkdirs();
         DesktopRunner host = new DesktopRunner();
+        instance = host;
+        shotsDir = shots;
         host.save = new File(args[3]);
         host.save.mkdirs();
         Runtime2d.start(host, "tribes", w, h);
@@ -55,6 +57,9 @@ public class DesktopRunner implements Host {
         System.out.println(err == null ? "khong co loi" : "loi cuoi: " + err);
         System.exit(err == null ? 0 : 1);
     }
+
+    static DesktopRunner instance;
+    static File shotsDir;
 
     private static void press(int code, int ms) throws InterruptedException {
         Runtime2d.key(code, true);

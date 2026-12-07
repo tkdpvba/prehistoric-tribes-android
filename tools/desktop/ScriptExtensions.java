@@ -49,6 +49,24 @@ final class ScriptExtensions {
             Touch.up(x1, y1);
             System.out.println("keo " + ms + " ms: ve them " + frames + " khung, tu luu "
                     + vn.bolac.host.Saver.count() + " lan");
+        } else if (c[0].equals("selshot")) {
+            // selshot:<x0>:<y0>:<x1>:<y1>:<tên ảnh>  giữ rồi kéo, chụp ảnh khi ngón tay còn đang giữ
+            int x0 = n(c[1]), y0 = n(c[2]), x1 = n(c[3]), y1 = n(c[4]);
+            Touch.down(x0, y0);
+            Thread.sleep(600);
+            for (int i = 1; i <= 10; i++) {
+                Thread.sleep(60);
+                Touch.move(x0 + (x1 - x0) * i / 10, y0 + (y1 - y0) * i / 10);
+            }
+            Thread.sleep(500);
+            System.out.println("selshot " + c[5] + ": u=" + vn.bolac.host.GameState.getBoolean("u", false)
+                    + " G,H=" + vn.bolac.host.GameState.getInt("G", -9) + "," + vn.bolac.host.GameState.getInt("H", -9)
+                    + " I,K=" + vn.bolac.host.GameState.getByte("I", -9) + "," + vn.bolac.host.GameState.getByte("K", -9)
+                    + " y,A=" + vn.bolac.host.GameState.getByte("y", -9) + "," + vn.bolac.host.GameState.getByte("A", -9)
+                    + " w=" + vn.bolac.host.GameState.getByte("w", -9) + " F=" + vn.bolac.host.GameState.getByte("F", -9)
+                    + " k=" + vn.bolac.host.GameState.getByte("k", -9));
+            DesktopRunner.instance.shot(new java.io.File(DesktopRunner.shotsDir, c[5] + ".png"));
+            Touch.up(x1, y1);
         } else if (c[0].equals("select")) {
             int x0 = n(c[1]), y0 = n(c[2]), x1 = n(c[3]), y1 = n(c[4]);
             Touch.down(x0, y0);
