@@ -151,6 +151,7 @@ public class Tests {
         int bad = 0;
         for (int y = 0; y < h; y++) {
             for (int x = 0; x < w; x++) {
+                if (vn.bolac.host.BigMap.inSeamBand(ox + x, oy + y)) continue;   // dải ghép được tổng hợp lại, không so với nguồn
                 int got = tiles[oy + y][ox + x] & 255, want = src[y][x];
                 boolean same = want <= 8 ? got >= want && got <= want + 2 && got <= 10 : got == want;
                 if (!same) bad++;
@@ -1056,6 +1057,41 @@ public class Tests {
                 + " k=" + GameState.getByte("k", -9) + " unit@" + e[id] + "," + e[101 + id]);
     }
 
+    static void dumpBigTiles() throws Exception {
+        newCustom(5);
+        System.out.println("  dat  blend band " + vn.bolac.host.BigMap.blendBand);
+        short[][] t = GameState.getWordTable("b"), c = GameState.getWordTable("c");
+        StringBuilder sb = new StringBuilder();
+        for (int y = 0; y < 128; y++) { for (int x = 0; x < 128; x++) sb.append(t[y][x] & 255).append(x < 127 ? "," : ""); sb.append('\n'); }
+        Files.write(new File("/tmp/q/bigtiles.csv").toPath(), sb.toString().getBytes("utf-8"));
+        sb = new StringBuilder();
+        for (int y = 0; y < 128; y++) { for (int x = 0; x < 128; x++) sb.append(c[y][x]).append(x < 127 ? "," : ""); sb.append('\n'); }
+        Files.write(new File("/tmp/q/bigcells.csv").toPath(), sb.toString().getBytes("utf-8"));
+    }
+
+    static void shotsBig() throws Exception {
+        int RENDERS = vn.bolac.host.Screen16x9.RENDER;
+        newCustom(5);
+        sleep(1000);
+        short[][] a0 = GameState.getShortTable("a");
+        for (int i = 0; i < 30; i++) { Touch.zoom(0.9f, 213, 120); sleep(30); }
+        sleep(1500);
+        java.lang.reflect.Method tg = vn.bolac.host.Fog.class.getDeclaredMethod("toggleClear");
+        tg.setAccessible(true);
+        tg.invoke(null);
+        java.lang.reflect.Method mv = vn.bolac.host.Camera.class.getDeclaredMethod("moveGame", int.class, int.class);
+        mv.setAccessible(true);
+        int[][] cs = {{64, 32}, {64, 64}, {64, 96}, {32, 64}, {96, 64}, {32, 32}, {96, 96}};
+        for (int[] c : cs) {
+            java.lang.reflect.Field fx = vn.bolac.host.Camera.class.getDeclaredField("wx"), fy = vn.bolac.host.Camera.class.getDeclaredField("wy");
+            fx.setAccessible(true); fy.setAccessible(true);
+            synchronized (vn.bolac.host.Camera.class) { fx.setInt(null, Math.max(0, (c[0] - 19) * 22 * RENDERS)); fy.setInt(null, Math.max(0, (c[1] - 15) * 16 * RENDERS)); }
+            { java.lang.reflect.Method rd = vn.bolac.host.Camera.class.getDeclaredMethod("redraw"); rd.setAccessible(true); rd.invoke(null); }
+            sleep(1500);
+            snap("big-" + c[0] + "-" + c[1]);
+        }
+    }
+
     static void dumpState() {
         newCampaign();
         sleep(Integer.getInteger("dumpwait", 800));
@@ -1569,9 +1605,10 @@ public class Tests {
         int d0 = tileDiff(base, 0, 0, 64, 64), d1 = tileDiff(lake, 64, 0, 64, 64),
                 d2 = tileDiff(pass, 0, 64, 64, 64), d3 = tileDiff(home, 64, 64, 64, 64);
         int carved = vn.bolac.host.BigMap.carved;
-        check("4 goc dung dia hinh goc, chi khac o cac loi di mo qua duong ghep (khac " + d0 + "+" + d1
+        check("4 goc dung dia hinh goc ngoai dai ghep, chi khac o cac loi di (khac " + d0 + "+" + d1
                 + "+" + d2 + "+" + d3 + " o, mo " + carved + " o, " + vn.bolac.host.BigMap.passes + " loi)",
-                d0 + d1 + d2 + d3 == carved && vn.bolac.host.BigMap.passes == 8);
+                d0 + d1 + d2 + d3 <= carved && vn.bolac.host.BigMap.passes == 8);
+        check("duong ghep da duoc lam lien mach (dai " + vn.bolac.host.BigMap.blendBand + ")", vn.bolac.host.BigMap.blendBand > 0);
         System.out.println("  dat  vat the dat them o 3 goc moi: " + vn.bolac.host.BigMap.thingsPlaced);
         dumpCells("big-cells");
         int[] reach = reachable(GameState.getWords("e")[3], GameState.getWords("e")[101 + 3]);
@@ -1685,6 +1722,7 @@ public class Tests {
         check("tai lai van la ban do rong", vn.bolac.host.BigMap.active());
         sleep(1000);
         String sum = mapSummary();
+        if (!sum.equals(want[0])) System.out.println("  dat  luu=" + want[0] + "\n  dat  nay=" + sum);
         check("ban do, cong trinh giong luc luu", sum.equals(want[0]));
         if (!sum.equals(want[0])) System.out.println("  " + sum + "\n  " + want[0]);
         short[] e = GameState.getWords("e");

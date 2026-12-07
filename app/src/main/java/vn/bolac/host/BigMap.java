@@ -266,6 +266,8 @@ public final class BigMap {
             for (int i = 0; i < OBJECT_SLOTS; i++) e[OBJ_TYPE + i] = 0;   // như sau f.aM()
             call(game, "aN");
 
+            short[][] baseTiles = new short[HALF][HALF];
+            for (int y = 0; y < HALF; y++) System.arraycopy(tiles[y], 0, baseTiles[y], 0, HALF);
             for (int k = 0; k < QUADRANTS.length; k++) {
                 int[] quad = QUADRANTS[k];
                 for (int y = 0; y < HALF; y++) {
@@ -286,8 +288,10 @@ public final class BigMap {
                 }
             }
             passes = carved = 0;
+            lane = new boolean[SIZE][SIZE];
             carve(tiles, cells, true);
             carve(tiles, cells, false);
+            blendSeams(tiles, cells, new short[][][] {baseTiles, parts[0], parts[1], parts[2]}, art, info);
             for (int i = 0; i < SIZE; i++) {                           // viền mới
                 cells[0][i] = -126;
                 cells[SIZE - 1][i] = -126;
@@ -361,6 +365,7 @@ public final class BigMap {
                     if (tiles[y][x] != ground) carved++;
                     tiles[y][x] = ground;
                     cells[y][x] = 0;
+                    lane[y][x] = true;
                 }
             }
             passes++;
@@ -368,6 +373,358 @@ public final class BigMap {
     }
 
     public static volatile int passes, carved;
+
+    // ------------------------------------------------------------------ làm liền các đường ghép
+
+    /** Dải hai bên đường ghép (x = 64, y = 64) được tổng hợp lại cho liền mạch; thử lần lượt các bề rộng. */
+    static final int[] BANDS = {6, 9, 13, 18};
+    private static boolean[][] lane;                 // ô nằm trên lối đi đã mở (phải giữ đi được)
+    public static volatile int blendBand;            // cho kiểm thử: bề rộng dải đã dùng (0: giữ nguyên bản ghép)
+    public static volatile int blendBadWindows;      // khối 2 x 2 không có trong bản đồ nguồn còn lại ở dải
+
+    /** Ô nằm trong dải ghép đã tổng hợp lại (cho kiểm thử). */
+    public static boolean inSeamBand(int x, int y) { return blendBand > 0 && inBand(x, y, blendBand); }
+
+    private static boolean inBand(int x, int y, int band) {
+        return Math.abs(x - HALF) < band || Math.abs(y - HALF) < band || Math.abs(x - HALF + 1) < band || Math.abs(y - HALF + 1) < band;
+    }
+
+    /** Luật ghép tile học từ bản đồ nguồn: tile nào được đứng cạnh tile nào theo từng hướng, và các khối 2 x 2 hợp lệ. */
+    private static final class Rules {
+        final long[] right = new long[1024], left = new long[1024], down = new long[1024], up = new long[1024];
+        final java.util.HashSet<Integer> windows = new java.util.HashSet<Integer>();
+        final boolean[] universe = new boolean[256];
+
+        static void set(long[] m, int a, int b) { m[a * 4 + (b >> 6)] |= 1L << (b & 63); }
+
+        Rules(short[][][] sources) {
+            for (short[][] src : sources) {
+                for (int y = 0; y < HALF; y++) {
+                    for (int x = 0; x < HALF; x++) {
+                        int t = canon(src[y][x] & 255);
+                        universe[t] = true;
+                        if (x < HALF - 1) { int r = canon(src[y][x + 1] & 255); set(right, t, r); set(left, r, t); }
+                        if (y < HALF - 1) { int d = canon(src[y + 1][x] & 255); set(down, t, d); set(up, d, t); }
+                        if (x < HALF - 1 && y < HALF - 1) windows.add(window(canon(src[y][x] & 255), canon(src[y][x + 1] & 255), canon(src[y + 1][x] & 255), canon(src[y + 1][x + 1] & 255)));
+                    }
+                }
+            }
+        }
+    }
+
+    /** Đất nền 0..8 do game cộng ngẫu nhiên 0..2 vào loại đất (0, 3, 6): quy về loại để kết quả không phụ thuộc số ngẫu nhiên. */
+    private static int canon(int t) { return t <= 8 ? t / 3 * 3 : t; }
+
+    private static int window(int a, int b, int c, int d) { return a | b << 8 | c << 16 | d << 24; }
+
+    /**
+     * Bốn bản đồ nguồn có mép riêng (hồ, vách đá, rừng cắt thẳng ở x = 63 / 64) nên ghép lại có đường nối.
+     * Học từ bốn bản đồ nguồn tile nào được đứng cạnh tile nào, rồi tổng hợp lại các ô quanh đường ghép theo kiểu
+     * "wave function collapse": hai ô kề nhau luôn là cặp hợp lệ, ô nào còn giữ được tile cũ thì giữ, khi chọn
+     * ưu tiên tile tạo ra khối 2 x 2 đã gặp trong bản đồ nguồn (góc viền khớp). Ô có vật thể / người / công
+     * trình giữ nguyên, ô trên lối đã mở giữ khả năng đi lại. Thứ tự và lựa chọn dùng bộ sinh số cố định nên
+     * tải lại bản lưu ra đúng bản đồ cũ. Không tổng hợp được (hoặc mất đường đi giữa các góc) thì giữ bản ghép thô.
+     */
+    private static void blendSeams(short[][] tiles, short[][] cells, short[][][] sources, short[][] art, short[][] info) {
+        Rules rules = new Rules(sources);
+        boolean[] free = new boolean[256];
+        for (int t = 0; t < 256; t++) free[t] = occupancy(t, art, info) == 0;
+        short[][] original = new short[SIZE][SIZE], savedCells = new short[SIZE][SIZE];
+        for (int y = 0; y < SIZE; y++) {
+            for (int x = 0; x < SIZE; x++) original[y][x] = (short) canon(tiles[y][x] & 255);
+            System.arraycopy(cells[y], 0, savedCells[y], 0, SIZE);
+        }
+        if (DBG) { long h = 7, hc = 7; for (int y = 0; y < SIZE; y++) for (int x = 0; x < SIZE; x++) { h = h * 31 + original[y][x]; hc = hc * 31 + savedCells[y][x]; } System.out.println("blend input tiles " + h + " cells " + hc); }
+        blendBand = 0;
+        for (int band : BANDS) {
+            boolean[][] var = new boolean[SIZE][SIZE];
+            for (int y = 0; y < SIZE; y++) {
+                for (int x = 0; x < SIZE; x++) {
+                    int c = savedCells[y][x];
+                    var[y][x] = inBand(x, y, band) && (c == 0 || c == -126 || c == -125 || c == -124);
+                }
+            }
+            for (int attempt = 0; attempt < 4; attempt++) {
+                short[][] out = synthesize(original, var, rules, free, attempt);
+                if (DBG) System.out.println("blend band " + band + " attempt " + attempt + " synth=" + (out != null));
+                if (out == null) continue;
+                polish(out, var, rules);
+                short[][] newCells = new short[SIZE][SIZE];
+                for (int y = 0; y < SIZE; y++) {
+                    System.arraycopy(savedCells[y], 0, newCells[y], 0, SIZE);
+                    for (int x = 0; x < SIZE; x++) {
+                        if (var[y][x] && out[y][x] != original[y][x]) newCells[y][x] = occupancy(out[y][x] & 255, art, info);
+                    }
+                }
+                if (!connected(newCells)) { if (DBG) System.out.println("blend not connected"); continue; }
+                int bad = 0;
+                for (int y = 0; y < SIZE - 1; y++) {
+                    for (int x = 0; x < SIZE - 1; x++) {
+                        if (inBand(x, y, band) && !rules.windows.contains(window(out[y][x] & 255, out[y][x + 1] & 255, out[y + 1][x] & 255, out[y + 1][x + 1] & 255))) { bad++; if (DBG) System.out.println("blend badwin " + x + "," + y); }
+                    }
+                }
+                blendBadWindows = bad;
+                for (int y = 0; y < SIZE; y++) {
+                    for (int x = 0; x < SIZE; x++) {
+                        if (var[y][x] && out[y][x] != original[y][x]) {
+                            int t = out[y][x] & 255;
+                            tiles[y][x] = (short) (t <= 8 ? t + (x * 7 + y * 13) % 3 : t);   // đất nền: biến thể cố định theo ô
+                        }
+                    }
+                    System.arraycopy(newCells[y], 0, cells[y], 0, SIZE);
+                }
+                blendBand = band;
+                if (DBG) { long h = 7; for (int y = 0; y < SIZE; y++) for (int x = 0; x < SIZE; x++) h = h * 31 + canon(tiles[y][x] & 255); System.out.println("blend output " + h); }
+                return;
+            }
+        }
+    }
+
+    private static final boolean DBG = System.getProperty("tribes.dbgblend") != null;
+    private static int[] trailCell = new int[1 << 12];
+    private static long[] trailVal = new long[1 << 14];
+    private static int trailN;
+    private static final int[] DX = {1, -1, 0, 0}, DY = {0, 0, 1, -1};
+
+    /** Một lượt WFC trên vùng "var"; trả về bản đồ ô mới hoặc null nếu mâu thuẫn. */
+    private static short[][] synthesize(short[][] original, boolean[][] var, Rules rules, boolean[] free, int attempt) {
+        final int N = SIZE * SIZE;
+        long[] dom = new long[N * 4];
+        int[] size = new int[N];
+        int vn = 0;
+        int[] vlist = new int[N];
+        for (int i = 0; i < N; i++) {
+            int x = i % SIZE, y = i / SIZE;
+            if (!var[y][x]) {
+                int t = original[y][x] & 255;
+                dom[i * 4 + (t >> 6)] |= 1L << (t & 63);
+                size[i] = 1;
+            } else {
+                vlist[vn++] = i;
+                for (int t = 0; t < 256; t++) {
+                    if (rules.universe[t]) { dom[i * 4 + (t >> 6)] |= 1L << (t & 63); size[i]++; }
+                }
+            }
+        }
+        java.util.ArrayDeque<Integer> queue = new java.util.ArrayDeque<Integer>();
+        boolean[] queued = new boolean[N];
+        for (int k = 0; k < vn; k++) { queue.add(vlist[k]); queued[vlist[k]] = true; }
+        if (!propagate(dom, size, queue, queued, rules, var)) { if (DBG) System.out.println("blend initial AC fails"); return null; }
+        long seed = 987654321L + attempt * 7919L;
+        while (true) {
+            int pick = -1, best = Integer.MAX_VALUE;
+            for (int k = 0; k < vn; k++) {
+                int i = vlist[k];
+                if (size[i] > 1 && size[i] < best) { best = size[i]; pick = i; }
+            }
+            if (pick < 0) break;
+            int x = pick % SIZE, y = pick / SIZE;
+            int orig = original[y][x] & 255;
+            trailN = 0;
+            while (true) {
+                int choice = -1, bestScore = Integer.MAX_VALUE;
+                for (int t = 0; t < 256; t++) {
+                    if ((dom[pick * 4 + (t >> 6)] >>> (t & 63) & 1) == 0) continue;
+                    // khối 2 x 2 đã xác định hết mà không có trong nguồn: phạt nặng
+                    int sc = 0;
+                    for (int dy = -1; dy <= 0; dy++) {
+                        for (int dx = -1; dx <= 0; dx++) {
+                            int wx = x + dx, wy = y + dy;
+                            if (wx < 0 || wy < 0 || wx > SIZE - 2 || wy > SIZE - 2) continue;
+                            int[] w = new int[4];
+                            boolean known = true;
+                            for (int k = 0; k < 4; k++) {
+                                int cx = wx + (k & 1), cy = wy + (k >> 1), ci = cy * SIZE + cx;
+                                if (cx == x && cy == y) { w[k] = t; continue; }
+                                if (size[ci] != 1) { known = false; break; }
+                                for (int q = 0; q < 4; q++) if (dom[ci * 4 + q] != 0) { w[k] = q * 64 + Long.numberOfTrailingZeros(dom[ci * 4 + q]); break; }
+                            }
+                            if (known && !rules.windows.contains(window(w[0], w[1], w[2], w[3]))) sc += 100;
+                        }
+                    }
+                    if (t != orig) sc += 10;
+                    if (lane[y][x] && !free[t]) sc += 50;
+                    seed = seed * 6364136223846793005L + 1442695040888963407L;
+                    if (attempt > 0) sc += (int) ((seed >>> 33) % (3 * attempt));
+                    if (sc < bestScore) { bestScore = sc; choice = t; }
+                }
+                long o0 = dom[pick * 4], o1 = dom[pick * 4 + 1], o2 = dom[pick * 4 + 2], o3 = dom[pick * 4 + 3];
+                int mark = trailN;
+                record(pick, o0, o1, o2, o3);
+                for (int w = 0; w < 4; w++) dom[pick * 4 + w] = 0;
+                dom[pick * 4 + (choice >> 6)] = 1L << (choice & 63);
+                size[pick] = 1;
+                for (int d = 0; d < 4; d++) {
+                    int nx = x + DX[d], ny = y + DY[d];
+                    if (nx >= 0 && ny >= 0 && nx < SIZE && ny < SIZE && var[ny][nx] && !queued[ny * SIZE + nx]) { queue.add(ny * SIZE + nx); queued[ny * SIZE + nx] = true; }
+                }
+                if (propagate(dom, size, queue, queued, rules, var)) break;
+                undo(dom, size, mark);
+                // lựa chọn này dẫn tới mâu thuẫn: loại khỏi miền rồi thử lựa chọn khác của cùng ô
+                dom[pick * 4 + (choice >> 6)] &= ~(1L << (choice & 63));
+                size[pick]--;
+                if (size[pick] == 0) { if (DBG) System.out.println("blend dead cell " + x + "," + y); return null; }
+                for (int d = 0; d < 4; d++) {
+                    int nx = x + DX[d], ny = y + DY[d];
+                    if (nx >= 0 && ny >= 0 && nx < SIZE && ny < SIZE && var[ny][nx] && !queued[ny * SIZE + nx]) { queue.add(ny * SIZE + nx); queued[ny * SIZE + nx] = true; }
+                }
+                queue.add(pick); queued[pick] = true;
+                if (!propagate(dom, size, queue, queued, rules, var)) { if (DBG) System.out.println("blend fail after ban " + x + "," + y); return null; }
+                trailN = 0;
+                if (size[pick] == 1) break;
+            }
+        }
+        short[][] out = new short[SIZE][SIZE];
+        for (int i = 0; i < N; i++) {
+            for (int q = 0; q < 4; q++) {
+                if (dom[i * 4 + q] != 0) { out[i / SIZE][i % SIZE] = (short) (q * 64 + Long.numberOfTrailingZeros(dom[i * 4 + q])); break; }
+            }
+        }
+        return out;
+    }
+
+    /** Số khối 2 x 2 quanh ô (x, y) không có trong bản đồ nguồn nếu ô mang tile t. */
+    private static int badAround(short[][] m, int x, int y, int t, Rules rules) {
+        int bad = 0;
+        for (int wy = y - 1; wy <= y; wy++) {
+            for (int wx = x - 1; wx <= x; wx++) {
+                if (wx < 0 || wy < 0 || wx > SIZE - 2 || wy > SIZE - 2) continue;
+                int w = 0;
+                for (int k = 0; k < 4; k++) {
+                    int cx = wx + (k & 1), cy = wy + (k >> 1);
+                    int v = cx == x && cy == y ? t : m[cy][cx] & 255;
+                    w |= v << (8 * k);
+                }
+                if (!rules.windows.contains(w)) bad++;
+            }
+        }
+        return bad;
+    }
+
+    /** Leo đồi: đổi từng ô trong dải sang tile (vẫn hợp lệ theo cặp kề nhau) làm giảm số khối 2 x 2 lạ, tới khi hết cải thiện. */
+    private static void polish(short[][] m, boolean[][] var, Rules rules) {
+        for (int pass = 0; pass < 12; pass++) {
+            int changed = 0;
+            for (int y = 0; y < SIZE; y++) {
+                for (int x = 0; x < SIZE; x++) {
+                    if (!var[y][x]) continue;
+                    int cur = m[y][x] & 255;
+                    int curBad = badAround(m, x, y, cur, rules);
+                    if (curBad == 0) continue;
+                    long[] allow = {-1L, -1L, -1L, -1L};
+                    if (x + 1 < SIZE) and4(allow, rules.left, m[y][x + 1] & 255);
+                    if (x > 0) and4(allow, rules.right, m[y][x - 1] & 255);
+                    if (y + 1 < SIZE) and4(allow, rules.up, m[y + 1][x] & 255);
+                    if (y > 0) and4(allow, rules.down, m[y - 1][x] & 255);
+                    int best = cur, bestBad = curBad;
+                    for (int q = 0; q < 4; q++) {
+                        long bits = allow[q];
+                        while (bits != 0) {
+                            int t = q * 64 + Long.numberOfTrailingZeros(bits);
+                            bits &= bits - 1;
+                            if (!rules.universe[t] || t == cur) continue;
+                            int b = badAround(m, x, y, t, rules);
+                            if (b < bestBad) { bestBad = b; best = t; }
+                        }
+                    }
+                    if (best != cur) { m[y][x] = (short) best; changed++; }
+                }
+            }
+            if (DBG) System.out.println("blend polish pass " + pass + " changed " + changed);
+            if (changed == 0) break;
+        }
+    }
+
+    private static void and4(long[] allow, long[] table, int t) {
+        for (int q = 0; q < 4; q++) allow[q] &= table[t * 4 + q];
+    }
+
+    private static void record(int c, long a0, long a1, long a2, long a3) {
+        if (trailN == trailCell.length) {
+            trailCell = java.util.Arrays.copyOf(trailCell, trailN * 2);
+            trailVal = java.util.Arrays.copyOf(trailVal, trailN * 8);
+        }
+        trailCell[trailN] = c;
+        trailVal[trailN * 4] = a0; trailVal[trailN * 4 + 1] = a1; trailVal[trailN * 4 + 2] = a2; trailVal[trailN * 4 + 3] = a3;
+        trailN++;
+    }
+
+    private static void undo(long[] dom, int[] size, int mark) {
+        while (trailN > mark) {
+            trailN--;
+            int c = trailCell[trailN];
+            for (int q = 0; q < 4; q++) dom[c * 4 + q] = trailVal[trailN * 4 + q];
+            size[c] = Long.bitCount(dom[c * 4]) + Long.bitCount(dom[c * 4 + 1]) + Long.bitCount(dom[c * 4 + 2]) + Long.bitCount(dom[c * 4 + 3]);
+        }
+    }
+
+    /** Lọc miền giá trị theo luật cặp ô kề nhau tới khi ổn định; false nếu có ô hết giá trị. */
+    private static boolean propagate(long[] dom, int[] size, java.util.ArrayDeque<Integer> queue, boolean[] queued, Rules rules, boolean[][] var) {
+        long[][] table = {rules.left, rules.right, rules.up, rules.down};   // theo hướng của láng giềng so với ô: DX/DY
+        while (!queue.isEmpty()) {
+            int c = queue.poll();
+            queued[c] = false;
+            int x = c % SIZE, y = c / SIZE;
+            long a0 = dom[c * 4], a1 = dom[c * 4 + 1], a2 = dom[c * 4 + 2], a3 = dom[c * 4 + 3];
+            long n0 = a0, n1 = a1, n2 = a2, n3 = a3;
+            for (int d = 0; d < 4; d++) {
+                int nx = x + DX[d], ny = y + DY[d];
+                if (nx < 0 || ny < 0 || nx >= SIZE || ny >= SIZE) continue;
+                int ni = ny * SIZE + nx;
+                long[] r = table[d];   // láng giềng ở hướng d có tile t thì ô này phải thuộc r[t]
+                long m0 = 0, m1 = 0, m2 = 0, m3 = 0;
+                for (int q = 0; q < 4; q++) {
+                    long bits = dom[ni * 4 + q];
+                    while (bits != 0) {
+                        int t = q * 64 + Long.numberOfTrailingZeros(bits);
+                        bits &= bits - 1;
+                        m0 |= r[t * 4]; m1 |= r[t * 4 + 1]; m2 |= r[t * 4 + 2]; m3 |= r[t * 4 + 3];
+                    }
+                }
+                n0 &= m0; n1 &= m1; n2 &= m2; n3 &= m3;
+            }
+            if ((n0 | n1 | n2 | n3) == 0) { queue.clear(); java.util.Arrays.fill(queued, false); return false; }
+            if (n0 != a0 || n1 != a1 || n2 != a2 || n3 != a3) {
+                record(c, a0, a1, a2, a3);
+                dom[c * 4] = n0; dom[c * 4 + 1] = n1; dom[c * 4 + 2] = n2; dom[c * 4 + 3] = n3;
+                size[c] = Long.bitCount(n0) + Long.bitCount(n1) + Long.bitCount(n2) + Long.bitCount(n3);
+                for (int d = 0; d < 4; d++) {
+                    int nx = x + DX[d], ny = y + DY[d];
+                    if (nx < 0 || ny < 0 || nx >= SIZE || ny >= SIZE || !var[ny][nx]) continue;
+                    int ni = ny * SIZE + nx;
+                    if (!queued[ni]) { queue.add(ni); queued[ni] = true; }
+                }
+            }
+        }
+        return true;
+    }
+
+    /** Từ một ô trống gần góc trên trái của bản nền, đi tới được mỗi góc (> 500 ô)? */
+    private static boolean connected(short[][] cells) {
+        int sx = -1, sy = -1;
+        for (int y = 6; y < HALF - 6 && sx < 0; y++) for (int x = 6; x < HALF - 6; x++) if (cells[y][x] == 0) { sx = x; sy = y; break; }
+        if (sx < 0) return false;
+        boolean[][] seen = new boolean[SIZE][SIZE];
+        int[] stack = new int[SIZE * SIZE];
+        int sp = 0;
+        stack[sp++] = sy * SIZE + sx;
+        seen[sy][sx] = true;
+        int[] count = new int[4];
+        while (sp > 0) {
+            int v = stack[--sp], x = v % SIZE, y = v / SIZE;
+            count[(x >= HALF ? 1 : 0) + (y >= HALF ? 2 : 0)]++;
+            for (int d = 0; d < 4; d++) {
+                int nx = x + (d == 0 ? 1 : d == 1 ? -1 : 0), ny = y + (d == 2 ? 1 : d == 3 ? -1 : 0);
+                if (nx < 0 || ny < 0 || nx >= SIZE || ny >= SIZE || seen[ny][nx]) continue;
+                int c = cells[ny][nx];
+                if (c < 0) continue;                    // chặn (đúng như phép thử đi bộ của game)
+                seen[ny][nx] = true;
+                stack[sp++] = ny * SIZE + nx;
+            }
+        }
+        return count[0] > 500 && count[1] > 500 && count[2] > 500 && count[3] > 500;
+    }
+
 
     private static boolean free(short[][] cells, boolean vertical, int k, int t) {
         return (vertical ? cells[k][t] : cells[t][k]) == 0;
