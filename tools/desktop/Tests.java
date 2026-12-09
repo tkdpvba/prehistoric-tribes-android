@@ -320,7 +320,7 @@ public class Tests {
         newCampaign();
         background();
         sleep(2000);
-        tapWait(411, 64, 1500);                 // bánh răng
+        tapWait(411, 124, 1500);                 // bánh răng
         check("dang o menu tam dung (Q=" + q() + ")", v() == 0 && (q() == 10 || q() == 11));
         byte[] before = bytes(slot());
         int at = ticks();
@@ -434,16 +434,16 @@ public class Tests {
 
         // tốc độ, bản đồ nhỏ, cài đặt
         int speed = GameState.modSpeed();
-        tapWait(383, 64, 800);
+        tapWait(383, 124, 800);
         check("nut toc do: x" + speed + " -> x" + GameState.modSpeed(), GameState.modSpeed() != speed);
-        for (int i = 0; i < 3; i++) tapWait(383, 64, 500);
+        for (int i = 0; i < 3; i++) tapWait(383, 124, 500);
         check("quay het vong ve x" + speed, GameState.modSpeed() == speed);
-        tapWait(411, 133, 1500);
+        tapWait(411, 182, 1500);
         check("nut ban do mo man ban do (v=" + v() + " Q=" + q() + ")", playing() == false || v() != 1);
         Touch.back();
         sleep(1500);
         check("quay lai tran", playing());
-        tapWait(411, 64, 1500);
+        tapWait(411, 124, 1500);
         check("banh rang mo menu tam dung", v() == 0 && (q() == 10 || q() == 11));
         Touch.back();
         sleep(1500);
@@ -551,7 +551,7 @@ public class Tests {
         Touch.back();
         all.add(measureFrom(tag + " dong menu hack", start, () -> !GameState.modOpen()));
         sleep(400);
-        all.add(measure(tag + " mo cai dat", 411, 64, () -> v() == 0));
+        all.add(measure(tag + " mo cai dat", 411, 124, () -> v() == 0));
         sleep(600);
         start = System.nanoTime();
         Touch.back();
@@ -878,7 +878,7 @@ public class Tests {
         check("nguoi 3 dang lam viec", job != 69 && jobTarget != 0);
 
         long start = System.nanoTime();
-        tap(411, 104);
+        tap(411, 153);
         sleep(300);
         System.out.println("  dat  bam nut sau " + (System.nanoTime() - start) / 1000000 + " ms: "
                 + vn.bolac.host.Hud.lastToast() + " | " + vn.bolac.host.Arms.lastChoices + " | "
@@ -910,7 +910,7 @@ public class Tests {
         check("nguoi 3 quay lai dung viec cu (dich " + work[0] + "," + work[1] + ")",
                 e[3131 + 3] == work[0] && e[3232 + 3] == work[1] && e[2828 + 3] != 69);
         snap("arms-back");
-        tap(411, 104);
+        tap(411, 153);
         sleep(300);
         check("bam lai khi kho het: khong goi them (" + vn.bolac.host.Hud.lastToast() + ")",
                 countAction(49) == 0);
@@ -1243,7 +1243,7 @@ public class Tests {
         check("A (can chien 2 > nem 1) lay chuy xuong", choice.contains(A + ":4@"));
         check("B (nem 2 > can chien 1) lay riu tomahawk", choice.contains(B + ":5@"));
         check("chi 2 nguoi khong co vu khi bi goi", choice.split(" ").length == 2);
-        tap(411, 104);
+        tap(411, 153);
         sleep(400);
         check("bam lan nua khong tao lenh trung (" + vn.bolac.host.Arms.lastChoices + ")",
                 vn.bolac.host.Arms.lastChoices.isEmpty());
@@ -1282,14 +1282,14 @@ public class Tests {
         e[6565 + D] = 9;
         a[0][9] = a[0][10] = a[0][5] = a[0][7] = a[0][8] = 0;
         a[0][3] = 0;
-        tap(411, 104);
+        tap(411, 153);
         sleep(400);
         check("kho het vu khi: khong cu ai (" + Hud.lastToast() + ")",
                 vn.bolac.host.Arms.lastChoices.isEmpty() && e[2828 + D] != 49);
 
         // kho bị phá khi đang đi: không kẹt
         a[0][10] = 1;
-        tap(411, 104);
+        tap(411, 153);
         sleep(300);
         boolean going = e[2828 + D] == 49;
         for (int q : new int[] {left, right}) e[8505 + q] = 0;
@@ -1826,6 +1826,68 @@ public class Tests {
     }
 
     /** Chọn một người dân thì bản đồ trên màn hình phải đứng yên (không dịch chỗ) ở mọi mức zoom. */
+    /** Đo màu trung bình của từng loại ô nền (ô trống) bằng cách quét cả bản đồ rộng; in bảng để dán vào Minimap. */
+    static void tilePalette() throws Exception {
+        if (System.getProperty("tribes.camp") != null) newCampaign(); else newCustom(5);
+        sleep(1000);
+        java.lang.reflect.Method tg = vn.bolac.host.Fog.class.getDeclaredMethod("toggleClear");
+        tg.setAccessible(true);
+        tg.invoke(null);
+        sleep(500);
+        long[][] sum = new long[256][3];
+        int[] cnt = new int[256];
+        long[][] sumAny = new long[256][3];
+        int[] cntAny = new int[256];
+        Touch.pan(5000, 5000);
+        sleep(800);
+        int[] size = new int[2];
+        int rows = System.getProperty("tribes.camp") != null ? 14 : 24;
+        for (int row = 0; row < rows; row++) {
+            for (int col = 0; col < rows; col++) {
+                sleep(260);
+                int[] fr = screen.frame(size);
+                short[][] tiles = GameState.getWordTable("b"), cells = GameState.getWordTable("c");
+                float ox = vn.bolac.host.Camera.originX(), oy = vn.bolac.host.Camera.originY();
+                float z = vn.bolac.host.Camera.zoom();
+                for (int y = 0; y < tiles.length; y++) {
+                    for (int x = 0; x < tiles[y].length; x++) {
+                        float lx = (x * 22 - ox) * z, ly = vn.bolac.host.Camera.MAP_TOP + (y * 16 - oy) * z;
+                        if (lx < 50 || lx + 22 * z > 376 || ly < 40 || ly + 16 * z > 200) continue;
+                        int x0 = Math.round(lx * 3), y0 = Math.round(ly * 3), wpx = Math.round(22 * z * 3), hpx = Math.round(16 * z * 3);
+                        long r = 0, g = 0, b = 0;
+                        for (int yy = y0 + 4; yy < y0 + hpx - 4; yy += 2) for (int xx = x0 + 4; xx < x0 + wpx - 4; xx += 2) {
+                            int c = fr[yy * size[0] + xx]; r += c >> 16 & 255; g += c >> 8 & 255; b += c & 255;
+                        }
+                        int n = ((hpx - 8) / 2) * ((wpx - 8) / 2);
+                        if (n <= 0) continue;
+                        int id = tiles[y][x] & 255;
+                        boolean free = cells[y][x] == 0 || cells[y][x] == -126;
+                        sumAny[id][0] += r / n; sumAny[id][1] += g / n; sumAny[id][2] += b / n; cntAny[id]++;
+                        if (free) { sum[id][0] += r / n; sum[id][1] += g / n; sum[id][2] += b / n; cnt[id]++; }
+                    }
+                }
+                Touch.pan(-140, 0);
+            }
+            Touch.pan(5000, 0);
+            sleep(300);
+            Touch.pan(0, -100);
+        }
+        StringBuilder sb = new StringBuilder("PALETTE:");
+        for (int id = 0; id < 256; id++) {
+            int n = cnt[id] > 0 ? cnt[id] : cntAny[id];
+            long[] t = cnt[id] > 0 ? sum[id] : sumAny[id];
+            if (n == 0) continue;
+            sb.append(String.format(" %d:%02x%02x%02x(%d%s)", id, t[0] / n, t[1] / n, t[2] / n, n, cnt[id] > 0 ? "" : "*"));
+        }
+        System.out.println(sb);
+    }
+
+    static void shotMini() {
+        newCampaign();
+        sleep(2500);
+        snap("g0");
+    }
+
     static void shotMap() {
         newCampaign();
         sleep(2000);

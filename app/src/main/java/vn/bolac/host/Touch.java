@@ -509,6 +509,11 @@ public final class Touch {
                     @Override public void run() { nextInfo(); }
                 });
                 break;
+            case Hud.MINI: {
+                float[] at = Minimap.toMap(downX, downY, Runtime2d.width(), 22);
+                if (at != null) Camera.jumpTo(at[0], at[1]);
+                break;
+            }
             case Hud.MAP:
                 press(KEY_MAP);
                 break;

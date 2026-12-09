@@ -73,6 +73,17 @@ public final class Camera {
         if (zoom >= 1) dirty = true;
     }
 
+    /** Chuyển khung nhìn để điểm (mapX, mapY) (điểm thật trên bản đồ) nằm giữa màn hình. */
+    static void jumpTo(float mapX, float mapY) {
+        synchronized (inputLock) {
+            pendingX += mapX - viewWidth() / 2f - viewX();
+            pendingY += mapY - viewHeight() / 2f - viewY();
+            speedX = speedY = 0;
+            lastMoveAt = System.currentTimeMillis();
+        }
+        wake();
+    }
+
     /** Chụm / xòe hai ngón: nhân mức phóng với "factor", giữ nguyên điểm bản đồ ở (x, y). */
     static void pinch(float factor, float x, float y) {
         synchronized (inputLock) {

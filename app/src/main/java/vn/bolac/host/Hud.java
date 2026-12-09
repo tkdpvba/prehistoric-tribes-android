@@ -34,10 +34,10 @@ public final class Hud {
 
     static final int OK = 1, CANCEL = 2, LEFT = 3, RIGHT = 4, GEAR = 5, SPEED = 6, BUILD = 7,
             RALLY = 8, ALARM = 9, INFO = 10, MAP = 11, PLACE_OK = 12, PLACE_CANCEL = 13, MENU = 14,
-            NEXT = 15, BUILD_OK = 16, BUILD_CANCEL = 17, MINUS = 18, PLUS = 19, ARMS = 20,
+            NEXT = 15, BUILD_OK = 16, BUILD_CANCEL = 17, MINUS = 18, PLUS = 19, ARMS = 20, MINI = 21,
             PICK = 100;
     // hàng nút bên phải: dưới bảng thông tin người đang chọn (cao tới y = 48) để không đè chữ
-    static final int GEAR_Y = 52, ARMS_Y = 92, MAP_Y = 121;
+    static final int GEAR_Y = 112, ARMS_Y = 141, MAP_Y = 170;   // dưới bản đồ nhỏ ở góc trên phải
 
     private static final int SIZE = 30, CORNER_W = 36;       // nút ✓ ✗ và nút góc dưới
     private static final int SMALL = 24;                     // nút cài đặt, tua, xây, báo động...
@@ -132,7 +132,7 @@ public final class Hud {
             return;
         }
         for (Button b : list) {
-            if (b.id < PICK) paint(g, b);           // ô công trình đã được bảng xây tự vẽ
+            if (b.id < PICK && b.id != MINI) paint(g, b);           // ô công trình đã được bảng xây tự vẽ
         }
         decorate(g, list);
         buttons = list.toArray(new Button[list.size()]);
@@ -163,6 +163,8 @@ public final class Hud {
 
         if (mode <= 1) {
             // nằm dưới thanh tài nguyên để không đè lên số liệu
+            list.add(new Button(MINI, null, Minimap.x(w), Minimap.y(BAR), Minimap.SIZE, Minimap.SIZE));
+            if (!NO_HUD) Minimap.draw(screen, BAR);
             list.add(new Button(GEAR, "gear", w - SMALL - 3, GEAR_Y, SMALL, SMALL));
             list.add(new Button(SPEED, "speed", w - 2 * SMALL - 7, GEAR_Y, SMALL, SMALL));
             String rally = GameState.getBoolean("L", false) || GameState.getBoolean("M", false)

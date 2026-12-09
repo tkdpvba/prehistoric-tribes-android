@@ -246,12 +246,12 @@ def main():
         tap(254, 205, 3)         # ✓ (bên trái, dưới phần mô tả): chọn công trình
         shot("f2_dat_cong_trinh")
         tap(406, 224, 3)         # hủy
-        tap(411, 104, 3)         # toàn dân lấy vũ khí (chưa có kho thì chỉ báo)
+        tap(411, 153, 3)         # toàn dân lấy vũ khí (chưa có kho thì chỉ báo)
         shot("f4_lay_vu_khi")
-        tap(383, 64, 3)          # tốc độ x2
+        tap(383, 124, 3)          # tốc độ x2
         shot("f3_tang_toc")
         for _ in range(3):
-            tap(383, 64, 1)      # x5, x10, về x1
+            tap(383, 124, 1)      # x5, x10, về x1
 
         check("the gioi dang chay", moving())
         audio("trong tran")
@@ -290,7 +290,7 @@ def main():
         shot("g4_sau_khoa_man_hinh")
         check("khoa / mo man hinh khong ket game", moving())
 
-        tap(411, 64)             # bánh răng
+        tap(411, 124)             # bánh răng
         shot("h_tam_dung")
         before = save_sum()
         home(4)
