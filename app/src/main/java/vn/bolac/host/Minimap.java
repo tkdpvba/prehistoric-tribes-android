@@ -10,7 +10,7 @@ import javax.microedition.lcdui.Image;
  */
 final class Minimap {
     /** Cỡ khung (điểm logic) và khoảng cách tới mép / thanh trên. */
-    static final int FULL = 84, SMALL = 50, MARGIN = 3;       // SMALL = nhỏ hơn 40%
+    static final int FULL = 67, SMALL = 40, MARGIN = 3;       // SMALL = nhỏ hơn 40%
     /** 0: cỡ đầy đủ (mặc định), 1: nhỏ đi 40%, 2: ẩn. */
     private static volatile int level;
 
