@@ -7,7 +7,7 @@ trap 'rm -rf "$OUT"' EXIT
 mkdir -p "$OUT/classes"
 javac -nowarn -encoding utf-8 -d "$OUT/classes" \
   $(find "$ROOT/app/src/main/java" -name '*.java' -not -path '*thoitiensu*') "$ROOT"/tools/desktop/*.java
-NAMES=${*:-store gestures audio pauseRace pauseLoading doubleTap saveFailure placing_save placing_load menu_save menu_load build_save build_load ui languageFrench features latency placeFlow arms armsStores armsSkill dialogue hackOne campaignWin oldMaps bigMap_save bigMap_load tapJump selectStill panCover}
+NAMES=${*:-store gestures audio pauseRace pauseLoading doubleTap saveFailure placing_save placing_load menu_save menu_load build_save build_load ui languageFrench features latency placeFlow arms armsStores armsSkill dialogue hackOne campaignWin oldMaps bigMap_save bigMap_load tapJump selectStill panCover difficulty}
 BAD=0
 for n in $NAMES; do
   echo "== $n"

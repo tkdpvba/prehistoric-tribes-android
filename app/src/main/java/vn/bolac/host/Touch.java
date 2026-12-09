@@ -109,6 +109,7 @@ public final class Touch {
         tick++;
         Arms.tick();
         BigMap.tick();
+        Difficulty.tick();
         poll();
         applyDrag();
         Camera.apply();

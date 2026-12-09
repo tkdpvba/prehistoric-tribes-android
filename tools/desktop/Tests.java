@@ -1879,6 +1879,53 @@ public class Tests {
         System.out.println(sb);
     }
 
+    /** Theo dõi phe địch theo thời gian (tốc độ x10): có tự xây thêm công trình / sinh thêm dân không. */
+    static void aiWatch() {
+        newCustom(5);
+        sleep(1500);
+        GameState.setSpeed(10);
+        long end = System.currentTimeMillis() + 240000;
+        while (System.currentTimeMillis() < end) {
+            short[] e = GameState.getWords("e");
+            int people = 0, buildings = 0, ours = 0, ourB = 0;
+            for (int id = 1; id <= 50; id++) if (e[1919 + id] > 0) ours++;
+            for (int id = 51; id <= 100; id++) if (e[1919 + id] > 0) people++;
+            for (int id = 1; id <= 30; id++) if (e[8505 + id] > 0) ourB++;
+            for (int id = 31; id <= 60; id++) if (e[8505 + id] > 0) buildings++;
+            System.out.println("  dat  t=" + (System.currentTimeMillis() % 1000000) / 1000 + "s ta: " + ours + " dan " + ourB + " ct | dich: " + people + " dan " + buildings + " ct");
+            sleep(20000);
+        }
+    }
+
+    /** Kho địch theo độ khó: Dễ giữ thấp, Siêu khó tăng đều. */
+    static void difficulty() throws Exception {
+        newCustom(5);
+        sleep(1500);
+        java.lang.reflect.Method cycle = Class.forName("vn.bolac.host.Difficulty").getDeclaredMethod("cycle");
+        cycle.setAccessible(true);
+        short[][] store = null;
+        for (java.lang.reflect.Field f : Class.forName("b").getDeclaredFields()) {
+            if (f.getName().equals("a") && f.getType() == short[][].class) {
+                f.setAccessible(true);
+                for (java.lang.reflect.Field cf : Runtime2d.current().getClass().getDeclaredFields()) {
+                    if (cf.getType() == Class.forName("b")) { cf.setAccessible(true); store = (short[][]) f.get(cf.get(Runtime2d.current())); }
+                }
+            }
+        }
+        check("co kho hai phe", store != null && store.length >= 2);
+        GameState.setSpeed(10);
+        int base = store[1][2];
+        sleep(8000);
+        System.out.println("  dat  Kho (muc Kho): " + base + " -> " + store[1][2]);
+        cycle.invoke(null);                       // Siêu khó
+        int a = store[1][2];
+        sleep(8000);
+        check("sieu kho: kho dich tang deu (" + a + " -> " + store[1][2] + ")", store[1][2] > a + 100);
+        cycle.invoke(null);                       // Dễ
+        sleep(8000);
+        check("de: kho dich bi giu thap (" + store[1][2] + ")", store[1][2] <= 130);
+    }
+
     static void dumpSides() {
         newCustom(5);
         sleep(1500);
