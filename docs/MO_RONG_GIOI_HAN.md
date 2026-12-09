@@ -92,3 +92,13 @@ công trình âm, vật thể ≤ -61). Mã tối đa 127 nên người + thú c
 1. mở rộng lưới ô byte→short (Widen) và đánh số lại mã (thú = 2*NP+1.., công trình/vật thể âm theo NB);
 2. thay các hằng 51/101/122... còn lại là mã đối tượng (xem `docs/handoff/code`), đặc biệt chỗ sinh phe địch dùng 51 cố định;
 3. test tương đương NP=70 (so từng thuộc tính theo mã logic) rồi mới sang 45 công trình.
+
+
+## Cập nhật: 70 dân trên map mới (xong), 45 công trình (chưa)
+
+- Lưới ô bản đồ vốn đã là short; bảng dữ liệu `f.a` (tài nguyên "/a") được nới thành short và nạp lại theo NP
+  (`EntityLayout.applyTables`). Khoảng mã: ta 1..NP, địch NP+1..2NP, thú 2NP+1..2NP+22.
+- NP chọn theo bản đồ lúc nạp (`EntityLayout.selectMap`): map mới 70, map cũ 50 (giống hệt bản gốc, trace khớp golden).
+- Công trình 45 chưa làm: mã ô công trình âm (-1..-30 ta, -31..-60 địch) đụng dải vật thể (<= -61), cần dời dải vật thể
+  và ~240 hằng số 29/30/31/60/61/62 trong lớp b/f/H (liệt kê bằng `RESTRIDE_LIST=b`), phần lớn là hệ số thời gian
+  hoặc mặt nạ bit nên phải phân loại thủ công từng chỗ.

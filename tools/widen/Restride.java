@@ -180,7 +180,8 @@ public final class Restride implements Opcodes {
         AbstractInsnNode[] ins = m.instructions.toArray();
         for (int i = 0; i < ins.length; i++) {
             Integer c = constant(ins[i]);
-            if (c == null || !(c == 49 || c == 50 || c == 51 || c == 52 || c == 99 || c == 100 || c == 101 || c == 102 || c == 122)) continue;
+            boolean bl = "b".equals(System.getProperty("restride.list"));
+            if (c == null || !(bl ? (c == 29 || c == 30 || c == 31 || c == 60 || c == 61 || c == 62 || c == -29 || c == -30 || c == -31 || c == -32 || c == -60 || c == -61 || c == -62) : (c == 49 || c == 50 || c == 51 || c == 52 || c == 99 || c == 100 || c == 101 || c == 102 || c == 122))) continue;
             StringBuilder sb = new StringBuilder();
             for (int j = Math.max(0, i - 6); j <= Math.min(ins.length - 1, i + 3); j++) { if (j == i) sb.append("[#").append(c).append("] "); else sb.append(txt(ins[j])).append(" ; "); }
             System.out.println("SITE " + cn.name + "." + m.name + m.desc + "@" + i + " " + c + " || " + sb);
