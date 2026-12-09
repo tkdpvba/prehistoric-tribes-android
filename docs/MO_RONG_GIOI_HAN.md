@@ -49,6 +49,24 @@ lặp lại được, test `trace` gieo lại bộ số ngẫu nhiên của game
 thường (tốc độ x10 làm số bước mô phỏng mỗi khung phụ thuộc thời gian). Sau mỗi bước mở rộng, khi dân <= 50 và công
 trình <= 30 thì phải "GIONG BAN CHUAN". Dùng `-Dtribes.dumpAt=N` để in toàn bộ bảng ở nhịp N khi cần tìm chỉ số lệch.
 
+## Bước 1 (ĐANG LÀM): kết quả khảo sát bảng thực thể
+
+Bảng thực thể là `f.e_w` (short[9983], cấp phát ở lớp `e` bằng hằng 9983). Công cụ
+`tools/widen/audit/EntityAccess.java` (theo dõi cả biến cục bộ giữ bảng) cho thấy:
+
+- 696 chỗ đọc / ghi bảng, toàn bộ nằm trong lớp `f`, ở 67 phương thức (con số "3.400 chỗ" ở bản đề xuất đếm cả
+  hằng ngoài bảng nên quá lớn);
+- dạng chỉ số: gần như luôn `hằng + biến` (591 chỗ), 35 chỗ chỉ số hằng, 9 chỗ biến + biến;
+- chỉ 142 hằng khác nhau. Phần lớn là `K * 101 + r` (K là số thứ tự thuộc tính, r là mã người cụ thể 0..100) hoặc nằm
+  trong khối công trình (bắt đầu 8383, bước 61) và khối thú / vật; hằng cuối bảng 9933 xuất hiện ở `f` và `b`.
+
+Vì vậy phần bảng thực thể có thể đổi bằng một lượt vá tự động (ánh xạ hằng theo vùng: người, công trình, thú / vật),
+kiểm bằng `compare_trace.sh`. Phần khó còn lại là các hằng 50 / 51 / 100 / 101 dùng làm mã người, số lượng, vòng
+lặp (khoảng 136 phương thức) và mã công trình / vật thể trong ô bản đồ.
+
+Việc kế tiếp (1a): đổi bước bảng 101 thành 201 và công trình 61 thành 141 nhưng vẫn giữ 50 người / 30 công trình, rồi
+chạy `compare_trace.sh`: phải "GIONG BAN CHUAN". Làm xong 1a mới nâng số người thật (1b).
+
 ## Công cụ
 
 - `python3 tools/build_game_jar.py` dựng `app/libs/tribes-game.jar` (vá màn hình rộng, sắp xếp lại, rồi Widen).
