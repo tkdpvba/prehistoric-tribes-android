@@ -36,7 +36,7 @@ public final class Widen implements Opcodes {
     static final Set<String> CONVERT = new HashSet<String>(java.util.Arrays.asList("b", "f", "H"));
     /** Bảng dữ liệu nạp từ tệp tài nguyên: giữ kiểu byte. */
     static final Set<String> KEEP_FIELDS = new HashSet<String>(java.util.Arrays.asList(
-            "f.a:[B", "f.v:[B", "f.w:[B"));
+            "f.v:[B", "f.w:[B"));
     /** Mảng byte tạm dùng cho đọc tệp ảnh: giữ byte. (lớp, tên, mô tả gốc) */
     static final Set<String> KEEP_ALLOC_METHODS = new HashSet<String>(java.util.Arrays.asList("f.c(B)V"));
     static final String HELPER = "vn/bolac/host/Wide16";

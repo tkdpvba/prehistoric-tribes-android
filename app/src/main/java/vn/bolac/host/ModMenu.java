@@ -160,7 +160,7 @@ public final class ModMenu {
         }
         int count = 0;
         for (int id : ids) {
-            if (id <= 0 || id > 50 || e[HP + id] <= 0) continue;
+            if (id <= 0 || id > EntityLayout.NP || e[HP + id] <= 0) continue;
             int age = Math.max(0, e[AGE + id]);
             int top = GameState.table(98, age);
             e[MAX_HP + id] = (short) Math.max(e[MAX_HP + id], top);
@@ -174,7 +174,7 @@ public final class ModMenu {
 
     private static int living(short[] e, int team) {
         int n = 0;
-        for (int id = 1 + team * 50; id <= (team + 1) * 50; id++) {
+        for (int id = 1 + team * EntityLayout.NP; id <= (team + 1) * EntityLayout.NP; id++) {
             if (e[HP + id] != 0) n++;
         }
         return n;

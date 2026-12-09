@@ -868,7 +868,7 @@ public final class Touch {
                     short[] e = GameState.getWords("e");
                     short[][] tribe = GameState.getShortTable("a");
                     int chief = tribe == null ? 0 : tribe[0][17];
-                    if (e != null && chief > 0 && chief <= 50) e[EntityLayout.map(1414) + chief] = 6;   // trưởng tộc hóa trẻ con
+                    if (e != null && chief > 0 && chief <= EntityLayout.NP) e[EntityLayout.map(1414) + chief] = 6;   // trưởng tộc hóa trẻ con
                 }
             }
         });

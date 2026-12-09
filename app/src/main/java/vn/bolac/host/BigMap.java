@@ -110,6 +110,7 @@ public final class BigMap {
         ensure(game);
         active = pending && GameState.getByte("q", -1) == BASE;
         pending = false;
+        EntityLayout.selectMap(game, active);
         call(game, "aN");
         if (active) {
             expand(game);
@@ -124,6 +125,7 @@ public final class BigMap {
         int[][] fog = readSidecar(opened);
         active = fog != null && GameState.getByte("q", -1) == BASE;
         fogToRestore = active ? fog : null;
+        EntityLayout.selectMap(game, active);
         call(game, "aN");
         if (active) expand(game);
     }
@@ -354,7 +356,7 @@ public final class BigMap {
                 e[B_Y + id] = (short) at[1];
                 moved++;
             }
-            for (int id = 51; id <= 100; id++) {
+            for (int id = EntityLayout.NP + 1; id <= 2 * EntityLayout.NP; id++) {
                 if (e[HP + id] <= 0) continue;
                 int x = e[id], y = e[Y_OFF + id];
                 int[] at = freeSpot(cells, x + SHIFT, y, 1, 1, id);

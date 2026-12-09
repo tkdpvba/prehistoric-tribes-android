@@ -96,7 +96,7 @@ public final class Arms {
         }
 
         ArrayList<Integer> need = new ArrayList<Integer>();
-        for (int id = 1; id <= 50; id++) {
+        for (int id = 1; id <= EntityLayout.NP; id++) {
             if (e[HP + id] <= 0 || e[AGE + id] < ADULT || pending(id)) continue;
             int weapon = e[WEAPON + id];
             if (weapon == NO_WEAPON || weapon == STONE) need.add(id);

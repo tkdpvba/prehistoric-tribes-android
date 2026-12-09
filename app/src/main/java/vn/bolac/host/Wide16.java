@@ -25,6 +25,24 @@ public final class Wide16 {
         return in.read((byte[]) array, offset, length);
     }
 
+    /** Đọc từng byte (có dấu) vào mảng short: bảng dữ liệu tài nguyên của game đã được nới sang short (xem Restride.tableLoader). */
+    public static int readBytes(InputStream in, Object array, int offset, int length) throws IOException {
+        if (array instanceof short[]) {
+            short[] a = (short[]) array;
+            byte[] raw = new byte[length];
+            int got = 0;
+            while (got < length) {
+                int n = in.read(raw, got, length - got);
+                if (n < 0) break;
+                got += n;
+            }
+            if (got == 0 && length > 0) return -1;
+            for (int i = 0; i < got; i++) a[offset + i] = raw[i];
+            return got;
+        }
+        return in.read((byte[]) array, offset, length);
+    }
+
     private static int readShorts(InputStream in, short[] a, int offset, int length) throws IOException {
         byte[] raw = new byte[length * 2];
         int got = 0;

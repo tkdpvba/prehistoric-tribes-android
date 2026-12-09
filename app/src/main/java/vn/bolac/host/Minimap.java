@@ -98,8 +98,8 @@ final class Minimap {
                     c = shade(c, 0.66f);                                   // cây, đá: tối hơn nền
                 } else if (cell < 0 && cell > -61) {
                     c = cell >= -30 ? OURS : ENEMY;                        // công trình hai phe
-                } else if (cell > 0 && cell <= 100) {
-                    if (cell <= 50) c = OURS_UNIT;
+                } else if (cell > 0 && cell <= 2 * EntityLayout.NP) {
+                    if (cell <= EntityLayout.NP) c = OURS_UNIT;
                     else if (fog == 0) c = ENEMY_UNIT;                     // quân địch chỉ hiện khi đang thấy
                 }
                 if (fog == 1) c = shade(c, 0.62f);                         // đã khám phá nhưng đang khuất

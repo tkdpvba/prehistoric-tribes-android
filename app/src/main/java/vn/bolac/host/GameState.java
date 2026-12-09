@@ -185,7 +185,7 @@ public final class GameState {
     /** Một ô của bảng dữ liệu game: bảng số "table", vị trí "at". */
     public static int table(int table, int at) {
         short[] offsets = getShorts("a");
-        byte[] data = getBytes("a");
+        short[] data = getWords("a");       // bảng dữ liệu của game (nạp từ tệp "/a") đã nới sang short
         if (offsets == null || data == null || table < 0 || table >= offsets.length) return 0;
         int i = offsets[table] + at;
         return i >= 0 && i < data.length ? data[i] : 0;

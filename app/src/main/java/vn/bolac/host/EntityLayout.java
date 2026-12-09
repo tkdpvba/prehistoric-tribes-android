@@ -64,4 +64,43 @@ public final class EntityLayout {
 
     /** Chỉ số thuộc tính j của công trình (j = (hằng gốc - 8383) / 61). */
     public static int building(int j) { return RB + j * B_STRIDE; }
+
+    /**
+     * Bảng phân loại mã ô của game (tệp dữ liệu "/a", mục 89 / 90 / 92): khoảng mã người, khoảng mã thú, độ lệch chỉ số thú và
+     * sức chứa mỗi phe. Dữ liệu gốc ứng với 50 người / 30 công trình; ghi đè theo NP, NB hiện tại. Gọi sau khi nạp bảng.
+     * Mã người phe ta 1..NP, phe địch NP+1..2NP, thú 2NP+1..2NP+22.
+     */
+    public static void applyTables(Object canvas) {
+        if (canvas == null) return;
+        try {
+            short[] t = null, idx = null;
+            for (java.lang.reflect.Field f : canvas.getClass().getDeclaredFields()) {
+                if (java.lang.reflect.Modifier.isStatic(f.getModifiers()) || f.getType() != short[].class) continue;
+                f.setAccessible(true);
+                if (f.getName().equals("a_w")) t = (short[]) f.get(canvas);
+                else if (f.getName().equals("a")) idx = (short[]) f.get(canvas);
+            }
+            if (t == null || idx == null) return;
+            int np = NP;
+            int b89 = idx[89], b90 = idx[90], b92 = idx[92];
+            t[b89 + 1] = 1;                     // danh mục 1 = người: thấp nhất
+            t[b89 + 8] = (short) (2 * np);      //                      cao nhất
+            t[b89 + 5] = (short) (2 * np + 1);  // danh mục 5 = thú
+            t[b89 + 12] = (short) (2 * np + 22);
+            t[b90 + 7 + 5] = (short) -(2 * np + 1);
+            t[b92 + 1] = (short) np;            // sức chứa mỗi phe: người
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** Số người mỗi phe ở bản đồ rộng; các bản đồ cũ giữ 50. (Kiểm thử có thể ép số khác bằng -Dtribes.np.) */
+    public static final int BIG_NP = NP_MAX;
+    private static final boolean FORCED = Integer.getInteger("tribes.np") != null;
+
+    /** Chọn giới hạn theo bản đồ sắp nạp (gọi trước khi game dựng màn / nạp bản lưu). */
+    public static void selectMap(Object canvas, boolean big) {
+        if (!FORCED) NP = big ? BIG_NP : 50;
+        applyTables(canvas);
+    }
 }

@@ -166,7 +166,7 @@ public final class Layout {
     private static boolean overMap() {
         if (GameState.getByte("v", 1) != 0 || GameState.getInt("c", -1) == -1) return false;
         short[] offsets = GameState.getShorts("a");
-        byte[] table = GameState.getBytes("a");
+        short[] table = GameState.getWords("a");
         int q = GameState.getByte("Q", -1);
         if (offsets == null || table == null || q < 0 || offsets.length <= 153) return false;
         int i = offsets[153] + q;

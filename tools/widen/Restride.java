@@ -1,3 +1,4 @@
+import org.jetbrains.org.objectweb.asm.util.Printer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -112,7 +113,82 @@ public final class Restride implements Opcodes {
         }
     }
 
+    /**
+     * Bảng dữ liệu f.a (17638 byte nạp từ tài nguyên "/a") giờ là short (Widen): sửa bộ nạp trong lớp e để cấp mảng short,
+     * đọc từng byte có dấu vào mảng đó, rồi gọi EntityLayout.applyTables để đặt khoảng mã người / thú theo NP.
+     */
+    static void tableLoader(ClassNode cn) {
+        if (!cn.name.equals("e")) return;
+        for (MethodNode m : cn.methods) {
+            if (!m.name.equals("f") || !m.desc.equals("()V")) continue;
+            for (AbstractInsnNode n : m.instructions.toArray()) {
+                if (n instanceof FieldInsnNode fi && fi.owner.equals("f") && fi.name.equals("a") && fi.desc.equals("[B")) {
+                    fi.name = "a_w";
+                    fi.desc = "[S";
+                } else if (n.getOpcode() == NEWARRAY && ((IntInsnNode) n).operand == T_BYTE) {
+                    Integer c = n.getPrevious() == null ? null : constant(n.getPrevious());
+                    if (c != null && c == 17638) ((IntInsnNode) n).operand = T_SHORT;
+                } else if (n instanceof MethodInsnNode mi && mi.getOpcode() == INVOKEVIRTUAL && mi.name.equals("read") && mi.desc.equals("([BII)I")) {
+                    m.instructions.set(n, new MethodInsnNode(INVOKESTATIC, "vn/bolac/host/Wide16", "readBytes",
+                            "(Ljava/io/InputStream;Ljava/lang/Object;II)I", false));
+                    // đối số thứ hai là mảng (Object): đã là tham chiếu mảng nên không cần ép kiểu
+                } else if (n.getOpcode() == RETURN) {
+                    InsnList h = new InsnList();
+                    h.add(new VarInsnNode(ALOAD, 0));
+                    h.add(new FieldInsnNode(GETFIELD, "e", "a", "Lf;"));
+                    h.add(new MethodInsnNode(INVOKESTATIC, "vn/bolac/host/EntityLayout", "applyTables", "(Ljava/lang/Object;)V", false));
+                    m.instructions.insertBefore(n, h);
+                    tableLoaderHooks++;
+                }
+            }
+        }
+    }
+
+    static int tableLoaderHooks;
+    static int teamSites;
+
+    /** Mọi "x * 50" / "x / 50" (x là phe hoặc mã người, không phải phần tử mảng) là cỡ phe: đổi thành NP. */
+    static void teamRange(ClassNode cn, MethodNode m) {
+        if (!cn.name.equals("b") && !cn.name.equals("f") && !cn.name.equals("H")) return;
+        if (cn.name.equals("b") && m.name.equals("ai")) return; // x / 50 là toạ độ, không phải phe
+        for (AbstractInsnNode n : m.instructions.toArray()) {
+            Integer c = constant(n);
+            if (c == null || c != 50) continue;
+            AbstractInsnNode nx = n.getNext(), pv = n.getPrevious();
+            if (nx == null || (nx.getOpcode() != IMUL && nx.getOpcode() != IDIV) || pv == null) continue;
+            int po = pv.getOpcode();
+            if (po == IALOAD || po == SALOAD || po == BALOAD) continue;
+            m.instructions.insert(n, exprInsns("NP"));
+            m.instructions.remove(n);
+            teamSites++;
+        }
+    }
+
+    static String txt(AbstractInsnNode n) {
+        if (n == null) return "-";
+        if (n instanceof FieldInsnNode f) return Printer.OPCODES[f.getOpcode()].toLowerCase() + " " + f.name + ":" + f.desc;
+        if (n instanceof MethodInsnNode mi) return "call " + mi.name + mi.desc;
+        if (n instanceof VarInsnNode v) return Printer.OPCODES[v.getOpcode()].toLowerCase() + " " + v.var;
+        Integer c = constant(n);
+        if (c != null) return (c >= 0 && c < EntityLayout.RB && c % EntityLayout.P_STRIDE == 0 ? "K" + c / EntityLayout.P_STRIDE : "#" + c);
+        int o = n.getOpcode();
+        return o >= 0 ? Printer.OPCODES[o].toLowerCase() : "?";
+    }
+
+    /** In mọi hằng nghi là mã người / giới hạn (để phân loại thủ công): lớp.hàm@vị_trí giá_trị || ngữ cảnh. */
+    static void listSites(ClassNode cn, MethodNode m) {
+        AbstractInsnNode[] ins = m.instructions.toArray();
+        for (int i = 0; i < ins.length; i++) {
+            Integer c = constant(ins[i]);
+            if (c == null || !(c == 49 || c == 50 || c == 51 || c == 52 || c == 99 || c == 100 || c == 101 || c == 102 || c == 122)) continue;
+            StringBuilder sb = new StringBuilder();
+            for (int j = Math.max(0, i - 6); j <= Math.min(ins.length - 1, i + 3); j++) { if (j == i) sb.append("[#").append(c).append("] "); else sb.append(txt(ins[j])).append(" ; "); }
+            System.out.println("SITE " + cn.name + "." + m.name + m.desc + "@" + i + " " + c + " || " + sb);
+        }
+    }
+
     static void applyRules(ClassNode cn, MethodNode m) {
+        if (System.getProperty("restride.list") != null) listSites(cn, m);
         growArrays(cn, m);
         AbstractInsnNode[] ins = m.instructions.toArray();
         for (int i = 0; i < ins.length; i++) {
@@ -127,6 +203,21 @@ public final class Restride implements Opcodes {
             m.instructions.insert(ins[i], exprInsns(r[1]));
             m.instructions.remove(ins[i]);
             rulesApplied++;
+        }
+        teamRange(cn, m);
+        if (System.getProperty("restride.trace") != null && cn.name.equals("b") && m.name.equals("c") && m.desc.equals("(IIII)V")) {
+            InsnList h = new InsnList();
+            for (int i = 1; i <= 4; i++) h.add(new VarInsnNode(ILOAD, i));
+            h.add(new VarInsnNode(ALOAD, 0));
+            h.add(new FieldInsnNode(GETFIELD, "b", "v", "I"));
+            h.add(new MethodInsnNode(INVOKESTATIC, "vn/bolac/host/Dbg", "c", "(IIIII)V", false));
+            m.instructions.insert(h);
+        }
+        if (System.getProperty("restride.trace") != null && (cn.name.equals("b") || cn.name.equals("f") || cn.name.equals("H"))) {
+            for (AbstractInsnNode n : m.instructions.toArray()) {
+                if (n.getOpcode() == SASTORE)
+                    m.instructions.set(n, new MethodInsnNode(INVOKESTATIC, "vn/bolac/host/Dbg", "sastore", "([SII)V", false));
+            }
         }
     }
 
@@ -143,6 +234,7 @@ public final class Restride implements Opcodes {
                 if (!p.toString().endsWith(".class")) { Files.write(out.resolve(p.getFileName()), data); continue; }
                 ClassNode cn = new ClassNode();
                 new ClassReader(data).accept(cn, 0);
+                tableLoader(cn);
                 for (MethodNode m : cn.methods) if (m.instructions.size() > 0) { method(cn, m); applyRules(cn, m); }
                 if (cn.name.equals("e")) allocation(cn);
                 ClassWriter cw = new ClassWriter(ClassWriter.COMPUTE_MAXS);
@@ -150,7 +242,7 @@ public final class Restride implements Opcodes {
                 Files.write(out.resolve(p.getFileName()), cw.toByteArray());
             }
         }
-        System.out.println("Restride: " + arraysGrown + " mang phong to, " + rulesApplied + " luat gioi han nguoi da ap dung, " + sites + " cho truy cap bang, " + changed + " hang so doi, "
+        System.out.println("Restride: " + teamSites + " cho x*50 theo phe, " + arraysGrown + " mang phong to, " + rulesApplied + " luat gioi han nguoi da ap dung, " + sites + " cho truy cap bang, " + changed + " hang so doi, "
                 + skipped + " cho theo bang co so, " + conflicts + " xung dot");
         for (String s : problems) System.out.println("  ! " + s);
         if (conflicts > 0) System.exit(1);

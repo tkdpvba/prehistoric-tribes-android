@@ -1903,6 +1903,30 @@ public class Tests {
      * Dòng "TRACE <nhịp> <băm e> <băm ô> <băm kho> <ta> <địch>" so sánh được giữa hai lần chạy.
      */
     /** Liệt kê các mảng short / byte của lớp mô phỏng b (và f) có giá trị trông như chỉ số của bảng thực thể. */
+    /** In bảng phân loại mã ô (nạp từ tệp dữ liệu) của lớp b: khoảng mã, hệ số... theo danh mục. */
+    static void cellTables() throws Exception {
+        newCustom(5);
+        sleep(1500);
+        Object g = Runtime2d.current();
+        Object b = null;
+        for (java.lang.reflect.Field cf : g.getClass().getDeclaredFields())
+            if (cf.getType() == Class.forName("b")) { cf.setAccessible(true); b = cf.get(g); }
+        short[] idx = null, data = null;
+        for (java.lang.reflect.Field f : b.getClass().getDeclaredFields()) {
+            f.setAccessible(true);
+            if (f.getName().equals("a") && f.getType() == short[].class) idx = (short[]) f.get(b);
+            if ((f.getName().equals("b_w") || f.getName().equals("b")) && f.getType() == short[].class) data = (short[]) f.get(b);
+        }
+        byte[] bd = null;
+        for (java.lang.reflect.Field f : b.getClass().getDeclaredFields()) { f.setAccessible(true); if (f.getType() == byte[].class && ((byte[]) f.get(b)).length > 10000) bd = (byte[]) f.get(b); if (f.getType() == short[].class && ((short[]) f.get(b)).length == 17638) { short[] w = (short[]) f.get(b); bd = new byte[w.length]; for (int i = 0; i < w.length; i++) bd[i] = (byte) w[i]; System.out.println("short table " + f.getName()); } }
+        System.out.println("idx=" + idx.length + " bd=" + (bd == null ? null : bd.length));
+        for (int t : new int[] {89, 90, 91, 92, 78}) {
+            StringBuilder sb = new StringBuilder("S[" + t + "]=" + idx[t] + ":");
+            for (int i = 0; i < 16 && idx[t] + i < bd.length; i++) sb.append(' ').append(bd[idx[t] + i]);
+            System.out.println(sb);
+        }
+    }
+
     static void dumpTables() throws Exception {
         newCustom(5);
         sleep(1500);
@@ -1960,12 +1984,35 @@ public class Tests {
     /** Hằng chỉ số của bảng thực thể: bản gốc dùng nguyên, bản đã đổi bố cục thì ánh xạ. */
     static int m(int c) { return vn.bolac.host.EntityLayout.map(c); }
 
+    /** Ghi từng lần gọi số ngẫu nhiên (nhịp, nơi gọi) để so hai lần chạy khi tìm chỗ lệch. */
+    static class LogRandom extends java.util.Random {
+        static final StringBuilder log = new StringBuilder();
+        static volatile int tickNo;
+        @Override protected int next(int bits) {
+            int v = super.next(bits);
+            StackTraceElement[] st = new Throwable().getStackTrace();
+            StringBuilder c = new StringBuilder();
+            for (int i = 1; i < st.length && c.length() < 80; i++) {
+                String cn = st[i].getClassName();
+                if (cn.startsWith("java.")) continue;
+                c.append(cn).append('.').append(st[i].getMethodName()).append(st[i].getLineNumber()).append('<');
+            }
+            synchronized (log) { log.append("RL ").append(tickNo).append(' ').append(v).append(' ').append(c).append('\n'); }
+            return v;
+        }
+    }
+
     static void reseed() {
         try {
             Object g = Runtime2d.current();
             if (g == null) return;
             for (java.lang.reflect.Field f : g.getClass().getDeclaredFields()) {
-                if (f.getType() == java.util.Random.class) { f.setAccessible(true); ((java.util.Random) f.get(g)).setSeed(1); }
+                if (f.getType() == java.util.Random.class) {
+                    f.setAccessible(true);
+                    java.util.Random r = (java.util.Random) f.get(g);
+                    if (Boolean.getBoolean("tribes.rlog") && !(r instanceof LogRandom)) { r = new LogRandom(); f.set(g, r); }
+                    r.setSeed(1);
+                }
             }
         } catch (Exception ex) { }
     }
@@ -1992,7 +2039,67 @@ public class Tests {
                         }
                     } catch (Exception ex) { }
                 }
-                if (n[0]++ % 50 != 0 || n[0] > total + 50) return;
+                LogRandom.tickNo = n[0];
+                vn.bolac.host.Dbg.tick = n[0];
+                if (n[0] == 0 && Integer.getInteger("tribes.dbgPerson", -1) >= 0) vn.bolac.host.Dbg.person = Integer.getInteger("tribes.dbgPerson");
+                if (Integer.getInteger("tribes.fogAt", -1) == n[0]) try {
+                    Object g = Runtime2d.current();
+                    for (java.lang.reflect.Field f : g.getClass().getDeclaredFields()) {
+                        if (f.getType() != int[][][].class) continue;
+                        f.setAccessible(true);
+                        int[][][] fg = (int[][][]) f.get(g);
+                        if (fg == null || fg.length != 2) continue;
+                        for (int l = 0; l < 2; l++) for (int w = 0; w < fg[l].length; w++) {
+                            StringBuilder q = new StringBuilder("FOG " + l + " " + w + ":");
+                            for (int r = 0; r < fg[l][w].length; r++) q.append(' ').append(Integer.toHexString(fg[l][w][r]));
+                            System.out.println(q);
+                        }
+                    }
+                } catch (Exception ex) { ex.printStackTrace(); }
+                if (Integer.getInteger("tribes.cellsAt", -1) == n[0]) try {
+                    Object g = Runtime2d.current(), wb = null;
+                    for (java.lang.reflect.Field cf : g.getClass().getDeclaredFields())
+                        if (cf.getType() == Class.forName("b")) { cf.setAccessible(true); wb = cf.get(g); }
+                    for (java.lang.reflect.Field f : wb.getClass().getDeclaredFields()) { f.setAccessible(true);
+                        if (f.getType() == short[][].class && f.getName().equals("b") && ((short[][]) f.get(wb)).length > 60) {
+                            f.setAccessible(true);
+                            short[][] grid = (short[][]) f.get(wb);
+                            int np = vn.bolac.host.EntityLayout.NP;
+                            StringBuilder q = new StringBuilder();
+                            for (int y = 0; y < grid.length; y++) for (int x = 0; x < grid[y].length; x++) {
+                                int c = grid[y][x];
+                                if (c == 0) continue;
+                                if (c > np && c <= 2 * np) c -= np - 50; else if (c > 2 * np && c < 200) c -= 2 * (np - 50);
+                                q.append("CELL ").append(x).append(' ').append(y).append(' ').append(c).append('\n');
+                            }
+                            System.out.print(q);
+                        } }
+                } catch (Exception ex) { ex.printStackTrace(); }
+                if (n[0] == 0 && System.getProperty("tribes.dbgField") != null) try {
+                    Object g = Runtime2d.current(), wb = null;
+                    for (java.lang.reflect.Field cf : g.getClass().getDeclaredFields())
+                        if (cf.getType() == Class.forName("b")) { cf.setAccessible(true); wb = cf.get(g); }
+                    for (java.lang.reflect.Field f : wb.getClass().getDeclaredFields())
+                        if (f.getName().equals(System.getProperty("tribes.dbgField")) && f.getType() == short[].class) {
+                            f.setAccessible(true);
+                            vn.bolac.host.Dbg.arr = (short[]) f.get(wb);
+                            vn.bolac.host.Dbg.idx = Integer.getInteger("tribes.dbgIdx", 0);
+                        }
+                } catch (Exception ex) { ex.printStackTrace(); }
+                if (n[0] == 0 && Integer.getInteger("tribes.dbgK", -1) >= 0) {
+                    vn.bolac.host.Dbg.idx = Integer.getInteger("tribes.dbgK") * vn.bolac.host.EntityLayout.P_STRIDE + physId(Integer.getInteger("tribes.dbgId"));
+                    vn.bolac.host.Dbg.arr = e;
+                }
+                if (n[0] == 0 && Integer.getInteger("tribes.watchK", -1) >= 0) {
+                    final int idx = Integer.getInteger("tribes.watchK") * vn.bolac.host.EntityLayout.P_STRIDE + physId(Integer.getInteger("tribes.watchId"));
+                    final Thread gt = Thread.currentThread();
+                    final short[] ee = e;
+                    Thread w = new Thread() { public void run() {
+                        short last = ee[idx];
+                        while (true) { short v = ee[idx]; if (v != last) { StringBuilder q = new StringBuilder("WATCH " + last + "->" + v + " tick " + LogRandom.tickNo + "\n"); for (StackTraceElement st : gt.getStackTrace()) q.append("   ").append(st).append('\n'); System.out.print(q); last = v; } } } };
+                    w.setDaemon(true); w.start();
+                }
+                if (n[0]++ % Integer.getInteger("tribes.stride", 50) != 0 || n[0] > total + 50) return;
                 if (storeRef[0] == null) {
                     try {
                         java.lang.reflect.Method m = Class.forName("vn.bolac.host.Difficulty").getDeclaredMethod("tribeStore");
@@ -2001,7 +2108,9 @@ public class Tests {
                         if (st != null) storeRef[0] = st;
                     } catch (Exception ex) { }
                 }
-                if (Integer.getInteger("tribes.attrsAt", -1) == n[0] - 1 || (Integer.getInteger("tribes.attrsEvery", 0) > 0 && (n[0] - 1) % Integer.getInteger("tribes.attrsEvery", 0) == 0)) { out.append("ATTRS ").append(attrHashes(e)).append('\n'); if (Boolean.getBoolean("tribes.xy")) { StringBuilder q = new StringBuilder("XY"); for (int id = 1; id <= 100; id++) { int pi = physId(id); if (e[m(1919) + pi] > 0 || e[pi] != 0) q.append(' ').append(id).append('=').append(e[pi]).append(',').append(e[m(101) + pi]).append(',').append(e[m(1919) + pi]); } out.append(q).append('\n'); } }
+                if (Integer.getInteger("tribes.attrsAt", -1) == n[0] - 1 || (Integer.getInteger("tribes.attrsEvery", 0) > 0 && (n[0] - 1) % Integer.getInteger("tribes.attrsEvery", 0) == 0)) { out.append("ATTRS ").append(attrHashes(e)).append('\n'); if (Boolean.getBoolean("tribes.ph")) { StringBuilder q = new StringBuilder("PH"); for (int id = 1; id <= 100; id++) { long h = 7; int pi = physId(id); for (int k = 0; k < 83; k++) { if (k == 38 || k == 44 || k == 47) continue; h = h * 31 + e[k * vn.bolac.host.EntityLayout.P_STRIDE + pi]; } q.append(' ').append(h); } out.append(q).append('\n'); }
+                    if (Integer.getInteger("tribes.person", 0) > 0) { StringBuilder q = new StringBuilder("PERS"); int pi = physId(Integer.getInteger("tribes.person", 0)); for (int k = 0; k < 83; k++) q.append(' ').append(k).append('=').append(e[k * vn.bolac.host.EntityLayout.P_STRIDE + pi]); out.append(q).append('\n'); }
+                    if (Boolean.getBoolean("tribes.xy")) { StringBuilder q = new StringBuilder("XY"); for (int id = 1; id <= 100; id++) { int pi = physId(id); if (e[m(1919) + pi] > 0 || e[pi] != 0) q.append(' ').append(id).append('=').append(e[pi]).append(',').append(e[m(101) + pi]).append(',').append(e[m(1919) + pi]); } out.append(q).append('\n'); } }
                 if (Integer.getInteger("tribes.dumpAt", -1) == n[0] - 1) {
                     StringBuilder sb = new StringBuilder("SNAP e");
                     for (int i = 0; i < e.length; i++) sb.append(' ').append(e[i]);
@@ -2024,6 +2133,7 @@ public class Tests {
         while (n[0] <= total + 50 && System.currentTimeMillis() < end) { sleep(500); if (Boolean.getBoolean("tribes.progress")) System.err.println("tick " + n[0]); }
         vn.bolac.host.Touch.tickHook = null;
         System.out.print(out);
+        if (Boolean.getBoolean("tribes.rlog")) synchronized (LogRandom.log) { System.out.print(LogRandom.log); }
         check("vet mo phong du " + total + " nhip", n[0] > total);
     }
 
