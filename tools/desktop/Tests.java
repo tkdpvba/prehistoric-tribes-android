@@ -474,7 +474,7 @@ public class Tests {
         sleep(ms);
     }
 
-    static int age(int id) { return GameState.getWords("e")[1414 + id]; }
+    static int age(int id) { return GameState.getWords("e")[m(1414) + id]; }
 
     /** Chụp ảnh và kiểm tra: phóng to/thu nhỏ, lò rèn, menu hack, tuổi theo năm. */
     /**
@@ -637,7 +637,7 @@ public class Tests {
     static int buildings() {
         short[] e = GameState.getWords("e");
         int n = 0;
-        for (int q = 1; q <= 30; q++) if (e[8383 + q] > 0 && e[8566 + q] > 0) n++;
+        for (int q = 1; q <= 30; q++) if (e[m(8383) + q] > 0 && e[m(8566) + q] > 0) n++;
         return n;
     }
 
@@ -659,7 +659,7 @@ public class Tests {
     static int countAlive() {
         short[] e = GameState.getWords("e");
         int n = 0;
-        for (int id = 1; id <= 100; id++) if (e[1919 + id] > 0) n++;
+        for (int id = 1; id <= 100; id++) if (e[m(1919) + id] > 0) n++;
         return n;
     }
 
@@ -745,21 +745,21 @@ public class Tests {
         short[] e = GameState.getWords("e");
         int child = -1, building = -1;
         for (int id = 1; id <= 50; id++) {
-            if (e[1919 + id] > 0 && child < 0) child = id;
+            if (e[m(1919) + id] > 0 && child < 0) child = id;
         }
-        if (child > 0) e[1414 + child] = 6;              // biến thành trẻ con
+        if (child > 0) e[m(1414) + child] = 6;              // biến thành trẻ con
         StringBuilder all = new StringBuilder();
         for (int q = 1; q <= 30; q++) {
-            if (e[8383 + q] > 0 && e[8505 + q] > 0) {
-                all.append(q).append(':').append(e[8749 + q]).append(' ');
+            if (e[m(8383) + q] > 0 && e[m(8505) + q] > 0) {
+                all.append(q).append(':').append(e[m(8749) + q]).append(' ');
                 if (building < 0) building = q;
             }
         }
         System.out.println("  dat  cong trinh " + all);
         System.out.println("  dat  tre " + child + " bep " + building);
         if (child < 0 || building < 0) return false;
-        tapTile(e[child], e[101 + child]);
-        tapTile(e[8383 + building] + 1, e[8444 + building] + 1);
+        tapTile(e[child], e[m(101) + child]);
+        tapTile(e[m(8383) + building] + 1, e[m(8444) + building] + 1);
         return true;
     }
 
@@ -810,10 +810,10 @@ public class Tests {
         short[] e = GameState.getWords("e");
         int hut = -1;
         for (int q = 1; q <= 30 && hut < 0; q++) {
-            if (e[8383 + q] > 0 && e[8505 + q] > 0) hut = q;
+            if (e[m(8383) + q] > 0 && e[m(8505) + q] > 0) hut = q;
         }
-        e[8749 + hut] = (byte) type;
-        e[9115 + hut] = 1;
+        e[m(8749) + hut] = (byte) type;
+        e[m(9115) + hut] = 1;
         return hut;
     }
 
@@ -822,7 +822,7 @@ public class Tests {
     static int[] findWork(int id) {
         short[][] map = GameState.getWordTable("c");
         short[] e = GameState.getWords("e");
-        int x0 = e[id], y0 = e[101 + id];
+        int x0 = e[id], y0 = e[m(101) + id];
         for (int r = 1; r < 12; r++) {
             for (int y = y0 - r; y <= y0 + r; y++) {
                 for (int x = x0 - r; x <= x0 + r; x++) {
@@ -848,20 +848,20 @@ public class Tests {
         short[] e = GameState.getWords("e");
         StringBuilder who = new StringBuilder();
         for (int id = 1; id <= 50; id++) {
-            if (e[1919 + id] > 0) {
-                who.append(id).append(":tuoi").append(e[1414 + id]).append(",vk").append(e[6565 + id])
-                        .append(",hd").append(e[2828 + id]).append(' ');
+            if (e[m(1919) + id] > 0) {
+                who.append(id).append(":tuoi").append(e[m(1414) + id]).append(",vk").append(e[m(6565) + id])
+                        .append(",hd").append(e[m(2828) + id]).append(' ');
             }
         }
         System.out.println("  dat  dan " + who);
         // người 4 đã có rìu đá: không được gọi đi; 1, 2 có gậy: cũng không
-        e[6565 + 4] = 3;
-        e[6565 + 1] = 0;
-        e[6565 + 2] = 0;
+        e[m(6565) + 4] = 3;
+        e[m(6565) + 1] = 0;
+        e[m(6565) + 2] = 0;
         // người 3: giao một việc trước (khai thác ô gần nhất)
         int[] work = findWork(3);
         System.out.println("  dat  viec cho nguoi 3: " + Arrays.toString(work));
-        tapTile(e[3], e[101 + 3]);
+        tapTile(e[3], e[m(101) + 3]);
         GameState.setByte("y", work[0] - GameState.getByte("I", 0));
         GameState.setByte("A", work[1] - GameState.getByte("K", 0));
         pressKey(-5, 900);
@@ -869,9 +869,9 @@ public class Tests {
         GameState.setSpeed(5);
         sleep(3000);
         GameState.setSpeed(1);
-        int job = e[2828 + 3], jobTarget = e[4747 + 3];
-        System.out.println("  dat  nguoi 3 truoc: hanh dong " + job + " dich " + e[3131 + 3] + ","
-                + e[3232 + 3] + " o " + jobTarget + " w=" + w());
+        int job = e[m(2828) + 3], jobTarget = e[m(4747) + 3];
+        System.out.println("  dat  nguoi 3 truoc: hanh dong " + job + " dich " + e[m(3131) + 3] + ","
+                + e[m(3232) + 3] + " o " + jobTarget + " w=" + w());
         check("nguoi 3 dang lam viec", job != 69 && jobTarget != 0);
 
         long start = System.nanoTime();
@@ -883,29 +883,29 @@ public class Tests {
         int going = 0;
         StringBuilder list = new StringBuilder();
         for (int id = 1; id <= 50; id++) {
-            if (e[1919 + id] > 0 && e[2828 + id] == 49) {
+            if (e[m(1919) + id] > 0 && e[m(2828) + id] == 49) {
                 going++;
                 list.append(id).append(' ');
             }
         }
         check("chi 2 nguoi di lay (kho co 2 riu): " + list, going == 2);
         check("nguoi da co riu da / gay khong bi goi",
-                e[2828 + 4] != 49 && e[2828 + 1] != 49 && e[2828 + 2] != 49);
-        check("nguoi 3 (dang lam viec) duoc goi di", e[2828 + 3] == 49);
+                e[m(2828) + 4] != 49 && e[m(2828) + 1] != 49 && e[m(2828) + 2] != 49);
+        check("nguoi 3 (dang lam viec) duoc goi di", e[m(2828) + 3] == 49);
         check("nguoi lon tay khong duoc goi truoc", going > 0);
         snap("arms-go");
         GameState.setSpeed(5);
-        boolean ok = waitFor(() -> GameState.getWords("e")[6565 + 3] == 5
-                && GameState.getWords("e")[2828 + 3] != 49, 60000);
+        boolean ok = waitFor(() -> GameState.getWords("e")[m(6565) + 3] == 5
+                && GameState.getWords("e")[m(2828) + 3] != 49, 60000);
         sleep(2500);
         GameState.setSpeed(1);
-        System.out.println("  dat  nguoi 3 sau: vk " + e[6565 + 3] + " hanh dong " + e[2828 + 3]
-                + " dich " + e[3131 + 3] + "," + e[3232 + 3] + " o " + e[4747 + 3]
+        System.out.println("  dat  nguoi 3 sau: vk " + e[m(6565) + 3] + " hanh dong " + e[m(2828) + 3]
+                + " dich " + e[m(3131) + 3] + "," + e[m(3232) + 3] + " o " + e[m(4747) + 3]
                 + "; kho riu " + a[0][10]);
-        check("nguoi 3 lay duoc riu tomahawk", ok && e[6565 + 3] == 5);
+        check("nguoi 3 lay duoc riu tomahawk", ok && e[m(6565) + 3] == 5);
         check("kho con 0 riu (moi nguoi lay 1)", a[0][10] == 0);
         check("nguoi 3 quay lai dung viec cu (dich " + work[0] + "," + work[1] + ")",
-                e[3131 + 3] == work[0] && e[3232 + 3] == work[1] && e[2828 + 3] != 69);
+                e[m(3131) + 3] == work[0] && e[m(3232) + 3] == work[1] && e[m(2828) + 3] != 69);
         snap("arms-back");
         tap(411, 153);
         sleep(300);
@@ -917,14 +917,14 @@ public class Tests {
     static void teleport(int id, int x, int y) {
         short[] e = GameState.getWords("e");
         short[][] c = GameState.getWordTable("c");
-        if (c[e[101 + id]][e[id]] == id) c[e[101 + id]][e[id]] = 0;
+        if (c[e[m(101) + id]][e[id]] == id) c[e[m(101) + id]][e[id]] = 0;
         e[id] = (byte) x;
-        e[101 + id] = (byte) y;
-        e[202 + id] = 0;
-        e[303 + id] = 0;
-        e[3131 + id] = (byte) x;
-        e[3232 + id] = (byte) y;
-        e[4747 + id] = 0;
+        e[m(101) + id] = (byte) y;
+        e[m(202) + id] = 0;
+        e[m(303) + id] = 0;
+        e[m(3131) + id] = (byte) x;
+        e[m(3232) + id] = (byte) y;
+        e[m(4747) + id] = 0;
         c[y][x] = (byte) id;
     }
 
@@ -956,17 +956,17 @@ public class Tests {
         short[] e = GameState.getWords("e");
         int made = -1;
         for (int q = 1; q <= 30; q++) {
-            if (e[8566 + q] > 0) System.out.println("  dat    ct " + q + " loai " + e[8749 + q] + " cap " + e[9115 + q]
-                    + " mau " + e[8505 + q] + "/" + e[8566 + q] + " tt " + e[8627 + q]);
-            if (e[8566 + q] > 0 && e[8749 + q] == 16) made = q;     // móng Kho: loại 6 + 10
+            if (e[m(8566) + q] > 0) System.out.println("  dat    ct " + q + " loai " + e[m(8749) + q] + " cap " + e[m(9115) + q]
+                    + " mau " + e[m(8505) + q] + "/" + e[m(8566) + q] + " tt " + e[m(8627) + q]);
+            if (e[m(8566) + q] > 0 && e[m(8749) + q] == 16) made = q;     // móng Kho: loại 6 + 10
         }
         if (made > 0) {
-            e[8749 + made] = 6;
-            e[9115 + made] = 1;
-            e[8505 + made] = e[8566 + made];
-            e[8627 + made] = 0;
+            e[m(8749) + made] = 6;
+            e[m(9115) + made] = 1;
+            e[m(8505) + made] = e[m(8566) + made];
+            e[m(8627) + made] = 0;
         }
-        System.out.println("  dat  kho moi " + made + " o " + (made > 0 ? e[8383 + made] + "," + e[8444 + made] : "-")
+        System.out.println("  dat  kho moi " + made + " o " + (made > 0 ? e[m(8383) + made] + "," + e[m(8444) + made] : "-")
                 + " (" + before + " -> " + buildings() + " cong trinh)");
         return made;
     }
@@ -976,7 +976,7 @@ public class Tests {
         short[][] map = GameState.getWordTable("c");
         short[] e = GameState.getWords("e");
         for (int r = 1; r < 12; r++) {
-            for (int y = e[101 + id] - r; y <= e[101 + id] + r; y++) {
+            for (int y = e[m(101) + id] - r; y <= e[m(101) + id] + r; y++) {
                 for (int x = e[id] - r; x <= e[id] + r; x++) {
                     if (y > 0 && x > 0 && y < map.length && x < map[y].length && map[y][x] == -124) {
                         return new int[] {x, y, -124};
@@ -999,13 +999,13 @@ public class Tests {
         for (int y = 10; y <= 12; y++) for (int x = 2; x <= 4; x++) map[y][x] = -1;
         for (int y = 10; y <= 12; y++) for (int x = 30; x <= 32; x++) map[y][x] = -2;
         // người 1 đứng gần kho trái, người 2 gần kho phải
-        e[1] = 6; e[101 + 1] = 11;
-        e[2] = 27; e[101 + 2] = 11;
+        e[1] = 6; e[m(101) + 1] = 11;
+        e[2] = 27; e[m(101) + 2] = 11;
         check("nguoi gan kho trai -> kho 1", vn.bolac.host.Arms.nearestReachable(e, map, stores, 1) == 1);
         check("nguoi gan kho phai -> kho 2 (khong mac dinh kho moi/cu)",
                 vn.bolac.host.Arms.nearestReachable(e, map, stores, 2) == 2);
         // người 3 ở giữa, nhưng lệch về kho trái 2 ô; tường chắn bao quanh kho trái chỉ chừa lối xa
-        e[3] = 15; e[101 + 3] = 11;
+        e[3] = 15; e[m(101) + 3] = 11;
         check("o giua lech trai -> kho 1", vn.bolac.host.Arms.nearestReachable(e, map, stores, 3) == 1);
         for (int y = 5; y <= 25; y++) map[y][9] = -126;      // tường dọc x = 9 từ y 5 tới 25
         check("tuong chan duong toi kho trai: di vong xa hon -> kho 2",
@@ -1023,12 +1023,12 @@ public class Tests {
         short[] e = GameState.getWords("e");
         short[][] c = GameState.getWordTable("c");
         for (int id = 1; id <= 9; id++) {
-            int x = e[id], y = e[101 + id];
+            int x = e[id], y = e[m(101) + id];
             System.out.println("  dat  id " + id + " x,y=" + x + "," + y + " c[y][x]=" + c[y][x] + " c[x][y]=" + c[x][y]);
         }
         System.out.println("  dat  c dims " + c.length + "x" + c[0].length);
         for (int q = 1; q <= 6; q++) {
-            System.out.println("  dat  cong trinh " + q + " @" + e[8383 + q] + "," + e[8505 + q] + " loai " + e[8749 + q]);
+            System.out.println("  dat  cong trinh " + q + " @" + e[m(8383) + q] + "," + e[m(8505) + q] + " loai " + e[m(8749) + q]);
         }
         int id = 3;
         System.out.println("  dat  truoc: I,K=" + GameState.getByte("I", -9) + "," + GameState.getByte("K", -9)
@@ -1040,7 +1040,7 @@ public class Tests {
         {
             int top = GameState.getInt("ba", 22) - GameState.getByte("ax", 0);
             int px = (e[id] - GameState.getByte("I", 0)) * 22 + 11 - vn.bolac.host.Camera.offsetX();
-            int py = top + (e[101 + id] - GameState.getByte("K", 0)) * 16 + 8 - vn.bolac.host.Camera.offsetY();
+            int py = top + (e[m(101) + id] - GameState.getByte("K", 0)) * 16 + 8 - vn.bolac.host.Camera.offsetY();
             Touch.down(px, py);
             sleep(150);
             System.out.println("  dat  dang cham (" + px + "," + py + "): y,A=" + GameState.getByte("y", -9) + "," + GameState.getByte("A", -9) + " w=" + w());
@@ -1051,7 +1051,7 @@ public class Tests {
         }
         System.out.println("  dat  sau tap: I,K=" + GameState.getByte("I", -9) + "," + GameState.getByte("K", -9)
                 + " y,A=" + GameState.getByte("y", -9) + "," + GameState.getByte("A", -9) + " w=" + w()
-                + " k=" + GameState.getByte("k", -9) + " unit@" + e[id] + "," + e[101 + id]);
+                + " k=" + GameState.getByte("k", -9) + " unit@" + e[id] + "," + e[m(101) + id]);
     }
 
     static void dumpBigTiles() throws Exception {
@@ -1100,36 +1100,36 @@ public class Tests {
         sleep(800);
         short[] e = GameState.getWords("e");
         int id = 3;
-        tapTile(e[id], e[101 + id]);
+        tapTile(e[id], e[m(101) + id]);
         sleep(500);
         check("chon dung mot nguoi (w=" + w() + ", k=" + GameState.getByte("k", -1) + ", F=" + GameState.getByte("F", -9) + ")",
                 w() == 1 && GameState.getByte("k", -1) == id && GameState.getByte("F", -9) == -1);
         snap("hp-0-chon");
-        int hp0 = e[1919 + id], max0 = e[6767 + id];
+        int hp0 = e[m(1919) + id], max0 = e[m(6767) + id];
         Touch.down(20, 12);
         sleep(1100);
         Touch.up(20, 12);
         sleep(500);
         check("chon mot nguoi van mo duoc menu hack", GameState.modOpen());
         tapWait(213, 3 + 19 * 4 + 9, 800);
-        System.out.println("  dat  mau " + hp0 + "/" + max0 + " -> " + e[1919 + id] + "/" + e[6767 + id]
-                + ", danh " + e[1616 + id] + "/" + e[1717 + id]);
+        System.out.println("  dat  mau " + hp0 + "/" + max0 + " -> " + e[m(1919) + id] + "/" + e[m(6767) + id]
+                + ", danh " + e[m(1616) + id] + "/" + e[m(1717) + id]);
         check("tang dung nguoi dang chon (ky nang toi da cua game la 9)",
-                e[1616 + id] == 9 && e[1717 + id] == 9 && e[1919 + id] == e[6767 + id]);
+                e[m(1616) + id] == 9 && e[m(1717) + id] == 9 && e[m(1919) + id] == e[m(6767) + id]);
         int others = 0;
-        for (int i = 1; i <= 50; i++) if (i != id && e[1919 + i] > 0 && (e[1616 + i] == 9 && e[1717 + i] == 9)) others++;
+        for (int i = 1; i <= 50; i++) if (i != id && e[m(1919) + i] > 0 && (e[m(1616) + i] == 9 && e[m(1717) + i] == 9)) others++;
         check("khong ap dung nham nguoi khac (" + others + ")", others == 0);
         pressKey(48, 700);
         check("van dang chon nguoi do sau khi dong menu", w() == 1 && GameState.getByte("k", -1) == id);
         // bỏ chọn để thấy thanh máu nhỏ trên đầu người đó (game vẽ khi người đó bị thương)
         pressKey(-7, 500);
-        e[1919 + id] = (byte) (e[6767 + id] / 2);
+        e[m(1919) + id] = (byte) (e[m(6767) + id] / 2);
         GameState.setByte("I", Math.max(0, e[id] - 8));
-        GameState.setByte("K", Math.max(0, e[101 + id] - 5));
+        GameState.setByte("K", Math.max(0, e[m(101) + id] - 5));
         GameState.setBoolean("A", true);
         sleep(800);
         snap("hp-1-sau-hack");
-        int x = (e[id] - GameState.getByte("I", 0)) * 22 + 11, y = 22 + (e[101 + id] - GameState.getByte("K", 0)) * 16;
+        int x = (e[id] - GameState.getByte("I", 0)) * 22 + 11, y = 22 + (e[m(101) + id] - GameState.getByte("K", 0)) * 16;
         System.out.println("  dat  nguoi o man hinh " + x + "," + y);
         System.out.println("  dat  " + Hud.describe());
     }
@@ -1200,37 +1200,37 @@ public class Tests {
         int left = makeBuilding(6);                       // lều có sẵn thành Kho
         int right = left;
         // mọi người có gậy (không bị gọi), trừ 5 và 6
-        for (int id = 1; id <= 50; id++) if (e[1919 + id] > 0) e[6565 + id] = 0;
+        for (int id = 1; id <= 50; id++) if (e[m(1919) + id] > 0) e[m(6565) + id] = 0;
         int A = 5, B = 6;
-        e[6565 + A] = 9;
-        e[6565 + B] = 9;
-        e[1717 + A] = 2;   // cận chiến 2
-        e[1616 + A] = 1;   // ném 1
-        e[1717 + B] = 1;
-        e[1616 + B] = 2;
+        e[m(6565) + A] = 9;
+        e[m(6565) + B] = 9;
+        e[m(1717) + A] = 2;   // cận chiến 2
+        e[m(1616) + A] = 1;   // ném 1
+        e[m(1717) + B] = 1;
+        e[m(1616) + B] = 2;
         // A đứng sát kho bên trái, B sát kho bên phải
         // đứng cách kho vài ô (sát kho thì game tự trang bị luôn)
-        int[] spotA = walkable(e[8383 + left] + 1, e[8444 + left] + 6);
-        int[] spotB = walkable(e[8383 + right] + 1, e[8444 + right] + 6);
+        int[] spotA = walkable(e[m(8383) + left] + 1, e[m(8444) + left] + 6);
+        int[] spotB = walkable(e[m(8383) + right] + 1, e[m(8444) + right] + 6);
         teleport(A, spotA[0], spotA[1]);
         teleport(B, spotB[0], spotB[1]);
         a[0][5] = a[0][7] = a[0][8] = 0;
         a[0][3] = 0;                                     // không có đá
         // A, B đứng xa kho. Tay không và vũ khí trong kho được đặt cùng một bước với lần bấm (ai
         // tay không đi ngang kho thì game tự trang bị, đặt sớm hơn thì không còn gì để thử)
-        int[] fa = walkable(e[8383 + left] + 2, e[8444 + left] + 9);
-        int[] fb = walkable(e[8383 + left] + 8, e[8444 + left] + 9);
+        int[] fa = walkable(e[m(8383) + left] + 2, e[m(8444) + left] + 9);
+        int[] fb = walkable(e[m(8383) + left] + 8, e[m(8444) + left] + 9);
         runOnGame(() -> {
             teleport(A, fa[0], fa[1]);
             teleport(B, fb[0], fb[1]);
         });
-        System.out.println("  dat  kho " + left + " o " + e[8383 + left] + "," + e[8444 + left] + "; A o " + e[A] + ","
-                + e[101 + A] + ", B o " + e[B] + "," + e[101 + B]);
+        System.out.println("  dat  kho " + left + " o " + e[m(8383) + left] + "," + e[m(8444) + left] + "; A o " + e[A] + ","
+                + e[m(101) + A] + ", B o " + e[B] + "," + e[m(101) + B]);
         runOnGame(() -> {
             a[0][9] = 3;                                 // 3 chùy xương
             a[0][10] = 3;                                // 3 rìu tomahawk
-            e[6565 + A] = 9;
-            e[6565 + B] = 9;
+            e[m(6565) + A] = 9;
+            e[m(6565) + B] = 9;
             Arms_call();
         });
         sleep(300);
@@ -1245,19 +1245,19 @@ public class Tests {
         check("bam lan nua khong tao lenh trung (" + vn.bolac.host.Arms.lastChoices + ")",
                 vn.bolac.host.Arms.lastChoices.isEmpty());
         GameState.setSpeed(10);
-        boolean done = waitFor(() -> e[6565 + A] == 4 && e[6565 + B] == 5, 40000);
+        boolean done = waitFor(() -> e[m(6565) + A] == 4 && e[m(6565) + B] == 5, 40000);
         GameState.setSpeed(1);
-        check("A cam chuy xuong, B cam riu tomahawk (" + e[6565 + A] + ", " + e[6565 + B] + ")", done);
+        check("A cam chuy xuong, B cam riu tomahawk (" + e[m(6565) + A] + ", " + e[m(6565) + B] + ")", done);
         check("A lay 1 chuy xuong khi toi kho (3 -> " + a[0][9] + ")", a[0][9] == 2);
 
         // hết loại ưu tiên: người cận chiến lấy loại dự phòng theo thứ tự của game
         int C = 7;
-        e[6565 + C] = 9;
-        e[1717 + C] = 4;
-        e[1616 + C] = 1;
+        e[m(6565) + C] = 9;
+        e[m(1717) + C] = 4;
+        e[m(1616) + C] = 1;
         a[0][9] = 0;                                     // hết chùy xương
         runOnGame(() -> {
-            e[6565 + C] = 9;
+            e[m(6565) + C] = 9;
             a[0][5] = a[0][8] = 0;                       // không gậy, không rìu đá
             a[0][10] = 2;
             Arms_call();
@@ -1266,41 +1266,41 @@ public class Tests {
         check("het chuy xuong (va rieu da, gay): nguoi can chien lay du phong rieu tomahawk theo thu tu cua game ("
                 + vn.bolac.host.Arms.lastChoices + ")", vn.bolac.host.Arms.lastChoices.startsWith(C + ":5@"));
         // người chơi giao lệnh khác giữa đường: không bị ghi đè
-        int[] elsewhere = walkable(e[C] - 4, e[101 + C] + 2);
+        int[] elsewhere = walkable(e[C] - 4, e[m(101) + C] + 2);
         call("e", new Class<?>[] {int.class, int.class, int.class}, elsewhere[0], elsewhere[1], C);
         GameState.setSpeed(10);
         sleep(4000);
         GameState.setSpeed(1);
-        check("nguoi chơi doi lenh giua duong: giu lenh moi (dich " + e[3131 + C] + "," + e[3232 + C] + ")",
-                e[3131 + C] == elsewhere[0] && e[3232 + C] == elsewhere[1]);
+        check("nguoi chơi doi lenh giua duong: giu lenh moi (dich " + e[m(3131) + C] + "," + e[m(3232) + C] + ")",
+                e[m(3131) + C] == elsewhere[0] && e[m(3232) + C] == elsewhere[1]);
 
         // không còn vũ khí nào: không ai chạy đi
         int D = 8;
-        e[6565 + D] = 9;
+        e[m(6565) + D] = 9;
         a[0][9] = a[0][10] = a[0][5] = a[0][7] = a[0][8] = 0;
         a[0][3] = 0;
         tap(411, 153);
         sleep(400);
         check("kho het vu khi: khong cu ai (" + Hud.lastToast() + ")",
-                vn.bolac.host.Arms.lastChoices.isEmpty() && e[2828 + D] != 49);
+                vn.bolac.host.Arms.lastChoices.isEmpty() && e[m(2828) + D] != 49);
 
         // kho bị phá khi đang đi: không kẹt
         a[0][10] = 1;
         tap(411, 153);
         sleep(300);
-        boolean going = e[2828 + D] == 49;
-        for (int q : new int[] {left, right}) e[8505 + q] = 0;
+        boolean going = e[m(2828) + D] == 49;
+        for (int q : new int[] {left, right}) e[m(8505) + q] = 0;
         GameState.setSpeed(10);
         sleep(5000);
         GameState.setSpeed(1);
-        check("kho bi pha khi dang di: khong ket o trang thai di lay (di " + going + ", hd " + e[2828 + D] + ")",
-                e[2828 + D] != 49 || e[6565 + D] == 5);
+        check("kho bi pha khi dang di: khong ket o trang thai di lay (di " + going + ", hd " + e[m(2828) + D] + ")",
+                e[m(2828) + D] != 49 || e[m(6565) + D] == 5);
     }
 
     static int countAction(int action) {
         short[] e = GameState.getWords("e");
         int n = 0;
-        for (int id = 1; id <= 50; id++) if (e[1919 + id] > 0 && e[2828 + id] == action) n++;
+        for (int id = 1; id <= 50; id++) if (e[m(1919) + id] > 0 && e[m(2828) + id] == action) n++;
         return n;
     }
 
@@ -1379,16 +1379,16 @@ public class Tests {
         short[] e = GameState.getWords("e");
         int hut = -1;
         for (int q = 1; q <= 30 && hut < 0; q++) {
-            if (e[8383 + q] > 0 && e[8505 + q] > 0) hut = q;
+            if (e[m(8383) + q] > 0 && e[m(8505) + q] > 0) hut = q;
         }
         check("co cong trinh de thu (" + hut + ")", hut > 0);
-        e[8749 + hut] = 0;
-        e[9115 + hut] = 1;
+        e[m(8749) + hut] = 0;
+        e[m(9115) + hut] = 1;
         short[][][] orders = orders();
         orders[0][0][11] = (short) hut;
         sleep(500);
-        GameState.setByte("y", e[8383 + hut] - GameState.getByte("I", 0));
-        GameState.setByte("A", e[8444 + hut] - GameState.getByte("K", 0));
+        GameState.setByte("y", e[m(8383) + hut] - GameState.getByte("I", 0));
+        GameState.setByte("A", e[m(8444) + hut] - GameState.getByte("K", 0));
         pressKey(-5, 1500);
         snap("5-forge");
         System.out.println("  nut lo ren: " + Hud.describe() + " " + GameState.describe());
@@ -1425,8 +1425,8 @@ public class Tests {
         GameState.setByte("k", 3);
         tapWait(213, 3 + 19 * 4 + 9, 800);     // max máu, sức mạnh
         e = GameState.getWords("e");
-        check("nguoi chon duoc max (mau " + e[6767 + 3] + ", danh " + e[1616 + 3] + ")",
-                e[1616 + 3] == 9 && e[1919 + 3] == e[6767 + 3] && e[6767 + 3] >= 90);
+        check("nguoi chon duoc max (mau " + e[m(6767) + 3] + ", danh " + e[m(1616) + 3] + ")",
+                e[m(1616) + 3] == 9 && e[m(1919) + 3] == e[m(6767) + 3] && e[m(6767) + 3] >= 90);
         snap("8-hack2");
         pressKey(48, 800);
         GameState.setByte("k", 0);
@@ -1587,7 +1587,7 @@ public class Tests {
         short[] e = GameState.getWords("e");
         StringBuilder b = new StringBuilder();
         for (int q = 1; q <= 30; q++) {
-            if (e[8566 + q] > 0) b.append(e[8749 + q]).append('@').append(e[8383 + q]).append(',').append(e[8444 + q]).append(' ');
+            if (e[m(8566) + q] > 0) b.append(e[m(8749) + q]).append('@').append(e[m(8383) + q]).append(',').append(e[m(8444) + q]).append(' ');
         }
         return GameState.getShort("c", 0) + "x" + GameState.getShort("d", 0) + "|" + hash + "|" + b;
     }
@@ -1608,7 +1608,7 @@ public class Tests {
         check("duong ghep da duoc lam lien mach (dai " + vn.bolac.host.BigMap.blendBand + ")", vn.bolac.host.BigMap.blendBand > 0);
         System.out.println("  dat  vat the dat them o 3 goc moi: " + vn.bolac.host.BigMap.thingsPlaced);
         dumpCells("big-cells");
-        int[] reach = reachable(GameState.getWords("e")[3], GameState.getWords("e")[101 + 3]);
+        int[] reach = reachable(GameState.getWords("e")[3], GameState.getWords("e")[m(101) + 3]);
         System.out.println("  dat  o di duoc tu cho dan ta, theo goc: " + Arrays.toString(reach));
         check("tu cho dan ta di bo toi ca 4 goc (moi goc > 500 o)",
                 reach[0] > 500 && reach[1] > 500 && reach[2] > 500 && reach[3] > 500);
@@ -1630,31 +1630,31 @@ public class Tests {
         short[] e = GameState.getWords("e");
         int who = 3;
         int[] far = walkable(116, 116);
-        System.out.println("  dat  nguoi " + who + " tu " + e[who] + "," + e[101 + who] + " di toi " + far[0]
+        System.out.println("  dat  nguoi " + who + " tu " + e[who] + "," + e[m(101) + who] + " di toi " + far[0]
                 + "," + far[1]);
         GameState.setSpeed(20);
         int legs = 0, replans = 0;
         // đi vòng xuống góc dưới trái trước (tránh làng địch ở giữa bản đồ nền), rồi sang phải
         int[] mid = walkable(30, 100);
         for (int[] goal : new int[][] {mid, far})
-        while (legs < 60 && replans < 8 && Math.abs(e[who] - goal[0]) + Math.abs(e[101 + who] - goal[1]) > 2) {
-            java.util.List<int[]> route = route(e[who], e[101 + who], goal[0], goal[1]);
+        while (legs < 60 && replans < 8 && Math.abs(e[who] - goal[0]) + Math.abs(e[m(101) + who] - goal[1]) > 2) {
+            java.util.List<int[]> route = route(e[who], e[m(101) + who], goal[0], goal[1]);
             if (route.isEmpty()) break;
             int[] stop = route.get(0);
             call("e", new Class<?>[] {int.class, int.class, int.class}, stop[0], stop[1], who);
             legs++;
-            if (!waitFor(() -> Math.abs(e[who] - stop[0]) + Math.abs(e[101 + who] - stop[1]) <= 1, 10000)) {
+            if (!waitFor(() -> Math.abs(e[who] - stop[0]) + Math.abs(e[m(101) + who] - stop[1]) <= 1, 10000)) {
                 replans++;                              // bị người khác chắn: tìm đường lại
-                System.out.println("  dat    ket o " + e[who] + "," + e[101 + who] + " -> " + stop[0] + "," + stop[1] + " hd" + e[2828 + who]);
+                System.out.println("  dat    ket o " + e[who] + "," + e[m(101) + who] + " -> " + stop[0] + "," + stop[1] + " hd" + e[m(2828) + who]);
             }
         }
         System.out.println("  dat  " + legs + " chang, " + replans + " lan tim lai duong");
         GameState.setSpeed(1);
-        System.out.println("  dat  nguoi " + who + " o " + e[who] + "," + e[101 + who] + " (nhip " + ticks() + ")");
+        System.out.println("  dat  nguoi " + who + " o " + e[who] + "," + e[m(101) + who] + " (nhip " + ticks() + ")");
         check("nguoi 3 toi vung xa sat bien " + far[0] + "," + far[1] + " cua ban do rong",
-                Math.abs(e[who] - far[0]) + Math.abs(e[101 + who] - far[1]) <= 2);
+                Math.abs(e[who] - far[0]) + Math.abs(e[m(101) + who] - far[1]) <= 2);
         GameState.setByte("I", Math.max(0, e[who] - 10));
-        GameState.setByte("K", Math.max(0, e[101 + who] - 7));
+        GameState.setByte("K", Math.max(0, e[m(101) + who] - 7));
         GameState.setBoolean("A", true);
         sleep(800);
         snap("big-far");
@@ -1695,7 +1695,7 @@ public class Tests {
         Runtime2d.pause();
         sleep(800);
         try {
-            Files.write(new File(save, "big").toPath(), (sum + "#" + fog + "#" + e[who] + "," + e[101 + who]).getBytes("utf-8"));
+            Files.write(new File(save, "big").toPath(), (sum + "#" + fog + "#" + e[who] + "," + e[m(101) + who]).getBytes("utf-8"));
         } catch (java.io.IOException ex) {
             throw new RuntimeException(ex);
         }
@@ -1723,8 +1723,8 @@ public class Tests {
         check("ban do, cong trinh giong luc luu", sum.equals(want[0]));
         if (!sum.equals(want[0])) System.out.println("  " + sum + "\n  " + want[0]);
         short[] e = GameState.getWords("e");
-        check("nguoi 3 van o cho cu (" + e[3] + "," + e[101 + 3] + " / " + want[2] + ")",
-                (e[3] + "," + e[101 + 3]).equals(want[2]));
+        check("nguoi 3 van o cho cu (" + e[3] + "," + e[m(101) + 3] + " / " + want[2] + ")",
+                (e[3] + "," + e[m(101) + 3]).equals(want[2]));
         check("suong mu ngoai 96 o duoc giu (" + fogBeyond96() + " >= " + want[1] + ")",
                 fogBeyond96() >= Integer.parseInt(want[1]));
         check("game chay tiep", advancing());
@@ -1888,10 +1888,10 @@ public class Tests {
         while (System.currentTimeMillis() < end) {
             short[] e = GameState.getWords("e");
             int people = 0, buildings = 0, ours = 0, ourB = 0;
-            for (int id = 1; id <= 50; id++) if (e[1919 + id] > 0) ours++;
-            for (int id = 51; id <= 100; id++) if (e[1919 + id] > 0) people++;
-            for (int id = 1; id <= 30; id++) if (e[8505 + id] > 0) ourB++;
-            for (int id = 31; id <= 60; id++) if (e[8505 + id] > 0) buildings++;
+            for (int id = 1; id <= 50; id++) if (e[m(1919) + id] > 0) ours++;
+            for (int id = 51; id <= 100; id++) if (e[m(1919) + id] > 0) people++;
+            for (int id = 1; id <= 30; id++) if (e[m(8505) + id] > 0) ourB++;
+            for (int id = 31; id <= 60; id++) if (e[m(8505) + id] > 0) buildings++;
             System.out.println("  dat  t=" + (System.currentTimeMillis() % 1000000) / 1000 + "s ta: " + ours + " dan " + ourB + " ct | dich: " + people + " dan " + buildings + " ct");
             sleep(20000);
         }
@@ -1902,6 +1902,50 @@ public class Tests {
      * thực thể, ô bản đồ và kho. Chạy với -Dtribes.ticks=N (mặc định 1500) và -Dtribes.map=M (mặc định 5).
      * Dòng "TRACE <nhịp> <băm e> <băm ô> <băm kho> <ta> <địch>" so sánh được giữa hai lần chạy.
      */
+    /** Liệt kê các mảng short / byte của lớp mô phỏng b (và f) có giá trị trông như chỉ số của bảng thực thể. */
+    static void dumpTables() throws Exception {
+        newCustom(5);
+        sleep(1500);
+        Object canvas = Runtime2d.current();
+        Object world = null;
+        for (java.lang.reflect.Field cf : canvas.getClass().getDeclaredFields())
+            if (cf.getType() == Class.forName("b")) { cf.setAccessible(true); world = cf.get(canvas); }
+        for (Object[] pair : new Object[][] {{world, "b"}, {canvas, "f"}}) {
+            Object o = pair[0];
+            for (java.lang.reflect.Field f : o.getClass().getDeclaredFields()) {
+                f.setAccessible(true);
+                Object v = f.get(o);
+                if (v instanceof short[]) {
+                    short[] a = (short[]) v;
+                    if (a.length == 9983) continue;
+                    StringBuilder sb = new StringBuilder();
+                    for (int i = 0; i < Math.min(a.length, 600); i++) sb.append(a[i]).append(' ');
+                    System.out.println("TBL " + pair[1] + "." + f.getName() + " S len=" + a.length + ": " + sb);
+                } else if (v instanceof byte[]) {
+                    byte[] a = (byte[]) v;
+                    StringBuilder sb = new StringBuilder();
+                    for (int i = 0; i < Math.min(a.length, 100); i++) sb.append(a[i]).append(' ');
+                    System.out.println("TBL " + pair[1] + "." + f.getName() + " B len=" + a.length + ": " + sb);
+                }
+            }
+        }
+    }
+
+    /** Mã băm của bảng thực thể theo ý nghĩa (thuộc tính, mã), không phụ thuộc bước của bố cục. -Dtribes.layout=old cho bản gốc. */
+    static long logicalHash(short[] e) {
+        boolean old = "old".equals(System.getProperty("tribes.layout"));
+        int ps = old ? 101 : vn.bolac.host.EntityLayout.P_STRIDE, bs = old ? 61 : vn.bolac.host.EntityLayout.B_STRIDE;
+        int rb = old ? 8383 : vn.bolac.host.EntityLayout.RB, ra = rb + 16 * bs, rc = ra + 17 * 22;
+        long h = 17;
+        for (int k = 0; k < 83; k++) for (int id = 0; id <= 100; id++) h = h * 31 + e[k * ps + id];
+        for (int j = 0; j < 16; j++) for (int id = 0; id <= 60; id++) h = h * 31 + e[rb + j * bs + id];
+        for (int i = ra; i < rc + 250; i++) h = h * 31 + e[i];
+        return h;
+    }
+
+    /** Hằng chỉ số của bảng thực thể: bản gốc dùng nguyên, bản đã đổi bố cục thì ánh xạ. */
+    static int m(int c) { return vn.bolac.host.EntityLayout.map(c); }
+
     static void reseed() {
         try {
             Object g = Runtime2d.current();
@@ -1923,7 +1967,7 @@ public class Tests {
                 short[] e = GameState.getWords("e");
                 if (e == null) return;
                 if (n[0] < 0) {
-                    if (e[1920] <= 0) { reseed(); pre[0]++; return; }
+                    if (e[m(1920)] <= 0) { reseed(); pre[0]++; return; }
                     n[0] = 0;
                     System.out.println("  dat  nhip truoc khi co nguoi: " + pre[0]);
                     reseed();
@@ -1950,11 +1994,11 @@ public class Tests {
                     if (storeRef[0] != null) for (short[] r : storeRef[0]) for (short v : r) sb.append(' ').append(v);
                     out.append(sb).append('\n');
                 }
-                long he = Dump.h(e), hc = Dump.h(GameState.getWordTable("c"));
+                long he = logicalHash(e), hc = Dump.h(GameState.getWordTable("c"));
                 long hs = storeRef[0] == null ? 0 : Dump.h(storeRef[0]);
                 int us = 0, them = 0;
-                for (int id = 1; id <= 50; id++) if (e[1919 + id] > 0) us++;
-                for (int id = 51; id <= 100; id++) if (e[1919 + id] > 0) them++;
+                for (int id = 1; id <= 50; id++) if (e[m(1919) + id] > 0) us++;
+                for (int id = 51; id <= 100; id++) if (e[m(1919) + id] > 0) them++;
                 out.append("TRACE ").append(n[0] - 1).append(' ').append(he).append(' ').append(hc).append(' ')
                    .append(hs).append(' ').append(us).append(' ').append(them).append('\n');
             }
@@ -2003,14 +2047,14 @@ public class Tests {
         short[] e = GameState.getWords("e");
         StringBuilder sb = new StringBuilder();
         for (int id = 1; id <= 100; id++) {
-            if (e[1919 + id] <= 0) continue;
-            sb.append(id <= 50 ? " P" : " E").append(id).append("(").append(e[id]).append(",").append(e[101 + id]).append(")");
+            if (e[m(1919) + id] <= 0) continue;
+            sb.append(id <= 50 ? " P" : " E").append(id).append("(").append(e[id]).append(",").append(e[m(101) + id]).append(")");
         }
         System.out.println("  dat  nguoi:" + sb);
         sb = new StringBuilder();
         for (int id = 1; id <= 60; id++) {
-            if (e[8505 + id] <= 0) continue;
-            sb.append(id <= 30 ? " B" : " EB").append(id).append("(").append(e[8383 + id]).append(",").append(e[8444 + id]).append(" t").append(e[8749 + id]).append(")");
+            if (e[m(8505) + id] <= 0) continue;
+            sb.append(id <= 30 ? " B" : " EB").append(id).append("(").append(e[m(8383) + id]).append(",").append(e[m(8444) + id]).append(" t").append(e[m(8749) + id]).append(")");
         }
         System.out.println("  dat  cong trinh:" + sb);
         System.out.println("  dat  dich doi: " + vn.bolac.host.BigMap.enemyMoved + " duoc, " + vn.bolac.host.BigMap.enemyStayed + " o yen");

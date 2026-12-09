@@ -360,9 +360,9 @@ public final class GameState {
         short[] e = getWords("e");
         out.append(" dan=");
         for (int i = 1; e != null && i <= 12; i++) {
-            if (e[1919 + i] != 0) {
-                out.append(i).append(':').append(e[1515 + i]).append('/').append(e[6868 + i])
-                        .append('/').append(e[1414 + i]).append(' ');
+            if (e[EntityLayout.map(1919) + i] != 0) {
+                out.append(i).append(':').append(e[EntityLayout.map(1515) + i]).append('/').append(e[EntityLayout.map(6868) + i])
+                        .append('/').append(e[EntityLayout.map(1414) + i]).append(' ');
             }
         }
         return out.toString();

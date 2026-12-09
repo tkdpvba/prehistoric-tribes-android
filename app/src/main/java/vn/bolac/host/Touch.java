@@ -707,7 +707,7 @@ public final class Touch {
         int building = GameState.getInt("q", -1);
         boolean[] modes = GameState.getBooleans("a");
         if (codes == null || entities == null || modes == null || !modes[2] || modes[6]) return false;
-        if (building <= 0 || 8749 + building >= entities.length || entities[8749 + building] != 0) {
+        if (building <= 0 || EntityLayout.map(8749) + building >= entities.length || entities[EntityLayout.map(8749) + building] != 0) {
             return false;                                     // 0 = lò rèn (kho vũ khí)
         }
         return index >= 0 && index < GameState.getByte("av", 0) && codes[index] >= 0
@@ -868,7 +868,7 @@ public final class Touch {
                     short[] e = GameState.getWords("e");
                     short[][] tribe = GameState.getShortTable("a");
                     int chief = tribe == null ? 0 : tribe[0][17];
-                    if (e != null && chief > 0 && chief <= 50) e[1414 + chief] = 6;   // trưởng tộc hóa trẻ con
+                    if (e != null && chief > 0 && chief <= 50) e[EntityLayout.map(1414) + chief] = 6;   // trưởng tộc hóa trẻ con
                 }
             }
         });

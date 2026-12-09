@@ -35,8 +35,8 @@ public final class BigMap {
     private static final int[][] QUADRANTS = {{7, 64, 0}, {8, 0, 64}, {6, 64, 64}};
     private static final int HALF = 64;
     private static final int OBJECT_SLOTS = 50, KEEP_FREE = 8;
-    private static final int OBJ_X = 9733, OBJ_Y = 9783, OBJ_TYPE = 9833, OBJ_VALUE = 9883,
-            OBJ_STATE = 9933;
+    private static final int OBJ_X = EntityLayout.map(9733), OBJ_Y = EntityLayout.map(9783),
+            OBJ_TYPE = EntityLayout.map(9833), OBJ_VALUE = EntityLayout.map(9883), OBJ_STATE = EntityLayout.map(9933);
 
     private static volatile boolean relocatePending;
     private static volatile boolean pending;      // người chơi vừa chọn "Vùng Đất Rộng"
@@ -376,8 +376,9 @@ public final class BigMap {
         }
     }
 
-    private static final int SHIFT = 64, Y_OFF = 101, HP = 1919, TARGET_X = 3131, TARGET_Y = 3232,
-            B_X = 8383, B_Y = 8444, B_HP = 8505;
+    private static final int SHIFT = 64, Y_OFF = EntityLayout.map(101), HP = EntityLayout.map(1919),
+            TARGET_X = EntityLayout.map(3131), TARGET_Y = EntityLayout.map(3232),
+            B_X = EntityLayout.map(8383), B_Y = EntityLayout.map(8444), B_HP = EntityLayout.map(8505);
 
     /** Chỗ trống w x h gần (x, y) nhất (bán kính tới 24 ô), null nếu không có. */
     private static int[] freeSpot(short[][] cells, int x, int y, int w, int h, int self) {

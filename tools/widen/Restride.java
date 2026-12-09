@@ -1,0 +1,222 @@
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import org.jetbrains.org.objectweb.asm.ClassReader;
+import org.jetbrains.org.objectweb.asm.ClassWriter;
+import org.jetbrains.org.objectweb.asm.Opcodes;
+import org.jetbrains.org.objectweb.asm.tree.*;
+import org.jetbrains.org.objectweb.asm.tree.analysis.*;
+import vn.bolac.host.EntityLayout;
+
+/**
+ * Đổi bố cục bảng thực thể của mã game (sau Widen): mọi hằng chỉ số cộng với mã người / công trình khi truy cập
+ * bảng được ánh xạ bằng {@link EntityLayout#map}. Bảng là f.e_w và bản sao b.a_w. Công cụ theo dõi giá trị qua biến cục bộ
+ * và chỉ đổi hằng khi MỌI nơi dùng hằng đó đều là chỉ số của bảng; trường hợp còn lại được liệt kê để xử lý tay.
+ * Dùng: java -cp tools/lib/asm-jb.jar:<Layout>:tools/widen Restride <thư mục lớp vào> <ra>
+ */
+public final class Restride implements Opcodes {
+    static final class Interp extends SourceInterpreter {
+        final Map<AbstractInsnNode, List<AbstractInsnNode>> consumers = new IdentityHashMap<>();
+        Interp() { super(ASM9); }
+        @Override public SourceValue copyOperation(AbstractInsnNode insn, SourceValue v) { return v; }
+        void use(AbstractInsnNode by, SourceValue... vs) {
+            for (SourceValue v : vs) for (AbstractInsnNode p : v.insns) {
+                List<AbstractInsnNode> l = consumers.computeIfAbsent(p, k -> new ArrayList<>());
+                if (!l.contains(by)) l.add(by);
+            }
+        }
+        @Override public SourceValue unaryOperation(AbstractInsnNode insn, SourceValue v) { use(insn, v); return super.unaryOperation(insn, v); }
+        @Override public SourceValue binaryOperation(AbstractInsnNode insn, SourceValue a, SourceValue b) { use(insn, a, b); return super.binaryOperation(insn, a, b); }
+        @Override public SourceValue ternaryOperation(AbstractInsnNode insn, SourceValue a, SourceValue b, SourceValue c) { use(insn, a, b, c); return super.ternaryOperation(insn, a, b, c); }
+        @Override public SourceValue naryOperation(AbstractInsnNode insn, List<? extends SourceValue> vs) { use(insn, vs.toArray(new SourceValue[0])); return super.naryOperation(insn, vs); }
+        @Override public void returnOperation(AbstractInsnNode insn, SourceValue v, SourceValue e) { use(insn, v); super.returnOperation(insn, v, e); }
+    }
+
+    static boolean isTable(AbstractInsnNode s) {
+        return s instanceof FieldInsnNode fi && fi.getOpcode() == GETFIELD
+                && ((fi.owner.equals("f") && fi.name.equals("e_w")) || (fi.owner.equals("b") && fi.name.equals("a_w")));
+    }
+
+    static Integer constant(AbstractInsnNode n) {
+        int op = n.getOpcode();
+        if (op >= ICONST_M1 && op <= ICONST_5) return op - ICONST_0;
+        if (n instanceof IntInsnNode in && (op == BIPUSH || op == SIPUSH)) return in.operand;
+        if (n instanceof LdcInsnNode l && l.cst instanceof Integer i) return i;
+        return null;
+    }
+
+    static final Set<AbstractInsnNode> crit = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
+
+    static boolean isBase(int c) {
+        if (c < 202 || c > 9983) return false;
+        if (c < 8383) return c % 101 == 0;
+        if (c < 9359) return (c - 8383) % 61 == 0;
+        if (c < 9733) return (c - 9359) % 22 == 0;
+        return (c - 9733) % 50 == 0;
+    }
+
+    static int conflicts0, changed, conflicts, skipped, sites;
+    static final List<String> problems = new ArrayList<>();
+
+    public static void main(String[] args) throws Exception {
+        Path in = Paths.get(args[0]), out = Paths.get(args[1]);
+        Files.createDirectories(out);
+        try (java.util.stream.Stream<Path> s = Files.list(in)) {
+            for (Path p : (Iterable<Path>) s::iterator) {
+                byte[] data = Files.readAllBytes(p);
+                if (!p.toString().endsWith(".class")) { Files.write(out.resolve(p.getFileName()), data); continue; }
+                ClassNode cn = new ClassNode();
+                new ClassReader(data).accept(cn, 0);
+                for (MethodNode m : cn.methods) if (m.instructions.size() > 0) method(cn, m);
+                if (cn.name.equals("e")) allocation(cn);
+                ClassWriter cw = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+                cn.accept(cw);
+                Files.write(out.resolve(p.getFileName()), cw.toByteArray());
+            }
+        }
+        System.out.println("Restride: " + sites + " cho truy cap bang, " + changed + " hang so doi, "
+                + skipped + " cho theo bang co so, " + conflicts + " xung dot");
+        for (String s : problems) System.out.println("  ! " + s);
+        if (conflicts > 0) System.exit(1);
+    }
+
+    /** Lớp e: cấp phát bảng thực thể (new short[9983]) và đổi bảng cơ sở thuộc tính sau khi đọc xong tài nguyên. */
+    static void allocation(ClassNode cn) {
+        int allocs = 0, hooks = 0;
+        for (MethodNode m : cn.methods) {
+            for (AbstractInsnNode n : m.instructions.toArray()) {
+                if (n instanceof IntInsnNode in && in.getOpcode() == SIPUSH && in.operand == EntityLayout.OLD_SIZE
+                        && n.getNext() instanceof IntInsnNode na && na.getOpcode() == NEWARRAY && na.operand == T_SHORT) {
+                    in.operand = EntityLayout.SIZE;
+                    allocs++;
+                }
+            }
+            if (m.name.equals("f") && m.desc.equals("()V")) {
+                for (AbstractInsnNode n : m.instructions.toArray()) {
+                    if (n instanceof MethodInsnNode mi && mi.name.equals("close") && mi.owner.equals("java/io/InputStream") && hooks == 0) {
+                        InsnList add = new InsnList();
+                        add.add(new VarInsnNode(ALOAD, 0));
+                        add.add(new FieldInsnNode(GETFIELD, "e", "a", "Lf;"));
+                        add.add(new FieldInsnNode(GETFIELD, "f", "b", "[S"));
+                        add.add(new MethodInsnNode(INVOKESTATIC, "vn/bolac/host/EntityLayout", "fixBases", "([S)V", false));
+                        m.instructions.insertBefore(n.getPrevious() != null && n.getPrevious() instanceof VarInsnNode ? n.getPrevious() : n, add);
+                        hooks++;
+                    }
+                }
+            }
+        }
+        if (allocs != 1 || hooks != 1) problems.add("lop e: cap phat " + allocs + ", hook bang co so " + hooks + " (can dung 1 va 1)");
+        else System.out.println("Restride: bang thuc the " + EntityLayout.SIZE + " o, hook bang co so da gan");
+    }
+
+    /** Đọc vào cây biểu thức chỉ số: gom hằng cơ sở (dấu cộng) và các phép tính nằm trong biểu thức. */
+    static boolean walk(SourceValue v, boolean positive, int depth, Frame<SourceValue>[] fr,
+                     Map<AbstractInsnNode, Integer> pos, Set<AbstractInsnNode> tree, Map<AbstractInsnNode, Integer> toChange) {
+        if (v.insns.size() != 1 || depth > 6) return false;
+        AbstractInsnNode p = v.insns.iterator().next();
+        Integer c = constant(p);
+        if (c != null) {
+            if (positive && (depth <= 1 || isBase(c) || c == 0 || c == 101)) { toChange.put(p, c); return EntityLayout.map(c) != c; }
+            return false;
+        }
+        int op = p.getOpcode();
+        if (op == IADD || op == ISUB) {
+            tree.add(p);
+            Frame<SourceValue> fa = fr[pos.get(p)];
+            int s = fa.getStackSize();
+            boolean x = walk(fa.getStack(s - 2), positive, depth + 1, fr, pos, tree, toChange);
+            boolean y = walk(fa.getStack(s - 1), op == ISUB ? !positive : positive, depth + 1, fr, pos, tree, toChange);
+            if (x || y) crit.add(p);
+            return x || y;
+        } else if (op == INEG || op == I2S) {
+            tree.add(p);
+            Frame<SourceValue> fa = fr[pos.get(p)];
+            boolean x = walk(fa.getStack(fa.getStackSize() - 1), op == INEG ? !positive : positive, depth + 1, fr, pos, tree, toChange);
+            if (x) crit.add(p);
+            return x;
+        }
+        return false;
+    }
+
+    static boolean isIndexOf(AbstractInsnNode access, AbstractInsnNode producer, Frame<SourceValue>[] fr, Map<AbstractInsnNode, Integer> pos) {
+        Frame<SourceValue> f = fr[pos.get(access)];
+        int sp = f.getStackSize();
+        SourceValue idx = f.getStack(access.getOpcode() == SASTORE ? sp - 2 : sp - 1);
+        return idx.insns.contains(producer);
+    }
+
+    static void method(ClassNode cn, MethodNode m) {
+        conflicts0 = conflicts;
+        crit.clear();
+        Interp interp = new Interp();
+        Analyzer<SourceValue> an = new Analyzer<>(interp);
+        Frame<SourceValue>[] fr;
+        try { fr = an.analyze(cn.name, m); } catch (AnalyzerException ex) { return; }
+        AbstractInsnNode[] ins = m.instructions.toArray();
+        Map<AbstractInsnNode, Integer> pos = new IdentityHashMap<>();
+        for (int i = 0; i < ins.length; i++) pos.put(ins[i], i);
+
+        // 1. chỉ số của từng chỗ truy cập bảng; duyệt cây phép cộng / trừ để tìm hằng cơ sở
+        Set<AbstractInsnNode> tree = java.util.Collections.newSetFromMap(new IdentityHashMap<>());   // lệnh thuộc biểu thức chỉ số
+        Map<AbstractInsnNode, Integer> toChange = new IdentityHashMap<>();
+        for (int i = 0; i < ins.length; i++) {
+            int op = ins[i].getOpcode();
+            if ((op != SALOAD && op != SASTORE) || fr[i] == null) continue;
+            Frame<SourceValue> f = fr[i];
+            int sp = f.getStackSize();
+            boolean store = op == SASTORE;
+            SourceValue arr = f.getStack(store ? sp - 3 : sp - 2), idx = f.getStack(store ? sp - 2 : sp - 1);
+            boolean table = false;
+            for (AbstractInsnNode s : arr.insns) if (isTable(s)) table = true;
+            if (!table) continue;
+            sites++;
+            walk(idx, true, 0, fr, pos, tree, toChange);
+        }
+        int conflictsBefore = conflicts0;
+        // 3. mọi nơi dùng hằng / phép cộng phải nằm trong biểu thức chỉ số của bảng
+        Set<AbstractInsnNode> all = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
+        all.addAll(crit);
+        all.addAll(toChange.keySet());
+        for (AbstractInsnNode q : all) {
+            if (toChange.containsKey(q) && EntityLayout.map(toChange.get(q)) == toChange.get(q)) continue;
+            List<AbstractInsnNode> cons = interp.consumers.get(q);
+            boolean ok = cons != null;
+            if (cons != null) for (AbstractInsnNode c : cons) {
+                if (tree.contains(c)) continue;
+                if ((c.getOpcode() == SALOAD || c.getOpcode() == SASTORE) && isIndexOf(c, q, fr, pos)) continue;
+                ok = false;
+            }
+            if (!ok) {
+                conflicts++;
+                problems.add(cn.name + "." + m.name + m.desc + " @" + pos.get(q) + (toChange.containsKey(q) ? " hang so " + toChange.get(q) : " phep tinh")
+                        + " con duoc dung ngoai chi so bang");
+            }
+        }
+        if (System.getProperty("restride.others") != null) {
+            for (int i = 0; i < ins.length; i++) {
+                Integer c = constant(ins[i]);
+                if (c != null && !toChange.containsKey(ins[i]) && isBase(c))
+                    System.out.println("  ? " + cn.name + "." + m.name + m.desc + " @" + i + " hang so " + c + " khong phai chi so bang");
+            }
+        }
+        if (conflicts > conflictsBefore) return;
+        for (Map.Entry<AbstractInsnNode, Integer> en : toChange.entrySet()) {
+            AbstractInsnNode q = en.getKey();
+            int nv = EntityLayout.map(en.getValue());
+            if (nv == en.getValue()) continue;
+            AbstractInsnNode repl = nv >= -1 && nv <= 5 ? new InsnNode(ICONST_0 + nv)
+                    : nv >= -128 && nv <= 127 ? new IntInsnNode(BIPUSH, nv)
+                    : nv >= -32768 && nv <= 32767 ? new IntInsnNode(SIPUSH, nv) : new LdcInsnNode(nv);
+            if (nv == -1) repl = new InsnNode(ICONST_M1);
+            m.instructions.set(q, repl);
+            changed++;
+        }
+    }
+}

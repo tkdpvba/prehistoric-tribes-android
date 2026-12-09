@@ -22,8 +22,9 @@ public final class ModMenu {
     // tên ở bảng chữ 12 + k): 0 gậy, 1 đá, 2 giáo, 3 rìu đá, 4 chùy xương, 5 rìu tomahawk.
     // Hai loại làm từ xương (giá cần xương, sức đánh 6 và 7 - cao nhất): chùy xương và tomahawk.
     static final int BONE_CLUB = 5 + 4, TOMAHAWK = 5 + 5;
-    // mảng thực thể của game, mỗi thuộc tính 101 ô
-    private static final int HP = 1919, MAX_HP = 6767, AGE = 1414, MELEE = 1616, RANGED = 1717;
+    // mảng thực thể của game (bố cục: Layout)
+    private static final int HP = EntityLayout.map(1919), MAX_HP = EntityLayout.map(6767), AGE = EntityLayout.map(1414),
+            MELEE = EntityLayout.map(1616), RANGED = EntityLayout.map(1717);
 
     private static final int RES_MINE = 0, RES_ENEMY = 1, WEAPONS = 2, POWER = 3, SPAWN_MINE = 4,
             SPAWN_ENEMY = 5, AUTO = 6, NO_FOG = 7, FULL_MAP = 8, DIFFICULTY = 9, CLOSE = 10, ITEMS = 11;

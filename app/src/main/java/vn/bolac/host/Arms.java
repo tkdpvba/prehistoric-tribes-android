@@ -22,10 +22,12 @@ import java.util.ArrayList;
  * giao lệnh khác giữa đường (đích đổi) thì bỏ, không ghi đè. Mọi hàm chạy trên luồng game.
  */
 public final class Arms {
-    private static final int X = 0, Y = 101, AGE = 1414, HP = 1919, ACTION = 2828, TARGET_X = 3131,
-            TARGET_Y = 3232, TARGET = 4747, ORDER = 6161, WEAPON = 6565, FLAGS = 7979;
-    static final int RANGED = 1616, MELEE = 1717;
-    private static final int B_X = 8383, B_Y = 8444, B_HP = 8505, B_TYPE = 8749, B_LEVEL = 9115;
+    private static final int X = 0, Y = EntityLayout.map(101), AGE = EntityLayout.map(1414), HP = EntityLayout.map(1919),
+            ACTION = EntityLayout.map(2828), TARGET_X = EntityLayout.map(3131), TARGET_Y = EntityLayout.map(3232),
+            TARGET = EntityLayout.map(4747), ORDER = EntityLayout.map(6161), WEAPON = EntityLayout.map(6565), FLAGS = EntityLayout.map(7979);
+    static final int RANGED = EntityLayout.map(1616), MELEE = EntityLayout.map(1717);
+    private static final int B_X = EntityLayout.map(8383), B_Y = EntityLayout.map(8444), B_HP = EntityLayout.map(8505),
+            B_TYPE = EntityLayout.map(8749), B_LEVEL = EntityLayout.map(9115);
     // hành động "đi tới kho lấy vũ khí mã k" là 44 + k (f.pseudo: e[2828] = 44 + mã - 1 + 1)
     private static final int IDLE = 69, FETCH_FIRST = 44, FETCH_LAST = 49, NO_WEAPON = 9, STONE = 1,
             STORE = 6;

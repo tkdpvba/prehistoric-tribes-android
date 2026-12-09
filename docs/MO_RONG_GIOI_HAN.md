@@ -64,8 +64,16 @@ Vì vậy phần bảng thực thể có thể đổi bằng một lượt vá t
 kiểm bằng `compare_trace.sh`. Phần khó còn lại là các hằng 50 / 51 / 100 / 101 dùng làm mã người, số lượng, vòng
 lặp (khoảng 136 phương thức) và mã công trình / vật thể trong ô bản đồ.
 
-Việc kế tiếp (1a): đổi bước bảng 101 thành 201 và công trình 61 thành 141 nhưng vẫn giữ 50 người / 30 công trình, rồi
-chạy `compare_trace.sh`: phải "GIONG BAN CHUAN". Làm xong 1a mới nâng số người thật (1b).
+Việc đã làm (1a, XONG): đổi bước bảng 101 thành 201 và công trình 61 thành 141 nhưng vẫn giữ 50 người / 30 công trình, rồi
+chạy `compare_trace.sh`: phải "GIONG BAN CHUAN". 
+Kết quả 1a: `tools/widen/Restride.java` (chạy sau Widen trong `tools/build_game_jar.py`, bỏ bằng `--old-layout`) đổi
+3.459 hằng chỉ số ở 3.843 chỗ truy cập bảng (cả biểu thức kiểu `hằng + biến + biến` và `hằng + mã - 101`), cấp phát bảng
+13.783 ô và đổi bảng cơ sở thuộc tính đọc từ tài nguyên (`EntityLayout.fixBases`). Bố cục mới: người bước 141,
+công trình bước 91 (`EntityLayout`, host dùng chung hàm `map`). Vẫn 50 người / 30 công trình: vết 1500 nhịp
+(mã băm theo ý nghĩa, không theo bố cục) giống hệt bản gốc, 30 bộ kiểm thử đạt. Bài học: host cũng giữ hằng chỉ số
+(BigMap.OBJ_*, Arms, ModMenu, GameState, Touch) nên phải đi qua `EntityLayout.map`.
+
+Việc kế tiếp (1b): nâng số người thật (70) rồi công trình (45), chỉ ở bản đồ mới.
 
 ## Công cụ
 

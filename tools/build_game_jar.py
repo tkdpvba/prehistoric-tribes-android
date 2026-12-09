@@ -44,12 +44,34 @@ def widen(files):
                 files[name] = bytearray(fh.read())
 
 
+def restride(files):
+    """Đổi bố cục bảng thực thể (tools/widen/Restride.java + app/.../host/EntityLayout.java), chạy sau Widen."""
+    with tempfile.TemporaryDirectory() as tmp:
+        src, dst = os.path.join(tmp, "in"), os.path.join(tmp, "out")
+        os.makedirs(src)
+        for name, data in files.items():
+            with open(os.path.join(src, name), "wb") as fh:
+                fh.write(bytes(data))
+        tools = os.path.join(ROOT, "tools")
+        build = os.path.join(tmp, "classes")
+        os.makedirs(build)
+        cp = os.path.join(tools, "lib", "asm-jb.jar")
+        layout = os.path.join(ROOT, "app", "src", "main", "java", "vn", "bolac", "host", "EntityLayout.java")
+        subprocess.run(["javac", "-nowarn", "-cp", cp, "-d", build, layout,
+                        os.path.join(tools, "widen", "Restride.java")], check=True)
+        subprocess.run(["java", "-cp", cp + os.pathsep + build, "Restride", src, dst], check=True)
+        for name in list(files):
+            with open(os.path.join(dst, name), "rb") as fh:
+                files[name] = bytearray(fh.read())
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--width", type=int, default=426)
     ap.add_argument("--jar", default=os.path.join(ROOT, "app", "libs", "tribes-game.jar"))
     ap.add_argument("--assets", default=os.path.join(ROOT, "app", "src", "main", "assets", "game"))
     ap.add_argument("--no-patch", action="store_true")
+    ap.add_argument("--old-layout", action="store_true", help="bỏ bước đổi bố cục bảng thực thể (dựng bản chuẩn M1)")
     args = ap.parse_args()
 
     original = os.path.join(ROOT, "game", "original")
@@ -69,6 +91,8 @@ def main():
     dex_fix.apply(files)
     if not args.no_patch:
         widen(files)
+        if not args.old_layout:
+            restride(files)
 
     os.makedirs(os.path.dirname(os.path.abspath(args.jar)), exist_ok=True)
     with zipfile.ZipFile(args.jar, "w", zipfile.ZIP_DEFLATED) as jar:
