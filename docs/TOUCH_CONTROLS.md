@@ -80,3 +80,9 @@ nền. Ghi vào đúng ô mà mục "lưu" dùng, nên **thay thế bản lưu t
 ## Bản đồ nhỏ ở góc trên phải
 
 Trong trận, góc trên bên phải luôn có bản đồ nhỏ (`Minimap.java`): màu thật của từng loại ô nền (bảng `MinimapPalette`, đo bằng `Tests.tilePalette`), cây / đá tối hơn nền, công trình và quân hai phe (quân địch chỉ hiện khi đang thấy), vùng chưa khám phá để tối, khung vàng là phần đang nhìn. Chạm vào bản đồ nhỏ để chuyển khung nhìn tới chỗ đó. Các nút cài đặt / tua / giáo / bản đồ dời xuống dưới bản đồ nhỏ. Nút "Bản đồ" vẫn mở màn bản đồ toàn màn hình của game.
+
+Nút bản đồ (dưới cùng cột nút bên phải) đổi cỡ bản đồ nhỏ: to (mặc định) → nhỏ hơn 40% → ẩn → to. Bản đồ toàn màn hình cũ không còn nút mở.
+
+## Map 1: bộ lạc địch ở góc xa
+
+Ở trận mới trên Map 1, nhịp game đầu tiên dời cả bộ lạc địch (công trình, người) sang góc trên phải (cộng 64 cột, tìm chỗ trống quanh đó) để cách người chơi khoảng 100 ô (`BigMap.relocateEnemy`). Tải bản lưu thì không dời lại.

@@ -10,7 +10,19 @@ import javax.microedition.lcdui.Image;
  */
 final class Minimap {
     /** Cỡ khung (điểm logic) và khoảng cách tới mép / thanh trên. */
-    static final int SIZE = 84, MARGIN = 3;
+    static final int FULL = 84, SMALL = 50, MARGIN = 3;       // SMALL = nhỏ hơn 40%
+    /** 0: cỡ đầy đủ (mặc định), 1: nhỏ đi 40%, 2: ẩn. */
+    private static volatile int level;
+
+    static int size() { return level == 0 ? FULL : level == 1 ? SMALL : 0; }
+
+    /** Bấm nút bản đồ: đầy đủ -> nhỏ -> ẩn -> đầy đủ. */
+    static void cycle() {
+        level = (level + 1) % 3;
+        builtAt = 0;
+    }
+
+    static String levelName() { return level == 0 ? "Bản đồ nhỏ: to" : level == 1 ? "Bản đồ nhỏ: nhỏ" : "Bản đồ nhỏ: ẩn"; }
 
     private static final int S = Screen16x9.RENDER;
     private static final int FRAME = 0xFF2D1804, FRAME_LIGHT = 0xFFE3C27A, EMPTY = 0xFF0E1A10;
@@ -24,7 +36,7 @@ final class Minimap {
 
     private Minimap() {}
 
-    static int x(int screenWidth) { return screenWidth - SIZE - MARGIN; }
+    static int x(int screenWidth) { return screenWidth - size() - MARGIN; }
     static int y(int top) { return top + MARGIN; }
 
     /** Điểm (px, py) logic trong khung bản đồ nhỏ thì đổi ra vị trí trên bản đồ game (điểm thật), ngoài vùng thì null. */
@@ -44,7 +56,8 @@ final class Minimap {
         short[][] tiles = GameState.getWordTable("b"), cells = GameState.getWordTable("c");
         int mapW = GameState.getShort("c", 0), mapH = GameState.getShort("d", 0) - 1;
         if (tiles == null || cells == null || mapW <= 0 || mapH <= 0) return;
-        int side = SIZE * S;
+        if (size() == 0) return;
+        int side = size() * S;
         int[] px = screen(screen);
         int stride = screen.getWidth() * S;
         int x0 = x(screen.getWidth()) * S, y0 = y(top) * S;
@@ -118,7 +131,7 @@ final class Minimap {
         float cw = 22 * S, ch = 16 * S;
         float vx = Camera.viewX() / cw, vy = Camera.viewY() / ch;
         float vw = Camera.viewWidthPx() / cw, vh = Camera.viewHeightPx() / ch;
-        int side = SIZE * S;
+        int side = builtSide;
         int left = clampTo(offX + Math.round(vx * scale), 0, side - 1), top = clampTo(offY + Math.round(vy * scale), 0, side - 1);
         int right = clampTo(offX + Math.round((vx + vw) * scale), left + 2, side - 1);
         int bottom = clampTo(offY + Math.round((vy + vh) * scale), top + 2, side - 1);

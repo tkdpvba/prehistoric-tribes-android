@@ -37,7 +37,8 @@ public final class Hud {
             NEXT = 15, BUILD_OK = 16, BUILD_CANCEL = 17, MINUS = 18, PLUS = 19, ARMS = 20, MINI = 21,
             PICK = 100;
     // hàng nút bên phải: dưới bảng thông tin người đang chọn (cao tới y = 48) để không đè chữ
-    static final int GEAR_Y = 112, ARMS_Y = 141, MAP_Y = 170;   // dưới bản đồ nhỏ ở góc trên phải
+    /** Hàng nút bên phải đứng yên dưới bản đồ cỡ đầy đủ, nên bấm nút bản đồ nhiều lần không bị trượt chỗ. */
+    private static int gearY() { return 112; }
 
     private static final int SIZE = 30, CORNER_W = 36;       // nút ✓ ✗ và nút góc dưới
     private static final int SMALL = 24;                     // nút cài đặt, tua, xây, báo động...
@@ -163,10 +164,11 @@ public final class Hud {
 
         if (mode <= 1) {
             // nằm dưới thanh tài nguyên để không đè lên số liệu
-            list.add(new Button(MINI, null, Minimap.x(w), Minimap.y(BAR), Minimap.SIZE, Minimap.SIZE));
+            int gy = gearY();
+            if (Minimap.size() > 0) list.add(new Button(MINI, null, Minimap.x(w), Minimap.y(BAR), Minimap.size(), Minimap.size()));
             if (!NO_HUD) Minimap.draw(screen, BAR);
-            list.add(new Button(GEAR, "gear", w - SMALL - 3, GEAR_Y, SMALL, SMALL));
-            list.add(new Button(SPEED, "speed", w - 2 * SMALL - 7, GEAR_Y, SMALL, SMALL));
+            list.add(new Button(GEAR, "gear", w - SMALL - 3, gy, SMALL, SMALL));
+            list.add(new Button(SPEED, "speed", w - 2 * SMALL - 7, gy, SMALL, SMALL));
             String rally = GameState.getBoolean("L", false) || GameState.getBoolean("M", false)
                     ? "rally_on" : "rally";
             String alarm = GameState.getBoolean("N", false) || GameState.getBoolean("O", false)
@@ -175,8 +177,8 @@ public final class Hud {
             list.add(new Button(ALARM, alarm, 3, 121, SMALL, SMALL));
             list.add(new Button(RALLY, rally, 3, 150, SMALL, SMALL));
             list.add(new Button(INFO, "info", 3, 179, SMALL, SMALL));
-            list.add(new Button(ARMS, "arms", w - SMALL - 3, ARMS_Y, SMALL, SMALL));
-            list.add(new Button(MAP, "map", w - SMALL - 3, MAP_Y, SMALL, SMALL));
+            list.add(new Button(ARMS, "arms", w - SMALL - 3, gy + 29, SMALL, SMALL));
+            list.add(new Button(MAP, "map", w - SMALL - 3, gy + 58, SMALL, SMALL));
             cleanHintBar(screen);
             if (bottom == BAR) ornament(screen, g);
         }

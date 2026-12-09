@@ -515,7 +515,8 @@ public final class Touch {
                 break;
             }
             case Hud.MAP:
-                press(KEY_MAP);
+                Minimap.cycle();
+                Hud.toast(Minimap.levelName());
                 break;
             case Hud.ARMS:
                 armAll();

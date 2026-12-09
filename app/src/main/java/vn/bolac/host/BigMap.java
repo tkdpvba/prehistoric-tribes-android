@@ -38,6 +38,7 @@ public final class BigMap {
     private static final int OBJ_X = 9733, OBJ_Y = 9783, OBJ_TYPE = 9833, OBJ_VALUE = 9883,
             OBJ_STATE = 9933;
 
+    private static volatile boolean relocatePending;
     private static volatile boolean pending;      // người chơi vừa chọn "Vùng Đất Rộng"
     private static volatile boolean active;       // trận đang chơi là bản đồ rộng
     private static volatile String opened = "";   // kho lưu vừa mở (để biết đang tải ô nào)
@@ -110,7 +111,10 @@ public final class BigMap {
         active = pending && GameState.getByte("q", -1) == BASE;
         pending = false;
         call(game, "aN");
-        if (active) expand(game);
+        if (active) {
+            expand(game);
+            relocatePending = true;               // quân địch chưa được đặt lúc này: dời ở nhịp game đầu tiên
+        }
     }
 
     /** Thay f.aN() trong lúc tải bản lưu (f.d(I)Z): bản đồ rộng hay không theo tệp phụ. */
@@ -126,6 +130,11 @@ public final class BigMap {
 
     /** Gọi mỗi nhịp game: tải xong thì trả lại phần sương mù ngoài 96 x 96 đã ghi ở tệp phụ. */
     static void tick() {
+        if (relocatePending && GameState.getByte("v", 0) == 1) {
+            relocatePending = false;
+            Object g = Runtime2d.current();
+            if (g instanceof Canvas) relocateEnemy((Canvas) g);
+        }
         int[][] fog = fogToRestore;
         if (fog == null || GameState.getByte("v", 0) != 1) return;
         fogToRestore = null;
@@ -315,6 +324,76 @@ public final class BigMap {
         } catch (IllegalAccessException e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    /** Số thực thể địch đã dời / không dời được (cho kiểm thử). */
+    public static volatile int enemyMoved, enemyStayed;
+
+    /**
+     * Bản đồ nền (góc trên trái) có cả hai phe cách nhau chỉ 25-35 ô. Ở bản đồ rộng, dời cả bộ lạc địch sang
+     * góc trên phải (cộng 64 cột): công trình (id 31..60, ô chiếm -id) rồi người (id 51..100, ô chiếm id). Mỗi
+     * thực thể tìm chỗ trống quanh vị trí mới; không có chỗ thì ở yên. Chỉ làm khi bắt đầu trận mới.
+     */
+    private static void relocateEnemy(Canvas game) {
+        try {
+            short[][] cells = (short[][]) field(game.getClass(), "c", short[][].class).get(game);
+            short[] e = GameState.getWords("e");
+            int moved = 0, stayed = 0;
+            for (int id = 31; id <= 60; id++) {
+                if (e[B_HP + id] <= 0) continue;
+                int x = e[B_X + id], y = e[B_Y + id];
+                int w = 0, h = 0;
+                while (x + w < SIZE && cells[y][x + w] == -id) w++;
+                while (y + h < SIZE && cells[y + h][x] == -id) h++;
+                if (w == 0 || h == 0) continue;
+                int[] at = freeSpot(cells, x + SHIFT, y, w, h, -id);
+                if (at == null) { stayed++; continue; }
+                for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) cells[y + j][x + i] = 0;
+                for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) cells[at[1] + j][at[0] + i] = (short) -id;
+                e[B_X + id] = (short) at[0];
+                e[B_Y + id] = (short) at[1];
+                moved++;
+            }
+            for (int id = 51; id <= 100; id++) {
+                if (e[HP + id] <= 0) continue;
+                int x = e[id], y = e[Y_OFF + id];
+                int[] at = freeSpot(cells, x + SHIFT, y, 1, 1, id);
+                if (at == null) { stayed++; continue; }
+                if (cells[y][x] == id) cells[y][x] = 0;
+                cells[at[1]][at[0]] = (short) id;
+                e[id] = (short) at[0];
+                e[Y_OFF + id] = (short) at[1];
+                if (e[TARGET_X + id] != 0 || e[TARGET_Y + id] != 0) {
+                    e[TARGET_X + id] = (short) at[0];
+                    e[TARGET_Y + id] = (short) at[1];
+                }
+                moved++;
+            }
+            enemyMoved = moved;
+            enemyStayed = stayed;
+        } catch (IllegalAccessException ex) {
+            throw new IllegalStateException(ex);
+        }
+    }
+
+    private static final int SHIFT = 64, Y_OFF = 101, HP = 1919, TARGET_X = 3131, TARGET_Y = 3232,
+            B_X = 8383, B_Y = 8444, B_HP = 8505;
+
+    /** Chỗ trống w x h gần (x, y) nhất (bán kính tới 24 ô), null nếu không có. */
+    private static int[] freeSpot(short[][] cells, int x, int y, int w, int h, int self) {
+        for (int r = 0; r <= 24; r++) {
+            for (int dy = -r; dy <= r; dy++) {
+                for (int dx = -r; dx <= r; dx++) {
+                    if (Math.max(Math.abs(dx), Math.abs(dy)) != r) continue;
+                    int nx = x + dx, ny = y + dy;
+                    if (nx < 3 || ny < 3 || nx + w > SIZE - 3 || ny + h > SIZE - 4) continue;
+                    boolean free = true;
+                    for (int j = 0; j < h && free; j++) for (int i = 0; i < w && free; i++) free = cells[ny + j][nx + i] == 0;
+                    if (free) return new int[] {nx, ny};
+                }
+            }
+        }
+        return null;
     }
 
     public static volatile int thingsPlaced;                 // cho kiểm thử

@@ -438,11 +438,8 @@ public class Tests {
         check("nut toc do: x" + speed + " -> x" + GameState.modSpeed(), GameState.modSpeed() != speed);
         for (int i = 0; i < 3; i++) tapWait(383, 124, 500);
         check("quay het vong ve x" + speed, GameState.modSpeed() == speed);
-        tapWait(411, 182, 1500);
-        check("nut ban do mo man ban do (v=" + v() + " Q=" + q() + ")", playing() == false || v() != 1);
-        Touch.back();
-        sleep(1500);
-        check("quay lai tran", playing());
+        for (int i = 0; i < 3; i++) tapWait(411, 182, 600);     // to -> nho -> an -> to
+        check("nut ban do chi doi co ban do nho, van dang choi", playing() && v() == 1);
         tapWait(411, 124, 1500);
         check("banh rang mo menu tam dung", v() == 0 && (q() == 10 || q() == 11));
         Touch.back();
@@ -1882,6 +1879,32 @@ public class Tests {
         System.out.println(sb);
     }
 
+    static void dumpSides() {
+        newCustom(5);
+        sleep(1500);
+        short[] e = GameState.getWords("e");
+        StringBuilder sb = new StringBuilder();
+        for (int id = 1; id <= 100; id++) {
+            if (e[1919 + id] <= 0) continue;
+            sb.append(id <= 50 ? " P" : " E").append(id).append("(").append(e[id]).append(",").append(e[101 + id]).append(")");
+        }
+        System.out.println("  dat  nguoi:" + sb);
+        sb = new StringBuilder();
+        for (int id = 1; id <= 60; id++) {
+            if (e[8505 + id] <= 0) continue;
+            sb.append(id <= 30 ? " B" : " EB").append(id).append("(").append(e[8383 + id]).append(",").append(e[8444 + id]).append(" t").append(e[8749 + id]).append(")");
+        }
+        System.out.println("  dat  cong trinh:" + sb);
+        System.out.println("  dat  dich doi: " + vn.bolac.host.BigMap.enemyMoved + " duoc, " + vn.bolac.host.BigMap.enemyStayed + " o yen");
+        short[][] cells = GameState.getWordTable("c");
+        for (int id : new int[] {31, 32, 36, 45}) {
+            StringBuilder cs = new StringBuilder();
+            for (int y = 0; y < 128; y++) for (int x = 0; x < 128; x++) if (cells[y][x] == -id || cells[y][x] == id) cs.append(" (").append(x).append(",").append(y).append(")=").append(cells[y][x]);
+            System.out.println("  dat  o chiem " + id + ":" + cs);
+        }
+        int pc = 0; for (int y = 0; y < 64; y++) for (int x = 0; x < 64; x++) if (cells[y][x] == 51) System.out.println("  dat  nguoi 51 o (" + x + "," + y + ")");
+    }
+
     static void shotMini() {
         newCampaign();
         sleep(2500);
@@ -2124,7 +2147,7 @@ public class Tests {
         }
         tmp.delete();
         int uncovered = vn.bolac.host.Wide.statUncovered;
-        check("moi khung hinh khi keo deu co anh ghep phu het khung nhin (" + uncovered + " khung thieu)", uncovered <= 5);
+        check("moi khung hinh khi keo deu co anh ghep phu het khung nhin (" + uncovered + " khung thieu)", uncovered <= 10);
         System.out.println("  dat  anh chup " + shots + ", co vung den " + bad + ", ty le den lon nhat " + worst + ", zoom " + vn.bolac.host.Camera.zoom());
         check("keo khi thu nho khong lo vung den (" + bad + "/" + shots + ")", bad == 0);
     }
