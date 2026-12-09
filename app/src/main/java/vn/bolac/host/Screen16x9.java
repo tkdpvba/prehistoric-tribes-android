@@ -12,6 +12,8 @@ public final class Screen16x9 {
 
     /** Làm mịn hình nhân vật, công trình, bản đồ khi phóng 3x (Scale3x): bớt răng cưa mà vẫn nét. */
     public static final boolean SMOOTH_SPRITES = !"0".equals(System.getProperty("tribes.smooth"));
+    /** 1: Scale3x thuần; 2: Scale3x rồi trộn nửa màu ở viền chéo (mượt hơn). */
+    public static final int SMOOTH_MODE = "1".equals(System.getProperty("tribes.smooth")) ? 1 : 2;
 
     /** Chỉnh màu nhẹ: 1.0 = giữ nguyên bản. */
     public static final float SATURATION = 1.10f;

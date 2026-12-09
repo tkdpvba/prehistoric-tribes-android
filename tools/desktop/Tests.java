@@ -1826,6 +1826,15 @@ public class Tests {
     }
 
     /** Chọn một người dân thì bản đồ trên màn hình phải đứng yên (không dịch chỗ) ở mọi mức zoom. */
+    static void shotMap() {
+        newCampaign();
+        sleep(2000);
+        snap("map1");
+        for (int i = 0; i < 6; i++) { Touch.zoom(1.2f, 213, 120); sleep(200); }
+        sleep(1000);
+        snap("map2");
+    }
+
     static void selectStill() {
         newCampaign();
         sleep(1500);

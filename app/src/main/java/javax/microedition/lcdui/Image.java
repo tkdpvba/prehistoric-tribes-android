@@ -104,6 +104,12 @@ public class Image {
                     e7 = (d == hh && e != i) || (hh == f && e != g) ? hh : e;
                     e8 = hh == f ? f : e;
                 }
+                if (Screen16x9.SMOOTH_MODE == 2) {
+                    // viền chéo: trộn nửa màu điểm gốc với màu lân cận được Scale3x chọn, cạnh mượt hơn mà vẫn nét
+                    e0 = soft(e, e0); e1 = soft(e, e1); e2 = soft(e, e2);
+                    e3 = soft(e, e3); e5 = soft(e, e5);
+                    e6 = soft(e, e6); e7 = soft(e, e7); e8 = soft(e, e8);
+                }
                 int o = y * 3 * ow + x * 3;
                 out[o] = e0; out[o + 1] = e1; out[o + 2] = e2;
                 o += ow;
@@ -118,6 +124,12 @@ public class Image {
         if (smoothed.size() > 6000) smoothed.clear();     // chặn tốn bộ nhớ quá mức
         smoothed.put(key, out);
         return out;
+    }
+
+    /** Trộn đều hai màu đặc; nếu một trong hai trong suốt thì giữ nguyên "c". */
+    private static int soft(int e, int c) {
+        if (c == e || (e >>> 24) != 255 || (c >>> 24) != 255) return c;
+        return 0xFF000000 | ((((e & 0xFF00FF) + (c & 0xFF00FF)) >> 1) & 0xFF00FF) | ((((e & 0x00FF00) + (c & 0x00FF00)) >> 1) & 0x00FF00);
     }
 
     /** Điểm ảnh gốc; mọi điểm trong suốt coi như một màu để so sánh. */
