@@ -104,9 +104,14 @@ public final class Touch {
     // ------------------------------------------------------------------ luồng game
 
     /** Được game gọi một lần mỗi nhịp (thay cho Thread.yield). */
+    /** Chỉ dùng khi kiểm thử: chạy trên luồng game ở mỗi nhịp (null khi chơi thật). */
+    public static volatile Runnable tickHook;
+
     public static void frame() {
         Thread.yield();
         tick++;
+        Runnable hook = tickHook;
+        if (hook != null) hook.run();
         Arms.tick();
         BigMap.tick();
         Difficulty.tick();

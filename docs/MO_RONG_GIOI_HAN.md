@@ -41,6 +41,14 @@ Mã công trình -1..-60 thành -1..-140; mã vật thể (cây, đá, thú) t�
 (mọi so sánh với -60 / -61, bảng chỉ số vật thể); khối `e` của công trình bước 61 thành 141; các vòng `< 30`, `< 60`,
 `(id-1)/30`.
 
+## Bước 0 (XONG): công cụ so sánh mô phỏng
+
+`tools/desktop/compare_trace.sh` chạy ván tùy chỉnh (bản đồ 5) 1500 nhịp rồi so mã băm bảng thực thể, ô bản đồ và kho
+với `tools/desktop/golden/trace_map5_1500.txt` (lấy từ bản M1). Lặp lại hai lần cho kết quả y hệt (đã kiểm). Để
+lặp lại được, test `trace` gieo lại bộ số ngẫu nhiên của game (seed 1) ở mọi nhịp trước khi có người và chạy tốc độ
+thường (tốc độ x10 làm số bước mô phỏng mỗi khung phụ thuộc thời gian). Sau mỗi bước mở rộng, khi dân <= 50 và công
+trình <= 30 thì phải "GIONG BAN CHUAN". Dùng `-Dtribes.dumpAt=N` để in toàn bộ bảng ở nhịp N khi cần tìm chỉ số lệch.
+
 ## Công cụ
 
 - `python3 tools/build_game_jar.py` dựng `app/libs/tribes-game.jar` (vá màn hình rộng, sắp xếp lại, rồi Widen).

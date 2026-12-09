@@ -1897,6 +1897,77 @@ public class Tests {
         }
     }
 
+    /**
+     * Vết mô phỏng để so sánh bản gốc với bản đã mở rộng: mỗi 50 nhịp (tính từ lúc có người) in mã băm của bảng
+     * thực thể, ô bản đồ và kho. Chạy với -Dtribes.ticks=N (mặc định 1500) và -Dtribes.map=M (mặc định 5).
+     * Dòng "TRACE <nhịp> <băm e> <băm ô> <băm kho> <ta> <địch>" so sánh được giữa hai lần chạy.
+     */
+    static void reseed() {
+        try {
+            Object g = Runtime2d.current();
+            if (g == null) return;
+            for (java.lang.reflect.Field f : g.getClass().getDeclaredFields()) {
+                if (f.getType() == java.util.Random.class) { f.setAccessible(true); ((java.util.Random) f.get(g)).setSeed(1); }
+            }
+        } catch (Exception ex) { }
+    }
+
+    static void trace() throws Exception {
+        final int total = Integer.getInteger("tribes.ticks", 1500);
+        final int[] n = {-1};
+        final StringBuilder out = new StringBuilder();
+        final short[][][] storeRef = new short[1][][];
+        final int[] pre = {0};
+        vn.bolac.host.Touch.tickHook = new Runnable() {
+            public void run() {
+                short[] e = GameState.getWords("e");
+                if (e == null) return;
+                if (n[0] < 0) {
+                    if (e[1920] <= 0) { reseed(); pre[0]++; return; }
+                    n[0] = 0;
+                    System.out.println("  dat  nhip truoc khi co nguoi: " + pre[0]);
+                    reseed();
+                    if (false) try {                                   // dòng số ngẫu nhiên của game bắt đầu lại từ cùng một chỗ
+                        Object g = Runtime2d.current();
+                        for (java.lang.reflect.Field f : g.getClass().getDeclaredFields()) {
+                            if (f.getType() == java.util.Random.class) { f.setAccessible(true); ((java.util.Random) f.get(g)).setSeed(1); }
+                        }
+                    } catch (Exception ex) { }
+                }
+                if (n[0]++ % 50 != 0 || n[0] > total + 50) return;
+                if (storeRef[0] == null) {
+                    try {
+                        java.lang.reflect.Method m = Class.forName("vn.bolac.host.Difficulty").getDeclaredMethod("tribeStore");
+                        m.setAccessible(true);
+                        short[][] st = (short[][]) m.invoke(null);
+                        if (st != null) storeRef[0] = st;
+                    } catch (Exception ex) { }
+                }
+                if (Integer.getInteger("tribes.dumpAt", -1) == n[0] - 1) {
+                    StringBuilder sb = new StringBuilder("SNAP e");
+                    for (int i = 0; i < e.length; i++) sb.append(' ').append(e[i]);
+                    sb.append("\nSNAP store");
+                    if (storeRef[0] != null) for (short[] r : storeRef[0]) for (short v : r) sb.append(' ').append(v);
+                    out.append(sb).append('\n');
+                }
+                long he = Dump.h(e), hc = Dump.h(GameState.getWordTable("c"));
+                long hs = storeRef[0] == null ? 0 : Dump.h(storeRef[0]);
+                int us = 0, them = 0;
+                for (int id = 1; id <= 50; id++) if (e[1919 + id] > 0) us++;
+                for (int id = 51; id <= 100; id++) if (e[1919 + id] > 0) them++;
+                out.append("TRACE ").append(n[0] - 1).append(' ').append(he).append(' ').append(hc).append(' ')
+                   .append(hs).append(' ').append(us).append(' ').append(them).append('\n');
+            }
+        };
+        newCustom(Integer.getInteger("tribes.map", 5));
+        if (Boolean.getBoolean("tribes.fast")) GameState.setSpeed(10);
+        long end = System.currentTimeMillis() + 600000;
+        while (n[0] <= total + 50 && System.currentTimeMillis() < end) sleep(500);
+        vn.bolac.host.Touch.tickHook = null;
+        System.out.print(out);
+        check("vet mo phong du " + total + " nhip", n[0] > total);
+    }
+
     /** Kho địch theo độ khó: Dễ giữ thấp, Siêu khó tăng đều. */
     static void difficulty() throws Exception {
         newCustom(5);
