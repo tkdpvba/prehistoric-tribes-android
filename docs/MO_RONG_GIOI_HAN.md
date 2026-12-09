@@ -80,3 +80,15 @@ Việc kế tiếp (1b): nâng số người thật (70) rồi công trình (45)
 - `python3 tools/build_game_jar.py` dựng `app/libs/tribes-game.jar` (vá màn hình rộng, sắp xếp lại, rồi Widen).
 - `tools/desktop/test.sh [tên...]` chạy các kịch bản kiểm thử trên máy tính.
 - Gỡ lỗi: `WIDEN_LINES=1 python3 tools/build_game_jar.py --jar /tmp/x.jar --assets /tmp/x` cho jar có số dòng là chỉ số lệnh.
+
+## Bước 1b (đang dở): nâng dân lên 70 ở bản đồ mới
+
+Đã có: `EntityLayout.NP/NB` (số người/công trình đang dùng, mặc định 50/30, test đặt bằng `-Dtribes.np`), `NPM/NBM` (cỡ tối đa 70/45),
+`tools/widen/idrules.txt` (99 luật đổi hằng giới hạn người thành `NP`...), Restride áp luật + phóng to 12 mảng trong `f.g()`.
+Ở NP=50 vết mô phỏng vẫn đúng từng bit so với bản gốc.
+
+Chặn chính (phát hiện khi chạy NP=70): lưới ô bản đồ `f.c` là `byte[][]` lưu mã đối tượng trong ô (người 1..100, thú 101..122,
+công trình âm, vật thể ≤ -61). Mã tối đa 127 nên người + thú chỉ chứa được ~52 người/phe. Muốn 70 người cần:
+1. mở rộng lưới ô byte→short (Widen) và đánh số lại mã (thú = 2*NP+1.., công trình/vật thể âm theo NB);
+2. thay các hằng 51/101/122... còn lại là mã đối tượng (xem `docs/handoff/code`), đặc biệt chỗ sinh phe địch dùng 51 cố định;
+3. test tương đương NP=70 (so từng thuộc tính theo mã logic) rồi mới sang 45 công trình.

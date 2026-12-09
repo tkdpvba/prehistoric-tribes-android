@@ -1932,6 +1932,20 @@ public class Tests {
     }
 
     /** Mã băm của bảng thực thể theo ý nghĩa (thuộc tính, mã), không phụ thuộc bước của bố cục. -Dtribes.layout=old cho bản gốc. */
+    static int physId(int logical) { int np = vn.bolac.host.EntityLayout.NP; return logical <= 50 ? logical : logical + (np - 50); }
+
+    /** Mã băm từng thuộc tính của người (theo mã logic 1..100, tức 1..50 ta, 51..100 địch) và ô bản đồ đã chuẩn hóa mã. */
+    static String attrHashes(short[] e) {
+        int ps = vn.bolac.host.EntityLayout.P_STRIDE;
+        StringBuilder sb = new StringBuilder();
+        for (int k = 0; k < 83; k++) {
+            long h = 17;
+            for (int id = 1; id <= 100; id++) h = h * 31 + e[k * ps + physId(id)];
+            sb.append(k).append(':').append(h).append(' ');
+        }
+        return sb.toString();
+    }
+
     static long logicalHash(short[] e) {
         boolean old = "old".equals(System.getProperty("tribes.layout"));
         int ps = old ? 101 : vn.bolac.host.EntityLayout.P_STRIDE, bs = old ? 61 : vn.bolac.host.EntityLayout.B_STRIDE;
@@ -1987,6 +2001,7 @@ public class Tests {
                         if (st != null) storeRef[0] = st;
                     } catch (Exception ex) { }
                 }
+                if (Integer.getInteger("tribes.attrsAt", -1) == n[0] - 1 || (Integer.getInteger("tribes.attrsEvery", 0) > 0 && (n[0] - 1) % Integer.getInteger("tribes.attrsEvery", 0) == 0)) { out.append("ATTRS ").append(attrHashes(e)).append('\n'); if (Boolean.getBoolean("tribes.xy")) { StringBuilder q = new StringBuilder("XY"); for (int id = 1; id <= 100; id++) { int pi = physId(id); if (e[m(1919) + pi] > 0 || e[pi] != 0) q.append(' ').append(id).append('=').append(e[pi]).append(',').append(e[m(101) + pi]).append(',').append(e[m(1919) + pi]); } out.append(q).append('\n'); } }
                 if (Integer.getInteger("tribes.dumpAt", -1) == n[0] - 1) {
                     StringBuilder sb = new StringBuilder("SNAP e");
                     for (int i = 0; i < e.length; i++) sb.append(' ').append(e[i]);
@@ -1997,8 +2012,8 @@ public class Tests {
                 long he = logicalHash(e), hc = Dump.h(GameState.getWordTable("c"));
                 long hs = storeRef[0] == null ? 0 : Dump.h(storeRef[0]);
                 int us = 0, them = 0;
-                for (int id = 1; id <= 50; id++) if (e[m(1919) + id] > 0) us++;
-                for (int id = 51; id <= 100; id++) if (e[m(1919) + id] > 0) them++;
+                for (int id = 1; id <= 50; id++) if (e[m(1919) + physId(id)] > 0) us++;
+                for (int id = 51; id <= 100; id++) if (e[m(1919) + physId(id)] > 0) them++;
                 out.append("TRACE ").append(n[0] - 1).append(' ').append(he).append(' ').append(hc).append(' ')
                    .append(hs).append(' ').append(us).append(' ').append(them).append('\n');
             }
@@ -2006,7 +2021,7 @@ public class Tests {
         newCustom(Integer.getInteger("tribes.map", 5));
         if (Boolean.getBoolean("tribes.fast")) GameState.setSpeed(10);
         long end = System.currentTimeMillis() + 600000;
-        while (n[0] <= total + 50 && System.currentTimeMillis() < end) sleep(500);
+        while (n[0] <= total + 50 && System.currentTimeMillis() < end) { sleep(500); if (Boolean.getBoolean("tribes.progress")) System.err.println("tick " + n[0]); }
         vn.bolac.host.Touch.tickHook = null;
         System.out.print(out);
         check("vet mo phong du " + total + " nhip", n[0] > total);

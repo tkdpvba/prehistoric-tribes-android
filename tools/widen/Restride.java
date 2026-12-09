@@ -62,26 +62,95 @@ public final class Restride implements Opcodes {
         return (c - 9733) % 50 == 0;
     }
 
+    /** Luật đổi hằng giới hạn số người (idrules.txt): "lớp.hàm@vị_trí giá_trị_gốc biểu_thức". */
+    static final Map<String, String[]> idRules = new HashMap<>();
+    static int rulesApplied;
+
+    static void loadRules(Path file) throws java.io.IOException {
+        for (String line : Files.readAllLines(file)) {
+            line = line.trim();
+            if (line.isEmpty() || line.startsWith("#")) continue;
+            String[] p = line.split("\\s+");
+            idRules.put(p[0], new String[] {p[1], p[2]});
+        }
+    }
+
+    static InsnList exprInsns(String expr) {
+        InsnList l = new InsnList();
+        java.util.regex.Matcher mt = java.util.regex.Pattern.compile("(\\d*)(NPM|NBM|NP|NB)([+-]\\d+)?").matcher(expr);
+        if (!mt.matches()) throw new IllegalArgumentException("bieu thuc " + expr);
+        int mul = mt.group(1).isEmpty() ? 1 : Integer.parseInt(mt.group(1));
+        l.add(new FieldInsnNode(GETSTATIC, "vn/bolac/host/EntityLayout", mt.group(2), "I"));
+        if (mul != 1) { l.add(new LdcInsnNode(mul)); l.add(new InsnNode(IMUL)); }
+        if (mt.group(3) != null) { l.add(new LdcInsnNode(Integer.parseInt(mt.group(3)))); l.add(new InsnNode(IADD)); }
+        return l;
+    }
+
+    static int arraysGrown;
+
+    /** Phóng to các mảng cấp phát theo cỡ phe (50, 100, 101 người; 30 công trình) trong lớp b, f: mảng lớn hơn không hại. */
+    static void growArrays(ClassNode cn, MethodNode m) {
+        if (!cn.name.equals("b") && !cn.name.equals("f")) return;
+        for (AbstractInsnNode n : m.instructions.toArray()) {
+            int op = n.getOpcode(), dims;
+            if (op == NEWARRAY || op == ANEWARRAY) dims = 1;
+            else if (n instanceof MultiANewArrayInsnNode ma) dims = ma.dims;
+            else continue;
+            AbstractInsnNode q = n.getPrevious();
+            for (int d = 0; d < dims && q != null; d++, q = q.getPrevious()) {
+                Integer c = constant(q);
+                if (c == null) break;
+                String e = c == 50 ? "NPM" : c == 100 ? "2NPM" : c == 101 ? "2NPM+1" : c == 30 ? "NBM" : null;
+                if (e == null) continue;
+                m.instructions.insert(q, exprInsns(e));
+                AbstractInsnNode first = q.getNext();
+                m.instructions.remove(q);
+                q = first; // vòng lặp lùi về lệnh trước biểu thức vừa chèn
+                arraysGrown++;
+                if (System.getProperty("restride.arrays") != null) System.out.println("  mang " + cn.name + "." + m.name + m.desc + " " + e + " (" + c + ")");
+            }
+        }
+    }
+
+    static void applyRules(ClassNode cn, MethodNode m) {
+        growArrays(cn, m);
+        AbstractInsnNode[] ins = m.instructions.toArray();
+        for (int i = 0; i < ins.length; i++) {
+            String[] r = idRules.get(cn.name + "." + m.name + m.desc + "@" + i);
+            if (r == null) continue;
+            Integer c = constant(ins[i]);
+            if (c == null || c != Integer.parseInt(r[0])) {
+                problems.add("luat " + cn.name + "." + m.name + m.desc + "@" + i + ": hang so " + c + " khong phai " + r[0]);
+                conflicts++;
+                continue;
+            }
+            m.instructions.insert(ins[i], exprInsns(r[1]));
+            m.instructions.remove(ins[i]);
+            rulesApplied++;
+        }
+    }
+
     static int conflicts0, changed, conflicts, skipped, sites;
     static final List<String> problems = new ArrayList<>();
 
     public static void main(String[] args) throws Exception {
         Path in = Paths.get(args[0]), out = Paths.get(args[1]);
         Files.createDirectories(out);
+        if (args.length > 2) loadRules(Paths.get(args[2]));
         try (java.util.stream.Stream<Path> s = Files.list(in)) {
             for (Path p : (Iterable<Path>) s::iterator) {
                 byte[] data = Files.readAllBytes(p);
                 if (!p.toString().endsWith(".class")) { Files.write(out.resolve(p.getFileName()), data); continue; }
                 ClassNode cn = new ClassNode();
                 new ClassReader(data).accept(cn, 0);
-                for (MethodNode m : cn.methods) if (m.instructions.size() > 0) method(cn, m);
+                for (MethodNode m : cn.methods) if (m.instructions.size() > 0) { method(cn, m); applyRules(cn, m); }
                 if (cn.name.equals("e")) allocation(cn);
                 ClassWriter cw = new ClassWriter(ClassWriter.COMPUTE_MAXS);
                 cn.accept(cw);
                 Files.write(out.resolve(p.getFileName()), cw.toByteArray());
             }
         }
-        System.out.println("Restride: " + sites + " cho truy cap bang, " + changed + " hang so doi, "
+        System.out.println("Restride: " + arraysGrown + " mang phong to, " + rulesApplied + " luat gioi han nguoi da ap dung, " + sites + " cho truy cap bang, " + changed + " hang so doi, "
                 + skipped + " cho theo bang co so, " + conflicts + " xung dot");
         for (String s : problems) System.out.println("  ! " + s);
         if (conflicts > 0) System.exit(1);

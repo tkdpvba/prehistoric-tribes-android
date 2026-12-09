@@ -38,7 +38,7 @@ def widen(files):
         cp = os.path.join(tools, "lib", "asm-jb.jar")
         subprocess.run(["javac", "-nowarn", "-cp", cp, "-d", build,
                         os.path.join(tools, "widen", "Widen.java")], check=True)
-        subprocess.run(["java", "-cp", cp + os.pathsep + build, "Widen", src, dst], check=True)
+        subprocess.run(["java", "-Drestride.arrays=1", "-cp", cp + os.pathsep + build, "Widen", src, dst], check=True)
         for name in list(files):
             with open(os.path.join(dst, name), "rb") as fh:
                 files[name] = bytearray(fh.read())
@@ -59,7 +59,8 @@ def restride(files):
         layout = os.path.join(ROOT, "app", "src", "main", "java", "vn", "bolac", "host", "EntityLayout.java")
         subprocess.run(["javac", "-nowarn", "-cp", cp, "-d", build, layout,
                         os.path.join(tools, "widen", "Restride.java")], check=True)
-        subprocess.run(["java", "-cp", cp + os.pathsep + build, "Restride", src, dst], check=True)
+        subprocess.run(["java", "-Drestride.arrays=1", "-cp", cp + os.pathsep + build, "Restride", src, dst,
+                        os.path.join(tools, "widen", "idrules.txt")], check=True)
         for name in list(files):
             with open(os.path.join(dst, name), "rb") as fh:
                 files[name] = bytearray(fh.read())

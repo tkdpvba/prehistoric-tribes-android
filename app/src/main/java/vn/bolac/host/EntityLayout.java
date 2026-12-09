@@ -22,6 +22,16 @@ public final class EntityLayout {
     public static final int RC = RA + A_ATTRS * OLD_A;
     public static final int SIZE = RC + (OLD_SIZE - OLD_RC);
 
+    /** Số người tối đa mỗi phe mà bố cục chứa được (mảng theo số người dùng cỡ này); công trình tương tự. */
+    public static final int NP_MAX = (P_STRIDE - 1) / 2, NB_MAX = (B_STRIDE - 1) / 2;
+    /**
+     * Số người / công trình tối đa mỗi phe ĐANG DÙNG (mã game đọc hai trường này thay cho 50 / 30 ở các chỗ là giới hạn
+     * số người, xem tools/widen/idrules.txt). Bản gốc 50 / 30; bản đồ mới đặt lớn hơn. Mã người: phe ta 1..NP, phe địch
+     * NP+1..2NP.
+     */
+    public static final int NPM = NP_MAX, NBM = NB_MAX;
+    public static volatile int NP = Integer.getInteger("tribes.np", 50), NB = Integer.getInteger("tribes.nb", 30);
+
     /** Hằng chỉ số của bản gốc (thuộc tính + một mã cụ thể nếu có) sang bản mới. */
     /** Chỉ dùng khi kiểm thử với jar dựng bằng --old-layout (java -Dtribes.layout=old): giữ nguyên bố cục gốc. */
     private static final boolean OLD = "old".equals(System.getProperty("tribes.layout"));
