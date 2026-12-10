@@ -1249,6 +1249,209 @@ public class Tests {
         System.out.println("  dat  render " + vn.bolac.host.Wide.statRenders + "x " + vn.bolac.host.Wide.statRenderNs / 1000000 + "ms, blit " + vn.bolac.host.Wide.statBlits + "x " + vn.bolac.host.Wide.statBlitNs / 1000000 + "ms, swaps " + vn.bolac.host.Wide.statSwaps + ", tai cho " + vn.bolac.host.Wide.statInPlace + ", skipped " + vn.bolac.host.Wide.statSkipped + ", uncovered " + vn.bolac.host.Wide.statUncovered);
     }
 
+    /** Quân địch có ở lại gần bộ lạc địch mới (góc dưới phải) hay lại kéo về chỗ cũ (góc trên trái) sau một lúc chạy game. */
+    static void enemyDrift() {
+        newCustom(5);
+        sleep(2500);
+        GameState.setSpeed(10);
+        short[] e = GameState.getWords("e");
+        int np = vn.bolac.host.EntityLayout.NP;
+        for (int round = 0; round < Integer.getInteger("tribes.rounds", 6); round++) {
+            int alive = 0, old = 0, sx = 0, sy = 0;
+            StringBuilder sb = new StringBuilder();
+            for (int id = np + 1; id <= 2 * np; id++) {
+                if (e[m(1919) + id] <= 0) continue;
+                alive++;
+                int x = e[id], y = e[m(101) + id];
+                sx += x; sy += y;
+                if (x < 64 && y < 64) { old++; if (old <= 8) { short[][] cc = GameState.getWordTable("c"); int tx = e[m(3131) + id], ty = e[m(3232) + id]; sb.append(" ").append(id).append("(").append(x).append(",").append(y).append(" tg ").append(tx).append(",").append(ty).append(" cell ").append(ty >= 0 && ty < 128 && tx >= 0 && tx < 128 ? cc[ty][tx] : 9999).append(")"); } }
+            }
+            System.out.println("  dat  vong " + round + " dich song " + alive + " tb (" + (alive > 0 ? sx / alive : -1) + "," + (alive > 0 ? sy / alive : -1) + ") o goc cu " + old + sb);
+            sleep(Integer.getInteger("tribes.gapMs", 12000));
+        }
+    }
+
+    /** Bắt khoảnh khắc một người địch được giao đích xa (> 30 ô): in ngăn xếp luồng game để biết hàm nào chọn đích. */
+    static void enemyGoal() throws Exception {
+        newCustom(5);
+        final short[] e = GameState.getWords("e");
+        final int np = vn.bolac.host.EntityLayout.NP;
+        final int[] seen = new int[2 * np + 1];
+        final boolean[] run = {true};
+        final int[] hits = {0};
+        final StringBuilder out = new StringBuilder();
+        Thread t = new Thread(() -> {
+            while (run[0] && hits[0] < 6) {
+                for (int id = np + 1; id <= 2 * np; id++) {
+                    int tx = e[m(3131) + id], ty = e[m(3232) + id];
+                    if (tx == seen[id]) continue;
+                    seen[id] = tx;
+                    if (tx > 0 && tx < 64 && ty < 64 && e[m(1919) + id] > 0 && hits[0] < 6) {
+                        hits[0]++;
+                        StringBuilder sb = new StringBuilder("  dat  goal id " + id + " pos (" + e[id] + "," + e[m(101) + id] + ") tg (" + tx + "," + ty + ") job " + e[m(2828) + id]);
+                        for (java.util.Map.Entry<Thread, StackTraceElement[]> en : Thread.getAllStackTraces().entrySet()) {
+                            boolean has = false;
+                            for (StackTraceElement el : en.getValue()) if (el.getClassName().equals("b") || el.getClassName().equals("f")) has = true;
+                            if (!has) continue;
+                            sb.append("\n     ").append(en.getKey().getName()).append(": ");
+                            for (StackTraceElement x : en.getValue()) sb.append(x.getClassName()).append('.').append(x.getMethodName()).append(':').append(x.getLineNumber()).append(' ');
+                        }
+                        out.append(sb).append('\n');
+                    }
+                }
+            }
+        });
+        t.setPriority(Thread.MAX_PRIORITY);
+        t.start();
+        long b = System.currentTimeMillis();
+        while (System.currentTimeMillis() - b < 60000 && hits[0] < 6) sleep(200);
+        run[0] = false;
+        t.join();
+        System.out.print(out);
+        System.out.println("  dat  goal hits " + hits[0]);
+    }
+
+    /** Tìm trong mảng thực thể mọi cặp (x, y) = (41, 25) cách nhau 101 phần tử: nơi game cất đích tập kết của quân địch. */
+    static void findPoint() {
+        newCustom(5);
+        sleep(Integer.getInteger("tribes.waitMs", 1500));
+        short[] e = GameState.getWords("e");
+        int x = Integer.getInteger("tribes.px", 41), y = Integer.getInteger("tribes.py", 25);
+        StringBuilder sb = new StringBuilder();
+        int n = 0;
+        for (int k = 0; k + 141 < e.length && n < 40; k++) if (e[k] == x && e[k + vn.bolac.host.EntityLayout.P_STRIDE] == y) { sb.append(" ").append(k).append("(col ").append(k / vn.bolac.host.EntityLayout.P_STRIDE).append(" id ").append(k % vn.bolac.host.EntityLayout.P_STRIDE).append(")"); n++; }
+        System.out.println("  dat  cap (" + x + "," + y + ") tai:" + sb + " ; len " + e.length);
+        for (int k = 0; k < e.length && n < 80; k++) if (e[k] == x && k % 101 < 100) {}
+    }
+
+    /** Liệt kê các bảng byte nhiều chiều của game (đích công việc theo bản đồ) để biết tọa độ địch nằm ở đâu. */
+    static void aiTables() throws Exception {
+        newCustom(5);
+        sleep(1500);
+        Object g = vn.bolac.host.Runtime2d.current();
+        for (java.lang.reflect.Field f : g.getClass().getDeclaredFields()) {
+            f.setAccessible(true);
+            Object v = f.get(g);
+            if (v instanceof short[][][]) {
+                short[][][] t = (short[][][]) v;
+                System.out.println("  dat  tbl3 " + f.getName() + " n=" + t.length);
+                for (int u = 0; u < Math.min(t.length, 2); u++) if (t[u] != null) for (int r = 0; r < t[u].length && r < 14; r++) if (t[u][r] != null) System.out.println("  dat    [" + u + "][" + r + "] " + java.util.Arrays.toString(java.util.Arrays.copyOf(t[u][r], Math.min(20, t[u][r].length))));
+            } else if (v instanceof short[][]) {
+                short[][] t = (short[][]) v;
+                if (t.length <= 8) { System.out.println("  dat  tbl2 " + f.getName() + " n=" + t.length); for (int r = 0; r < t.length; r++) if (t[r] != null) System.out.println("  dat    row " + r + " " + java.util.Arrays.toString(java.util.Arrays.copyOf(t[r], Math.min(30, t[r].length)))); }
+            }
+        }
+    }
+
+    static void scalarScan() throws Exception {
+        newCustom(5);
+        sleep(Integer.getInteger("tribes.waitMs", 1500));
+        Object f = vn.bolac.host.Runtime2d.current();
+        Object b = null;
+        for (java.lang.reflect.Field fl : f.getClass().getDeclaredFields()) { fl.setAccessible(true); if (fl.getType().getName().equals("b")) b = fl.get(f); }
+        for (Object o : new Object[]{f, b}) {
+            for (java.lang.reflect.Field fl : o.getClass().getDeclaredFields()) {
+                fl.setAccessible(true);
+                if (java.lang.reflect.Modifier.isStatic(fl.getModifiers())) continue;
+                Class<?> t = fl.getType();
+                if (t.isPrimitive() && t != boolean.class) { long v = ((Number) (t == char.class ? (Object) (int) fl.getChar(o) : fl.get(o))).longValue(); if (v >= 0 && v < 128 && v != 0) System.out.println("  dat  " + o.getClass().getName() + "." + fl.getName() + "=" + v); }
+                else if (t == short[].class || t == int[].class || t == byte[].class) {
+                    Object a = fl.get(o);
+                    int n = java.lang.reflect.Array.getLength(a);
+                    if (n > 300) continue;
+                    StringBuilder sb = new StringBuilder();
+                    for (int i = 0; i < n; i++) sb.append(java.lang.reflect.Array.getInt(a, i)).append(' ');
+                    System.out.println("  dat  " + o.getClass().getName() + "." + fl.getName() + "[" + n + "]= " + sb);
+                }
+            }
+        }
+    }
+
+    static void resDensity() {
+        newCustom(5);
+        sleep(1500);
+        short[][] c = GameState.getWordTable("c");
+        int[][] cnt = new int[4][4];
+        for (int y = 0; y < 128; y++) for (int x = 0; x < 128; x++) if (c[y][x] <= -69 && c[y][x] >= -200 || c[y][x] > 140) cnt[y / 32][x / 32]++;
+        for (int r = 0; r < 4; r++) System.out.println("  dat  res row " + r + " " + java.util.Arrays.toString(cnt[r]));
+        java.util.TreeMap<Integer, Integer> hist = new java.util.TreeMap<>();
+        for (int y = 0; y < 128; y++) for (int x = 0; x < 128; x++) if (c[y][x] < -140 || c[y][x] > 140) hist.merge((int) c[y][x], 1, Integer::sum);
+        System.out.println("  dat  codes " + hist);
+    }
+
+    static void slots() {
+        newCustom(5);
+        sleep(1500);
+        short[] e = GameState.getWords("e");
+        short[][] c = GameState.getWordTable("c");
+        StringBuilder sb = new StringBuilder();
+        for (int k = 0; k < 50; k++) { int x = e[m(9733) + k], y = e[m(9783) + k]; sb.append(k).append("(").append(x).append(",").append(y).append(" c=").append(y >= 0 && y < 128 && x >= 0 && x < 128 ? c[y][x] : 9999).append(") "); }
+        System.out.println("  dat  slots " + sb);
+    }
+
+    static void lastTg() {
+        newCustom(5);
+        for (int w = 0; w < 4; w++) {
+            sleep(w == 0 ? 300 : 1500);
+            short[] e = GameState.getWords("e");
+            StringBuilder sb = new StringBuilder();
+            for (int id = 71; id <= 80; id++) sb.append(id).append(" pos(").append(e[id]).append(",").append(e[m(101) + id]).append(") tg(").append(e[m(3131) + id]).append(",").append(e[m(3232) + id]).append(") last(").append(e[m(6262) + id]).append(",").append(e[m(6363) + id]).append(") job ").append(e[m(2828) + id]).append(" m64 ").append(e[m(6464) + id]).append(" | ");
+            try { Object f = vn.bolac.host.Runtime2d.current(); java.lang.reflect.Field q = null; for (java.lang.reflect.Field fl : f.getClass().getDeclaredFields()) if (fl.getName().equals("q") && fl.getType().isArray()) q = fl; q.setAccessible(true); short[] qq = (short[]) q.get(f); sb.append(" Q=" + qq[0] + "," + qq[1] + " flags71=" + e[m(7979) + 71] + " flags1=" + e[m(7979) + 1]); } catch (Exception ex) { sb.append(ex); }
+            System.out.println("  dat  t" + w + " " + sb);
+        }
+    }
+
+    static void blds() {
+        newCustom(5);
+        sleep(1500);
+        short[] e = GameState.getWords("e");
+        StringBuilder sb = new StringBuilder();
+        for (int id = 1; id <= 100; id++) { int hp = e[m(8505) + id]; if (hp > 0) sb.append(id).append("(").append(e[m(8383) + id]).append(",").append(e[m(8444) + id]).append(" t").append(e[m(8749) + id]).append(") "); }
+        System.out.println("  dat  bld " + sb);
+        sb = new StringBuilder();
+        for (int id = 71; id <= 140; id++) sb.append(e[m(2828) + id]).append(":").append(e[m(3434) + id]).append(":").append(e[m(4444) + id]).append(" ");
+        System.out.println("  dat  job:tbld:dwell " + sb);
+    }
+
+    static void findXY() {
+        newCustom(5);
+        sleep(300);
+        short[] e = GameState.getWords("e");
+        StringBuilder a = new StringBuilder(), b = new StringBuilder();
+        for (int k = 0; k < e.length; k++) { int col = k / 141, id = k % 141; if (col == 31 || col == 32) continue; if (e[k] == 41 && id < 100) a.append(col).append(":").append(id).append(' '); if (e[k] == 25 && id < 100) b.append(col).append(":").append(id).append(' '); }
+        System.out.println("  dat  x41 " + a);
+        System.out.println("  dat  y25 " + b);
+    }
+
+    static void diffAt() throws Exception {
+        newCustom(5);
+        final short[] e = GameState.getWords("e");
+        short[] prev = e.clone();
+        long b = System.nanoTime();
+        int shots = 0;
+        while (System.nanoTime() - b < 20_000_000_000L && shots < 3) {
+            short[] cur = e.clone();
+            if (cur[m(3131) + 71] == 41 && cur[m(3232) + 71] == 25 && prev[m(3131) + 71] != 41) {
+                shots++;
+                StringBuilder sb = new StringBuilder("  dat  diff");
+                for (int k = 0; k < cur.length; k++) if (cur[k] != prev[k]) sb.append(' ').append(k / 141).append(':').append(k % 141).append('=').append(prev[k]).append(">").append(cur[k]);
+                System.out.println(sb.length() > 1500 ? sb.substring(0, 1500) : sb);
+            }
+            prev = cur;
+        }
+        System.out.println("  dat  diff shots " + shots);
+    }
+
+    static void findXY2() {
+        newCustom(5);
+        sleep(300);
+        short[] e = GameState.getWords("e");
+        int rb = vn.bolac.host.EntityLayout.RB;
+        StringBuilder a = new StringBuilder();
+        for (int k = rb; k < e.length; k++) if (e[k] == 41 || e[k] == 25) { int d = k - rb; a.append(d / 91).append(":").append(d % 91).append("=").append(e[k]).append(' '); }
+        System.out.println("  dat  rb " + rb + " vals " + a);
+    }
+
     /** In dữ liệu địa hình quanh hàng 47 của map mới. */
     static void terrainRows() {
         newCustom(5);

@@ -136,7 +136,7 @@ public final class BigMap {
             relocatePending = false;
             Object g = Runtime2d.current();
             if (g instanceof Canvas) relocateEnemy((Canvas) g);
-        }
+        } else if (enemyMoved > 0) keepEnemyHome();
         int[][] fog = fogToRestore;
         if (fog == null || GameState.getByte("v", 0) != 1) return;
         fogToRestore = null;
@@ -341,6 +341,7 @@ public final class BigMap {
             short[][] cells = (short[][]) field(game.getClass(), "c", short[][].class).get(game);
             short[] e = GameState.getWords("e");
             int moved = 0, stayed = 0;
+            if (System.getProperty("tribes.dbgreloc") != null) System.out.println("  dbg antes tg71=(" + e[TARGET_X + 71] + "," + e[TARGET_Y + 71] + ") pos (" + e[71] + "," + e[Y_OFF + 71] + ") last (" + e[LAST_X + 71] + "," + e[LAST_Y + 71] + ")");
             for (int id = EntityLayout.NB + 1; id <= 2 * EntityLayout.NB; id++) {
                 if (e[B_HP + id] <= 0) continue;
                 int x = e[B_X + id], y = e[B_Y + id];
@@ -369,8 +370,12 @@ public final class BigMap {
                     e[TARGET_X + id] = (short) at[0];
                     e[TARGET_Y + id] = (short) at[1];
                 }
+                // đích cũ (nhớ lại): game cho người quay về đó khi đích hiện tại đổi, nên cũng phải dời, không thì quân địch kéo về chỗ cũ
+                e[LAST_X + id] = (short) at[0];
+                e[LAST_Y + id] = (short) at[1];
                 moved++;
             }
+            if (System.getProperty("tribes.dbgreloc") != null) System.out.println("  dbg sau tg71=(" + e[TARGET_X + 71] + "," + e[TARGET_Y + 71] + ") pos (" + e[71] + "," + e[Y_OFF + 71] + ")");
             enemyMoved = moved;
             enemyStayed = stayed;
         } catch (IllegalAccessException ex) {
@@ -378,8 +383,34 @@ public final class BigMap {
         }
     }
 
+    /**
+     * Sau khi dời bộ lạc địch xuống góc 4h, game vẫn giao cho người địch những đích cũ ở góc trên trái
+     * (đích tính theo tọa độ gốc), nên họ kéo về chỗ cũ. Đích nào nằm ở góc cũ mà người đang đứng ở góc mới
+     * (và không phải đi đánh nhà ta) thì dời theo + SHIFT.
+     */
+    private static void keepEnemyHome() {
+        short[] e = GameState.getWords("e");
+        for (int id = EntityLayout.NP + 1; id <= 2 * EntityLayout.NP; id++) {
+            if (e[HP + id] <= 0) continue;
+            int tx = e[TARGET_X + id], ty = e[TARGET_Y + id];
+            if (tx <= 0 || ty <= 0 || tx >= 64 || ty >= 64) continue;
+            if (nearOurBuilding(e, tx, ty)) continue;
+            e[TARGET_X + id] = (short) Math.min(SIZE - 4, tx + SHIFT);
+            e[TARGET_Y + id] = (short) Math.min(SIZE - 5, ty + SHIFT);
+        }
+    }
+
+    private static boolean nearOurBuilding(short[] e, int x, int y) {
+        for (int b = 1; b <= EntityLayout.NB; b++) {
+            if (e[B_HP + b] <= 0) continue;
+            if (Math.abs(e[B_X + b] - x) <= 16 && Math.abs(e[B_Y + b] - y) <= 16) return true;
+        }
+        return false;
+    }
+
     private static final int SHIFT = 64, Y_OFF = EntityLayout.map(101), HP = EntityLayout.map(1919),
             TARGET_X = EntityLayout.map(3131), TARGET_Y = EntityLayout.map(3232),
+            LAST_X = EntityLayout.map(6262), LAST_Y = EntityLayout.map(6363),
             B_X = EntityLayout.map(8383), B_Y = EntityLayout.map(8444), B_HP = EntityLayout.map(8505);
 
     /** Chỗ trống w x h gần (x, y) nhất (bán kính tới 24 ô), null nếu không có. */
