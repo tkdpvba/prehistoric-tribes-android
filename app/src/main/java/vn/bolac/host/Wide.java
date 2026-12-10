@@ -57,6 +57,7 @@ public final class Wide {
         int next;
         int passesDone;
         int repairs;
+        int cols, rows;         // số ô game dựng mỗi lượt lúc lập kế hoạch: giữ nguyên suốt lần dựng (P đổi theo thanh dưới)
     }
     private static Build build;
     private static float planX, planY;     // vị trí khung nhìn lúc lập kế hoạch lần trước (để biết đang kéo về đâu)
@@ -230,6 +231,8 @@ public final class Wide {
             for (int gc = c0; gc < c1; gc += stepC) count++;
         }
         Build b = new Build();
+        b.cols = cols;
+        b.rows = rows;
         b.target = target;
         b.gcs = new int[count];
         b.grs = new int[count];
@@ -267,7 +270,7 @@ public final class Wide {
                 scratch[i] = Image.createImage(bufW, bufH);
             }
         }
-        int cols = GameState.getByte("O", 21), rows = GameState.getByte("P", 14);
+        int cols = b.cols, rows = b.rows;
         int mapW = GameState.getShort("c", 0), mapH = GameState.getShort("d", 0);
         int stepC = cols - 2 * MARGIN, stepR = rows;
         int maxCol = Math.max(0, mapW - cols), maxRow = Math.max(0, mapH - 1 - rows);
@@ -288,6 +291,8 @@ public final class Wide {
                 layers[n1] = scratch[1].getGraphics();
                 int k = clamp(gr, 0, maxRow);
                 int i = clamp(gc - MARGIN, 0, maxCol);
+                GameState.setByte("O", cols);              // P nhỏ đi khi thanh dưới cao lên (thông báo, chọn quân): giữ đúng
+                GameState.setByte("P", rows);              // cỡ cửa sổ đã lập kế hoạch, không thì các lượt hở nhau thành hàng đen
                 GameState.setByte("I", i);
                 GameState.setByte("K", k);
                 GameState.setByte("N", n1);

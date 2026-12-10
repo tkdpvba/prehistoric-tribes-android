@@ -883,7 +883,7 @@ public class Tests {
             if (e[m(1919) + id] > 0) { e[id] = (short) (e[mine] + 2 + moved); e[m(101) + id] = (short) (e[m(101) + mine] + 1); moved++; }
         }
         for (int i = 0; i < 40; i++) {
-            snap(String.format("seq%02d_aZ%d", i, GameState.getInt("aZ", -1)));
+            System.out.println("  dat  t" + i + " aZ=" + GameState.getInt("aZ", -1) + " P=" + GameState.getByte("P", -1) + " O=" + GameState.getByte("O", -1));
             sleep(250);
         }
     }
@@ -1002,6 +1002,31 @@ public class Tests {
         check("co ghep (zoom " + vn.bolac.host.Camera.zoom() + ")", vn.bolac.host.Camera.zoom() < 0.8f);
         check("da dung lai hang den (" + vn.bolac.host.Wide.statRepairs + " lan)", vn.bolac.host.Wide.statRepairs > 0);
         check("anh ghep hien ra khong con hang den (" + vn.bolac.host.Wide.statGapRows + ")", vn.bolac.host.Wide.statGapRows == 0);
+    }
+
+    /** Chọn một người (thanh dưới cao lên, P nhỏ đi) rồi thu nhỏ + kéo: ảnh ghép không được hở hàng. */
+    static void selectedGap() {
+        newCustom(5);
+        sleep(1500);
+        int np = vn.bolac.host.EntityLayout.NP;
+        for (int i = 0; i < 30 && vn.bolac.host.Camera.zoom() > 0.74f; i++) { Touch.zoom(0.96f, 213, 120); sleep(100); }
+        int az38 = 0;
+        for (int i = 0; i < 160; i++) {
+            if (i % 20 == 0) {                                  // địch lọt vào tầm nhìn: hiện thông báo, thanh dưới cao lên
+                short[] e = GameState.getWords("e");
+                int moved = 0;
+                for (int id = np + 1; id <= 2 * np && moved < 3; id++) {
+                    if (e[m(1919) + id] > 0) { e[id] = (short) (e[3] + 2 + moved); e[m(101) + id] = (short) (e[m(101) + 3] + 1); moved++; }
+                }
+            }
+            for (int k = 0; k < 4; k++) { Touch.pan(0, (i / 40) % 2 == 0 ? 9f : -9f); sleep(10); }
+            sleep(250);
+            if (GameState.getInt("aZ", 22) != 22) az38++;
+        }
+        sleep(1500);
+        System.out.println("  dat  so lan thay thanh dưới cao: " + az38 + "; hang o den trong anh ghep: " + vn.bolac.host.Wide.statGapRows + ", dung lai " + vn.bolac.host.Wide.statRepairs);
+        check("co luc thanh duoi cao len (" + az38 + ")", az38 > 5);
+        check("khong hang den trong anh ghep khi co thong bao", vn.bolac.host.Wide.statGapRows == 0);
     }
 
     /** Dò trạng thái thanh HUD khi game hiện thông báo (dân chết, phát hiện địch). */
