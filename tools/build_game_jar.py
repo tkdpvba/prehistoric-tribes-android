@@ -38,7 +38,7 @@ def widen(files):
         cp = os.path.join(tools, "lib", "asm-jb.jar")
         subprocess.run(["javac", "-nowarn", "-cp", cp, "-d", build,
                         os.path.join(tools, "widen", "Widen.java")], check=True)
-        subprocess.run(["java", "-Drestride.arrays=1"] + (["-Drestride.list=" + os.environ["RESTRIDE_LIST"]] if os.environ.get("RESTRIDE_LIST") else []) + (["-Drestride.trace=1"] if os.environ.get("RESTRIDE_TRACE") else []) + ["-cp", cp + os.pathsep + build, "Widen", src, dst], check=True)
+        subprocess.run(["java", "-Drestride.arrays=1", "-Drestride.win=" + os.environ.get("RESTRIDE_WIN", "6")] + (["-Drestride.list=" + os.environ["RESTRIDE_LIST"]] if os.environ.get("RESTRIDE_LIST") else []) + (["-Drestride.trace=1"] if os.environ.get("RESTRIDE_TRACE") else []) + ["-cp", cp + os.pathsep + build, "Widen", src, dst], check=True)
         for name in list(files):
             with open(os.path.join(dst, name), "rb") as fh:
                 files[name] = bytearray(fh.read())
@@ -59,7 +59,7 @@ def restride(files):
         layout = os.path.join(ROOT, "app", "src", "main", "java", "vn", "bolac", "host", "EntityLayout.java")
         subprocess.run(["javac", "-nowarn", "-cp", cp, "-d", build, layout,
                         os.path.join(tools, "widen", "Restride.java")], check=True)
-        subprocess.run(["java", "-Drestride.arrays=1"] + (["-Drestride.list=" + os.environ["RESTRIDE_LIST"]] if os.environ.get("RESTRIDE_LIST") else []) + (["-Drestride.trace=1"] if os.environ.get("RESTRIDE_TRACE") else []) + ["-cp", cp + os.pathsep + build, "Restride", src, dst,
+        subprocess.run(["java", "-Drestride.arrays=1", "-Drestride.win=" + os.environ.get("RESTRIDE_WIN", "6")] + (["-Drestride.list=" + os.environ["RESTRIDE_LIST"]] if os.environ.get("RESTRIDE_LIST") else []) + (["-Drestride.trace=1"] if os.environ.get("RESTRIDE_TRACE") else []) + ["-cp", cp + os.pathsep + build, "Restride", src, dst,
                         os.path.join(tools, "widen", "idrules.txt")], check=True)
         for name in list(files):
             with open(os.path.join(dst, name), "rb") as fh:

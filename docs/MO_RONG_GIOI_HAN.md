@@ -102,3 +102,9 @@ công trình âm, vật thể ≤ -61). Mã tối đa 127 nên người + thú c
 - Công trình 45 chưa làm: mã ô công trình âm (-1..-30 ta, -31..-60 địch) đụng dải vật thể (<= -61), cần dời dải vật thể
   và ~240 hằng số 29/30/31/60/61/62 trong lớp b/f/H (liệt kê bằng `RESTRIDE_LIST=b`), phần lớn là hệ số thời gian
   hoặc mặt nạ bit nên phải phân loại thủ công từng chỗ.
+
+### Công trình 45: nền móng đã làm (NB vẫn 30, chạy y hệt bản gốc)
+
+- Đã gắn NB cho 23 chỗ hệ số theo phe (`u*30`) và ~27 vòng lặp theo ô công trình; trace 1500 tick khớp golden.
+- Còn lại: mọi mã ô <= -61 (khoảng 106 hằng số -61..-128 trong b/f/H, liệt kê bằng `RESTRIDE_LIST=b`) phải dời thêm 2*(NB-30), cùng các hằng 31/60/61/62 chỉ phe địch, và mã trong host (Arms, Minimap, BigMap).
+- Nới lên 31..45 đều cần dời dải này, nên làm một lần cho trọn.

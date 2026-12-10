@@ -78,12 +78,14 @@ public final class Restride implements Opcodes {
 
     static InsnList exprInsns(String expr) {
         InsnList l = new InsnList();
-        java.util.regex.Matcher mt = java.util.regex.Pattern.compile("(\\d*)(NPM|NBM|NP|NB)([+-]\\d+)?").matcher(expr);
+        java.util.regex.Matcher mt = java.util.regex.Pattern.compile("(-?)(\\d*)(NPM|NBM|NP|NB)([+-]\\d+)?").matcher(expr);
         if (!mt.matches()) throw new IllegalArgumentException("bieu thuc " + expr);
-        int mul = mt.group(1).isEmpty() ? 1 : Integer.parseInt(mt.group(1));
-        l.add(new FieldInsnNode(GETSTATIC, "vn/bolac/host/EntityLayout", mt.group(2), "I"));
+        boolean neg = !mt.group(1).isEmpty();
+        int mul = mt.group(2).isEmpty() ? 1 : Integer.parseInt(mt.group(2));
+        l.add(new FieldInsnNode(GETSTATIC, "vn/bolac/host/EntityLayout", mt.group(3), "I"));
         if (mul != 1) { l.add(new LdcInsnNode(mul)); l.add(new InsnNode(IMUL)); }
-        if (mt.group(3) != null) { l.add(new LdcInsnNode(Integer.parseInt(mt.group(3)))); l.add(new InsnNode(IADD)); }
+        if (mt.group(4) != null) { l.add(new LdcInsnNode(Integer.parseInt(mt.group(4)))); l.add(new InsnNode(IADD)); }
+        if (neg) l.add(new InsnNode(INEG));
         return l;
     }
 
@@ -177,13 +179,14 @@ public final class Restride implements Opcodes {
 
     /** In mọi hằng nghi là mã người / giới hạn (để phân loại thủ công): lớp.hàm@vị_trí giá_trị || ngữ cảnh. */
     static void listSites(ClassNode cn, MethodNode m) {
+        final int W = Integer.getInteger("restride.win", 6);
         AbstractInsnNode[] ins = m.instructions.toArray();
         for (int i = 0; i < ins.length; i++) {
             Integer c = constant(ins[i]);
             boolean bl = "b".equals(System.getProperty("restride.list"));
-            if (c == null || !(bl ? (c == 29 || c == 30 || c == 31 || c == 60 || c == 61 || c == 62 || c == -29 || c == -30 || c == -31 || c == -32 || c == -60 || c == -61 || c == -62) : (c == 49 || c == 50 || c == 51 || c == 52 || c == 99 || c == 100 || c == 101 || c == 102 || c == 122))) continue;
+            if (c == null || !(bl ? ((c <= -61 && c >= -130) || c == 29 || c == 30 || c == 31 || c == 60 || c == 61 || c == 62 || c == -29 || c == -30 || c == -31 || c == -32 || c == -60 || c == -61 || c == -62) : (c == 49 || c == 50 || c == 51 || c == 52 || c == 99 || c == 100 || c == 101 || c == 102 || c == 122))) continue;
             StringBuilder sb = new StringBuilder();
-            for (int j = Math.max(0, i - 6); j <= Math.min(ins.length - 1, i + 3); j++) { if (j == i) sb.append("[#").append(c).append("] "); else sb.append(txt(ins[j])).append(" ; "); }
+            for (int j = Math.max(0, i - W); j <= Math.min(ins.length - 1, i + W / 2); j++) { if (j == i) sb.append("[#").append(c).append("] "); else sb.append(txt(ins[j])).append(" ; "); }
             System.out.println("SITE " + cn.name + "." + m.name + m.desc + "@" + i + " " + c + " || " + sb);
         }
     }
