@@ -1246,7 +1246,7 @@ public class Tests {
         for (int i = 1; i < n; i++) gaps[i - 1] = (stamps.get(i) - stamps.get(i - 1)) / 1000000;
         java.util.Arrays.sort(gaps);
         System.out.println("  dat  present " + n + " trong 4s; khoang cach ms: p50=" + gaps[gaps.length / 2] + " p90=" + gaps[gaps.length * 9 / 10] + " p99=" + gaps[gaps.length * 99 / 100] + " max=" + gaps[gaps.length - 1]);
-        System.out.println("  dat  render " + vn.bolac.host.Wide.statRenders + "x " + vn.bolac.host.Wide.statRenderNs / 1000000 + "ms, blit " + vn.bolac.host.Wide.statBlits + "x " + vn.bolac.host.Wide.statBlitNs / 1000000 + "ms, skipped " + vn.bolac.host.Wide.statSkipped + ", uncovered " + vn.bolac.host.Wide.statUncovered);
+        System.out.println("  dat  render " + vn.bolac.host.Wide.statRenders + "x " + vn.bolac.host.Wide.statRenderNs / 1000000 + "ms, blit " + vn.bolac.host.Wide.statBlits + "x " + vn.bolac.host.Wide.statBlitNs / 1000000 + "ms, swaps " + vn.bolac.host.Wide.statSwaps + ", skipped " + vn.bolac.host.Wide.statSkipped + ", uncovered " + vn.bolac.host.Wide.statUncovered);
     }
 
     /** In dữ liệu địa hình quanh hàng 47 của map mới. */

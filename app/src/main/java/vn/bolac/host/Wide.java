@@ -30,7 +30,10 @@ public final class Wide {
     private static final int REUSE_MS = 450;
     /** Đang kéo / trượt: mỗi lượt dựng lại tốn hàng chục ms làm khung hình bị khựng, nên dùng lại ảnh lâu hơn
      *  (miễn còn phủ khung nhìn); thả tay xong thì dựng lại ngay. */
-    private static final int REUSE_MOVING_MS = 2500;
+    private static final int REUSE_MOVING_MS = 0;
+    /** Đang kéo: hai lượt dựng cách nhau ít nhất chừng này (ms), giữa hai lượt vẫn vẽ khung hình mượt. */
+    private static final int PASS_GAP_MS = 16;
+    private static long lastPassAt;
     /** Số ô dựng dư mỗi phía khi đang kéo, để kéo tiếp vài khung hình không phải dựng lại. */
     private static final int OVERSCAN_COLS = 6, OVERSCAN_ROWS = 4;
     /** Mức thu nhỏ giả định khi dựng sẵn từ lúc còn ở 100% trở lên. */
@@ -69,7 +72,7 @@ public final class Wide {
     /** Số lượt của lần dựng vừa xong (cho kiểm thử). */
     public static volatile int lastPasses;
     public static volatile long statRenderNs, statBlitNs;
-    public static volatile int statRenders, statBlits, statUncovered, statSkipped;
+    public static volatile int statRenders, statBlits, statUncovered, statSkipped, statSwaps;
 
     private Wide() {}
 
@@ -140,6 +143,12 @@ public final class Wide {
             }
             if (build == null) return;
             Mosaic cur = shown;
+            if (wide && cur != null && covers(cur, 0, 0)) {
+                // ảnh đang hiển thị còn dùng được: dựng từng lượt cách nhau, để nhân vật vẫn cử động mà khung hình không bị chặn lâu
+                long now = System.currentTimeMillis();
+                if (now - lastPassAt < PASS_GAP_MS) return;
+                lastPassAt = now;
+            }
             if (cur == null || !covers(cur, 0, wide ? 0 : PREWARM_ZOOM)) {
                 if (wide) {
                     // ảnh đang hiển thị không phủ hết khung nhìn (kéo quá nhanh): dựng nốt ngay, đừng để lộ vùng đen
@@ -356,6 +365,7 @@ public final class Wide {
         if (System.getProperty("tribes.gapcheck") != null) gapCheck(t, b);
         previous = shown;
         shown = t;
+        statSwaps++;
         lastPasses = b.passesDone;
         build = null;
     }
