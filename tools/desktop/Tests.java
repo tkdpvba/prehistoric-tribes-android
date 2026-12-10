@@ -911,6 +911,67 @@ public class Tests {
         }
     }
 
+    /** Thu phóng từng bước, chụp mỗi bước để tìm hàng đen cắt ngang bản đồ. */
+    static void zoomGap() {
+        newCustom(5);
+        sleep(2500);
+        for (int i = 0; i < 60; i++) {
+            Touch.zoom(0.985f, 213, 120);
+            sleep(160);
+            snap(String.format("zg%02d_%.3f", i, vn.bolac.host.Camera.zoom()));
+        }
+    }
+
+    /** Kéo bản đồ ở nhiều mức thu phóng, tìm hàng đen cắt ngang (có sương mù, không xóa sương). */
+    static void panBand() throws Exception {
+        newCustom(5);
+        sleep(1000);
+        java.lang.reflect.Method tf = vn.bolac.host.Fog.class.getDeclaredMethod("toggleFull");
+        tf.setAccessible(true);
+        tf.invoke(null);
+        File tmp = File.createTempFile("panband", ".png");
+        int found = 0, shots = 0;
+        float[] targets = {0.9f, 0.8f, 0.75f, 0.7f};
+        for (float tz : targets) {
+            for (int i = 0; i < 20 && vn.bolac.host.Camera.zoom() > tz + 0.01f; i++) { Touch.zoom(0.96f, 213, 120); sleep(80); }
+            sleep(500);
+            long t0 = System.currentTimeMillis();
+            int step = 0;
+            long next = t0 + 100;
+            while (System.currentTimeMillis() - t0 < 6000) {
+                float d = (step / 50) % 2 == 0 ? 7f : -7f;
+                Touch.pan(d, d * 0.6f);
+                step++;
+                sleep(8);
+                if (System.currentTimeMillis() >= next) {
+                    next += 120;
+                    screen.shot(tmp);
+                    java.awt.image.BufferedImage img = javax.imageio.ImageIO.read(tmp);
+                    int hh = img.getHeight(), ww = img.getWidth();
+                    boolean[] dark = new boolean[hh];
+                    for (int y = 75; y < hh - 60; y++) {
+                        int n = 0, t = 0;
+                        for (int x = 130; x < ww - 130; x += 3) { t++; if ((img.getRGB(x, y) & 0xFFFFFF) < 0x0A0A0A) n++; }
+                        dark[y] = n > t * 0.85;
+                    }
+                    for (int y = 80; y < hh - 65; y++) {
+                        if (!dark[y] || dark[y - 1]) continue;
+                        int e = y;
+                        while (e < hh - 62 && dark[e]) e++;
+                        if (e - y >= 3 && e - y <= 70 && e < hh - 62) {
+                            found++;
+                            if (found <= 4) { File out = new File("/tmp/q/band" + found + ".png"); javax.imageio.ImageIO.write(img, "png", out); }
+                            System.out.println("  hang den y=" + y + ".." + e + " zoom " + vn.bolac.host.Camera.zoom());
+                        }
+                    }
+                    shots++;
+                }
+            }
+        }
+        tmp.delete();
+        System.out.println("  dat  anh chup " + shots + ", hang den " + found);
+    }
+
     /** Dò trạng thái thanh HUD khi game hiện thông báo (dân chết, phát hiện địch). */
     static void msgProbe() {
         newCustom(5);
@@ -1768,6 +1829,18 @@ public class Tests {
         return n;
     }
 
+    /** Số ô đã khám phá của từng hàng, cách nhau dấu phẩy. */
+    static String fogRows() {
+        int[][][] fog = (int[][][]) field("a", int[][][].class);
+        StringBuilder sb = new StringBuilder();
+        for (int y = 0; y < fog[0][0].length; y++) {
+            int n = 0;
+            for (int x = 0; x < 32 * fog[0].length; x++) if (((fog[0][x >> 5][y] >> (x & 31)) & 1) != 0) n++;
+            sb.append(n).append(',');
+        }
+        return sb.toString();
+    }
+
     static Object field(String name, Class<?> type) {
         try {
             for (java.lang.reflect.Field f : Runtime2d.current().getClass().getDeclaredFields()) {
@@ -1983,6 +2056,7 @@ public class Tests {
         Runtime2d.pause();
         sleep(800);
         try {
+            Files.write(new File(save, "fogrows").toPath(), fogRows().getBytes("utf-8"));
             Files.write(new File(save, "big").toPath(), (sum + "#" + fog + "#" + e[who] + "," + e[m(101) + who]).getBytes("utf-8"));
         } catch (java.io.IOException ex) {
             throw new RuntimeException(ex);
@@ -2015,6 +2089,13 @@ public class Tests {
                 (e[3] + "," + e[m(101) + 3]).equals(want[2]));
         check("suong mu ngoai 96 o duoc giu (" + fogBeyond96() + " >= " + want[1] + ")",
                 fogBeyond96() >= Integer.parseInt(want[1]));
+        String[] was = new String(Files.readAllBytes(new File(save, "fogrows").toPath()), "utf-8").split(",");
+        String[] now = fogRows().split(",");
+        int lost = 0;
+        for (int y = 0; y < was.length; y++) {
+            if (Integer.parseInt(now[y]) < Integer.parseInt(was[y])) { lost++; System.out.println("  hang " + y + " mat suong: " + was[y] + " -> " + now[y]); }
+        }
+        check("khong hang nao bi mat o da kham pha sau khi tai (" + lost + " hang)", lost == 0);
         check("game chay tiep", advancing());
         snap("big-load");
     }

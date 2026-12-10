@@ -320,6 +320,7 @@ public final class Wide {
             drawSelectionFrame(t, GameState.getByte("I", 0) + GameState.getByte("y", 0), GameState.getByte("K", 0) + GameState.getByte("A", 0));
         }
         t.builtAt = System.currentTimeMillis();
+        if (System.getProperty("tribes.gapcheck") != null) gapCheck(t, b);
         previous = shown;
         shown = t;
         lastPasses = b.passesDone;
@@ -341,6 +342,30 @@ public final class Wide {
         fillRect(m, left - t / 2, bottom - t / 2, right + t / 2, bottom + t - t / 2, color);
         fillRect(m, left - t / 2, top - t / 2, left + t - t / 2, bottom + t / 2, color);
         fillRect(m, right - t / 2, top - t / 2, right + t - t / 2, bottom + t / 2, color);
+    }
+
+    public static volatile int statGapRows;
+
+    /** Kiểm thử: tìm hàng ô đen hoàn toàn nằm giữa hai hàng ô có ảnh (lượt dựng bị sót / vẽ hỏng). */
+    private static void gapCheck(Mosaic m, Build b) {
+        int rowsN = m.h / TH;
+        double[] black = new double[rowsN];
+        for (int r = 0; r < rowsN; r++) {
+            int n = 0, tot = 0;
+            for (int line = 0; line < TH; line += 4) {
+                int base = (r * TH + line) * m.w;
+                for (int x = 0; x < m.w; x += 4) { tot++; if ((m.px[base + x] & 0xFFFFFF) == 0) n++; }
+            }
+            black[r] = n / (double) Math.max(1, tot);
+        }
+        for (int r = 1; r < rowsN - 1; r++) {
+            if (black[r] > 0.97 && black[r - 1] < 0.6 && black[r + 1] < 0.6) {
+                statGapRows++;
+                StringBuilder sb = new StringBuilder("  hang o den r0+" + r + " (hang " + (m.r0 + r) + ") mosaic r0=" + m.r0 + " nr=" + m.nr + " c0=" + m.c0 + " nc=" + m.nc + " passes:");
+                for (int i = 0; i < b.gcs.length; i++) sb.append(" (").append(b.gcs[i]).append(',').append(b.grs[i]).append(')');
+                System.out.println(sb);
+            }
+        }
     }
 
     private static void fillRect(Mosaic m, int x0, int y0, int x1, int y1, int color) {
