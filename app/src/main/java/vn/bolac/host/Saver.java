@@ -28,7 +28,6 @@ public final class Saver {
         boolean failed = false;
         if ((playing || asked && inPauseMenu()) && canSave()) {
             if (!save()) failed = true;
-            else if (!asked) Hud.toast("Đã tự động lưu");
         }
         if (failed) Hud.toast("Chưa lưu được ván chơi");
         played = failed ? INTERVAL - RETRY : 0;          // hỏng thì sớm thử lại
@@ -65,5 +64,6 @@ public final class Saver {
         while (requested && System.currentTimeMillis() < end) {
             try { Thread.sleep(10); } catch (InterruptedException e) { return; }
         }
+        javax.microedition.rms.RecordStore.flush(1500);     // app sắp bị đưa xuống nền: chờ ghi nền xong
     }
 }

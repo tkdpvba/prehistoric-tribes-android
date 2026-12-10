@@ -269,7 +269,8 @@ public final class GameState {
         if (g == null) return false;
         Method m = method(g.getClass(), "e", boolean.class, int.class);
         try {
-            return m != null && (Boolean) m.invoke(g, slot);
+            boolean ok = m != null && (Boolean) m.invoke(g, slot);
+            return !javax.microedition.rms.RecordStore.takeFailure() && ok;
         } catch (Exception e) {
             e.printStackTrace();
             return false;

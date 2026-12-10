@@ -815,6 +815,94 @@ public class Tests {
         }
     }
 
+    /** Thu nhỏ chia luồng phải cho đúng từng điểm ảnh như chạy một luồng. */
+    static void blitThreads() {
+        newCustom(5);
+        sleep(2500);
+        for (int round = 0; round < 5; round++) {
+            for (int i = 0; i < 8; i++) { Touch.zoom(0.97f, 213, 120); sleep(60); Touch.pan(4f, 2f); sleep(40); }
+            sleep(500);
+        }
+        check("anh thu nho chia luong giong het mot luong (" + vn.bolac.host.Wide.statBlitMismatch + " khung khac, " + vn.bolac.host.Wide.statBlits + " khung)",
+                vn.bolac.host.Wide.statBlitMismatch == 0 && vn.bolac.host.Wide.statBlits > 20);
+    }
+
+    /** Ảnh chụp ở nhiều mức thu phóng trên map mới (xem lỗi hình khi thu nhỏ). */
+    static void zoomShots() {
+        newCustom(5);
+        sleep(2500);
+        for (int round = 0; round < 6; round++) {
+            for (int i = 0; i < 12; i++) { Touch.zoom(0.97f, 213, 120); sleep(40); }
+            sleep(700);
+            snap("zoom" + round + "_" + String.format("%.2f", vn.bolac.host.Camera.zoom()));
+        }
+    }
+
+    /** Chọn một công trình rồi thu phóng: tìm lỗi hình (thanh tài nguyên bị lẫn). */
+    static void zoomSelect() {
+        newCustom(5);
+        sleep(2500);
+        short[] e = GameState.getWords("e");
+        for (int round = 0; round < 4; round++) {
+            for (int i = 0; i < (round == 0 ? 0 : 10); i++) { Touch.zoom(0.97f, 213, 120); sleep(40); }
+            sleep(600);
+            for (int id = 1; id <= 3; id++) {
+                if (e[m(8505) + id] <= 0) continue;
+                tapTile(e[m(8383) + id], e[m(8444) + id]);
+                sleep(700);
+                snap("sel" + round + "_b" + id + "_z" + String.format("%.2f", vn.bolac.host.Camera.zoom()));
+            }
+        }
+    }
+
+    /** Thu phóng, kéo, chọn công trình liên tục và so biểu tượng thanh tài nguyên với khung chuẩn: bắt lỗi hình lẫn. */
+    static void hudGlitch() throws Exception {
+        newCustom(5);
+        sleep(2500);
+        int[] size = new int[2];
+        int[] ref = screen.frame(size);
+        int w = size[0], h = size[1];
+        int sc = Math.max(1, w / 426);
+        int[][] boxes = {{2, 12}, {142, 13}, {195, 15}, {248, 15}, {301, 13}};
+        long[] refSum = new long[boxes.length];
+        for (int i = 0; i < boxes.length; i++) refSum[i] = region(ref, w, boxes[i][0] * sc, 2 * sc, boxes[i][1] * sc, 13 * sc);
+        short[] e = GameState.getWords("e");
+        int bad = 0, frames = 0, saved = 0;
+        long t0 = System.currentTimeMillis();
+        int step = 0;
+        while (System.currentTimeMillis() - t0 < Integer.getInteger("tribes.glitchMs", 40000)) {
+            step++;
+            float z = (step / 40) % 2 == 0 ? 0.98f : 1.02f;
+            Touch.zoom(z, 213, 120);
+            if (step % 7 == 0) Touch.pan(((step / 30) % 2 == 0) ? 5f : -5f, 3f);
+            if (step % 150 == 0) {
+                int id = 1 + (step / 150) % 3;
+                if (e[m(8505) + id] > 0) tapTile(e[m(8383) + id], e[m(8444) + id]);
+            }
+            sleep(6);
+            int[] fr = screen.frame(size);
+            if (fr == null || size[0] != w) continue;
+            frames++;
+            int diff = 0;
+            for (int i = 1; i < boxes.length; i++) {
+                long s2 = region(fr, w, boxes[i][0] * sc, 2 * sc, boxes[i][1] * sc, 13 * sc);
+                if (Math.abs(s2 - refSum[i]) > 3000) diff++;
+            }
+            if (diff >= 2) {
+                bad++;
+                if (saved < 4) { snap("glitch" + saved++ + "_z" + String.format("%.2f", vn.bolac.host.Camera.zoom())); }
+            }
+        }
+        System.out.println("  dat  khung " + frames + ", khung loi bieu tuong " + bad);
+        check("khong co khung loi bieu tuong thanh tai nguyen (" + bad + ")", bad == 0);
+    }
+
+    static long region(int[] px, int stride, int x, int y, int w, int h) {
+        long sum = 0;
+        for (int yy = y; yy < y + h; yy++) for (int xx = x; xx < x + w; xx++) sum += (px[yy * stride + xx] & 255) + (px[yy * stride + xx] >> 8 & 255) * 3 + (px[yy * stride + xx] >> 16 & 255) * 7;
+        return sum;
+    }
+
     /** Chạm vào ô bản đồ (cột, hàng tuyệt đối). */
     static void tapTile(int col, int row) {
         int top = GameState.getInt("ba", 22) - GameState.getByte("ax", 0);

@@ -8,6 +8,10 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import vn.bolac.host.Runtime2d;
 
 /** Kho lưu game: mỗi kho là một file; ghi ra file tạm rồi đổi tên để không hỏng khi bị tắt ngang. */
@@ -15,6 +19,34 @@ public final class RecordStore {
     /** Kho đã được yêu cầu xóa nhưng file cũ còn giữ tới khi có bản ghi mới thay thế. */
     private static final HashSet<String> DELETED = new HashSet<String>();
 
+    /** Một luồng nền lo việc đồng bộ xuống đĩa và đổi tên file, để lúc lưu game không bị đứng hình. */
+    private static final ExecutorService IO = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "rms-io");
+        t.setDaemon(true);
+        return t;
+    });
+    private static volatile Future<?> pending;
+    private static volatile boolean failed;
+
+    /** Lần ghi gần nhất có hỏng không (đọc xong là xóa cờ): game gọi sau mỗi lần lưu. */
+    public static boolean takeFailure() {
+        boolean f = failed;
+        failed = false;
+        return f;
+    }
+
+    /** Chờ các lần ghi nền xong (trước khi mở / xóa kho, hoặc khi app sắp xuống nền). */
+    public static void flush(long millis) {
+        Future<?> p = pending;
+        if (p == null) return;
+        try {
+            p.get(millis, TimeUnit.MILLISECONDS);
+        } catch (Exception e) {
+            // quá hạn hoặc hỏng: cờ failed đã đặt ở luồng nền
+        }
+    }
+
+    private boolean dirty;
     private final File file;
     private String name = "";
     private final ArrayList<byte[]> records = new ArrayList<byte[]>();
@@ -35,6 +67,7 @@ public final class RecordStore {
 
     public static synchronized RecordStore openRecordStore(String name, boolean createIfNecessary)
             throws RecordStoreException {
+        flush(5000);
         File f = fileFor(name);
         RecordStore rs = new RecordStore(f);
         rs.name = name;
@@ -72,6 +105,7 @@ public final class RecordStore {
     }
 
     public static synchronized void deleteRecordStore(String name) throws RecordStoreException {
+        flush(5000);
         File f = fileFor(name);
         if (!f.exists() || DELETED.contains(f.getPath())) {
             throw new RecordStoreNotFoundException(name);
@@ -81,18 +115,12 @@ public final class RecordStore {
         DELETED.add(f.getPath());
     }
 
+    /** Chỉ giữ trong bộ nhớ; ghi xuống file một lần khi đóng kho (trước kia mỗi bản ghi ghi lại cả file và đồng bộ đĩa). */
     public synchronized int addRecord(byte[] data, int offset, int numBytes) throws RecordStoreException {
         byte[] b = new byte[numBytes];
         if (numBytes > 0) System.arraycopy(data, offset, b, 0, numBytes);
         records.add(b);
-        try {
-            save();
-        } catch (RecordStoreException e) {
-            records.remove(records.size() - 1);
-            abandon();
-            throw e;
-        }
-        vn.bolac.host.BigMap.saved(name);               // tệp phụ của bản đồ rộng
+        dirty = true;
         return records.size();
     }
 
@@ -103,8 +131,20 @@ public final class RecordStore {
 
     public int getNumRecords() { return records.size(); }
 
-    public void closeRecordStore() {
-        abandon();
+    public synchronized void closeRecordStore() {
+        if (!dirty) {
+            abandon();
+            return;
+        }
+        dirty = false;
+        try {
+            save();
+        } catch (RecordStoreException e) {
+            failed = true;
+            abandon();
+            return;
+        }
+        vn.bolac.host.BigMap.saved(name);               // tệp phụ của bản đồ rộng
     }
 
     /** Bỏ lần ghi đè đang dở: bản cũ trên đĩa vẫn là bản đang dùng. */
@@ -120,7 +160,7 @@ public final class RecordStore {
         File tmp = new File(file.getPath() + ".tmp");
         try {
             FileOutputStream stream = new FileOutputStream(tmp);
-            DataOutputStream out = new DataOutputStream(stream);
+            DataOutputStream out = new DataOutputStream(new java.io.BufferedOutputStream(stream, 1 << 16));
             try {
                 out.writeInt(records.size());
                 for (byte[] b : records) {
@@ -128,17 +168,26 @@ public final class RecordStore {
                     out.write(b);
                 }
                 out.flush();
-                stream.getFD().sync();          // dữ liệu xuống đĩa rồi mới thay file cũ
             } finally {
                 out.close();
             }
         } catch (IOException e) {
             throw new RecordStoreException(e.toString());
         }
-        if (!tmp.renameTo(file)) throw new RecordStoreException("khong ghi duoc file luu");
         replacing = false;
         synchronized (RecordStore.class) {
             DELETED.remove(file.getPath());
         }
+        final File target = file;
+        pending = IO.submit(() -> {
+            try {
+                try (java.io.RandomAccessFile raf = new java.io.RandomAccessFile(tmp, "rw")) {
+                    raf.getFD().sync();                 // dữ liệu xuống đĩa rồi mới thay file cũ
+                }
+                if (!tmp.renameTo(target)) failed = true;
+            } catch (IOException e) {
+                failed = true;
+            }
+        });
     }
 }

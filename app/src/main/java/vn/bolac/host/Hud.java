@@ -521,11 +521,10 @@ public final class Hud {
     private static void topBar(Image screen, Graphics g, boolean covered) {
         short[][] store = GameState.getShortTable("a");
         if (store == null || store.length == 0) return;
+        // biểu tượng lấy từ ảnh dựng sẵn: không chép từ khung hình nữa, vì có lúc game vẽ thanh tài nguyên ở chỗ khác
+        // (chọn công trình, thu nhỏ bản đồ) và chép ra ô bản đồ
         Image[] icons = new Image[ICONS.length];
-        for (int i = 0; i < ICONS.length; i++) {
-            icons[i] = Image.createImage(ICONS[i][1], ICON_H);
-            icons[i].getGraphics().drawRegion(screen, ICONS[i][0], 2, ICONS[i][1], ICON_H, 0, 0, 0, 20);
-        }
+        for (int i = 0; i < ICONS.length; i++) icons[i] = art("hud_ic" + i);
         // bảng giá công trình của game đè lên góc trái thanh: giữ nguyên, chỉ vẽ phần còn lại
         // (bảng xây dựng của ta che bảng giá của game nên không cần chừa chỗ)
         boolean prices = !covered && pricesShown(screen);

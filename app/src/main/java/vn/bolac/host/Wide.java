@@ -432,7 +432,44 @@ public final class Wide {
             colFrom[x] = x0;
             colSpan[x] = x1 - x0 + 1;
         }
-        for (int y = skip; y < height; y++) {
+        final int fSkip = skip;
+        final float fOriginY = originY, fInv = inv;
+        final int fPixW = pixW, fPixH = pixH, fSy = sy, fWidth = width, fToY = toY, fToX = toX, fDw = dw;
+        int span = height - skip;
+        if (WORKERS == 0 || span < 96) {
+            rows(in, out, pixW, pixH, sy, width, toX, toY, dw, originY, inv, skip, height);
+        } else {
+            int parts = WORKERS + 1;
+            java.util.concurrent.Future<?>[] fut = new java.util.concurrent.Future<?>[WORKERS];
+            for (int p = 1; p < parts; p++) {
+                final int from = skip + span * p / parts, to = skip + span * (p + 1) / parts;
+                fut[p - 1] = POOL.submit(() -> rows(in, out, fPixW, fPixH, fSy, fWidth, fToX, fToY, fDw, fOriginY, fInv, from, to));
+            }
+            rows(in, out, pixW, pixH, sy, width, toX, toY, dw, originY, inv, skip, skip + span / parts);
+            for (java.util.concurrent.Future<?> f : fut) {
+                try { f.get(); } catch (Exception e) { throw new IllegalStateException(e); }
+            }
+            if (System.getProperty("tribes.blitcheck") != null) {          // kiểm thử: chia luồng phải ra đúng như chạy một luồng
+                int[] ref = out.clone();
+                rows(in, ref, pixW, pixH, sy, width, toX, toY, dw, originY, inv, skip, height);
+                if (!java.util.Arrays.equals(ref, out)) statBlitMismatch++;
+            }
+        }
+        return true;
+    }
+
+    private static final int WORKERS = Integer.getInteger("tribes.blitworkers", Math.max(0, Math.min(4, Runtime.getRuntime().availableProcessors()) - 1));
+    public static volatile int statBlitMismatch;
+    private static final java.util.concurrent.ExecutorService POOL = java.util.concurrent.Executors.newFixedThreadPool(Math.max(1, WORKERS), r -> {
+        Thread t = new Thread(r, "wide-blit");
+        t.setDaemon(true);
+        return t;
+    });
+
+    /** Thu nhỏ các hàng đích [yFrom, yTo): mỗi hàng độc lập nên chia cho nhiều luồng. */
+    private static void rows(int[] in, int[] out, int pixW, int pixH, int sy, int width, int toX, int toY, int dw,
+                             float originY, float inv, int yFrom, int yTo) {
+        for (int y = yFrom; y < yTo; y++) {
             float fy = originY + (sy * S + y) * inv;
             int y0 = (int) fy, y1 = (int) (fy + inv - 0.001f);
             if (y0 < 0) y0 = 0;
@@ -499,7 +536,6 @@ public final class Wide {
                 out[to + x] = 0xFF000000 | (((r * k) >> 16) << 16) | (((g * k) >> 16) << 8) | ((b * k) >> 16);
             }
         }
-        return true;
     }
 
     /** Chụp mọi biến số của game để trả lại sau khi dựng một lượt phụ. */
