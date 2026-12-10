@@ -1041,6 +1041,31 @@ public class Tests {
         }
     }
 
+    static java.util.Map<String, String> snapFields() {
+        java.util.Map<String, String> out = new java.util.TreeMap<>();
+        try {
+            Object g = Runtime2d.current();
+            java.util.List<Object> objs = new java.util.ArrayList<>();
+            objs.add(g);
+            for (java.lang.reflect.Field f : g.getClass().getDeclaredFields()) { f.setAccessible(true); Object v = java.lang.reflect.Modifier.isStatic(f.getModifiers()) ? null : f.get(g); if (v != null && v.getClass().getName().equals("b")) objs.add(v); }
+            int oi = 0;
+            for (Object o : objs) {
+                for (java.lang.reflect.Field f : o.getClass().getDeclaredFields()) {
+                    if (java.lang.reflect.Modifier.isStatic(f.getModifiers())) continue;
+                    f.setAccessible(true);
+                    Object v = f.get(o);
+                    String k = o.getClass().getName() + "." + f.getName() + ":" + f.getType().getSimpleName();
+                    if (v == null) continue;
+                    if (v instanceof short[]) { short[] a = (short[]) v; long h = 0; for (int i = 0; i < Math.min(a.length, 200); i++) h = h * 31 + a[i]; out.put(k, "h" + h + " len" + a.length); }
+                    else if (v instanceof short[][]) { long h = 0; for (short[] r : (short[][]) v) for (int i = 0; i < Math.min(r.length, 60); i++) h = h * 31 + r[i]; out.put(k, "h" + h); }
+                    else if (v.getClass().isArray()) continue;
+                    else if (v instanceof Number || v instanceof Boolean || v instanceof String) out.put(k, String.valueOf(v));
+                }
+            }
+        } catch (Exception ex) { out.put("ERR", ex.toString()); }
+        return out;
+    }
+
     static String msgLines() {
         try { java.lang.reflect.Method lm = Class.forName("vn.bolac.host.Text").getDeclaredMethod("lines"); lm.setAccessible(true); return java.util.Arrays.toString((String[]) lm.invoke(null)); } catch (Exception ex) { return ex.toString(); }
     }
@@ -1049,12 +1074,17 @@ public class Tests {
     static void limitProbe() {
         newCustom(5);
         sleep(1500);
+        if (Integer.getInteger("tribes.pop", 0) > 0) { spawnMany(Integer.getInteger("tribes.pop", 0)); sleep(1500); for (int i = 0; i < 4 && w() != 0; i++) { tapWait(213, 120, 500); } }
         short[][] a = GameState.getShortTable("a");
         for (int i = 1; i <= 4; i++) a[0][i] = 30000;
         short[] e = GameState.getWords("e");
         int scan = 0;
-        for (int n : new int[] {3, 8, 11, 12, 13, 14, 16, 20, 30, 44}) {
-            for (int id = 3; id <= n; id++) if (e[m(8505) + id] <= 0) e[m(8505) + id] = 5;
+        for (int n : (System.getProperty("tribes.real") != null || System.getProperty("tribes.clone") != null ? (System.getProperty("tribes.clone") != null ? new int[] {1,2,3} : new int[] {1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25}) : new int[] {3, 8, 11, 12, 13, 14, 16, 20, 30, 44})) {
+            if (System.getProperty("tribes.clone") != null && n == 2) {
+                int upTo = Integer.getInteger("tribes.cloneTo", 12);
+                for (int id = 4; id <= upTo; id++) for (int j = 0; j < 30; j++) { int b = vn.bolac.host.EntityLayout.building(j); if (b + id < e.length) e[b + id] = e[b + 3]; }
+            }
+            if (System.getProperty("tribes.real") == null && System.getProperty("tribes.clone") == null) for (int id = 3; id <= n; id++) if (e[m(8505) + id] <= 0) { e[m(8505) + id] = 5; e[m(8383) + id] = 5; e[m(8749) + id] = (short) (int) Integer.getInteger("tribes.fakeType", 1); }
             tapWait(15, 104, 400);
             short[] types = GameState.getWords("r");
             for (int i = 0; i < 12; i++) types[i] = (byte) i;
@@ -1074,9 +1104,13 @@ public class Tests {
             }
             int[] place = button("place_ok");
             if (!found || place == null) { System.out.println("  dat  N=" + n + " khong tim duoc cho"); tapWait(button("place_cancel")[0], button("place_cancel")[1], 300); continue; }
+            System.out.println("  dat  dat tai y,A=" + GameState.getByte("y", 0) + "," + GameState.getByte("A", 0) + " I,K=" + GameState.getByte("I", 0) + "," + GameState.getByte("K", 0) + " r=" + GameState.getBoolean("r", false));
+            java.util.Map<String, String> before = snapFields();
             Touch.down(place[0], place[1]);
             Touch.up(place[0], place[1]);
             sleep(600);
+            if (n == 11 && System.getProperty("tribes.diff") != null) { java.util.Map<String, String> after = snapFields(); for (String k : after.keySet()) if (!after.get(k).equals(before.get(k))) System.out.println("  dat  DIFF " + k + " " + before.get(k) + " -> " + after.get(k)); }
+            { StringBuilder ids = new StringBuilder(); for (int id = 1; id <= 90; id++) if (e[m(8505) + id] > 0 || e[m(8383) + id] > 0) ids.append(id).append('/').append(e[m(8749) + id]).append(' '); System.out.println("  dat  slots " + ids); }
             System.out.println("  dat  N=" + n + " sau khi dat w=" + w() + " chu=" + msgLines());
             if (w() == 3) tapWait(button("place_cancel")[0], button("place_cancel")[1], 300);
             sleep(400);
