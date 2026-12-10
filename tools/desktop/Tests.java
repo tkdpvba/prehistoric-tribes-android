@@ -745,10 +745,10 @@ public class Tests {
             short[] types = GameState.getWords("r");
             for (int i = 0; i < 12; i++) types[i] = (byte) i;
             GameState.setByte("ar", 12);
-            GameState.setByte("as", n % 12);
+            GameState.setByte("as", n % Integer.getInteger("tribes.kinds", 12));
             sleep(200);
             tapWait(button("ok")[0], button("ok")[1], 400);
-            if (w() != 3) { fails++; continue; }
+            if (w() != 3) { fails++; try { java.lang.reflect.Method lm = Class.forName("vn.bolac.host.Text").getDeclaredMethod("lines"); lm.setAccessible(true); System.out.println("  dat  #" + n + " khong mo duoc, w=" + w() + " chu: " + java.util.Arrays.toString((String[]) lm.invoke(null))); } catch (Exception ex) { System.out.println("  dat  " + ex); } continue; }
             boolean found = false;
             for (int k = 0; k < 3600 && !found; k++) {
                 int idx = (scan + k) % 3600, r = 2 + idx / 60, c = 2 + idx % 60;
@@ -764,7 +764,7 @@ public class Tests {
             Touch.up(place[0], place[1]);
             sleep(500);
             { short[] ee = GameState.getWords("e"); int used = 0; for (int id = 1; id <= 45; id++) if (ee[m(8505) + id] > 0) used++; System.out.println("  dat  #" + n + " loai " + (n % 12) + " w=" + w() + " o dung " + used + " tai " + GameState.getByte("y", 0) + "," + GameState.getByte("A", 0)); }
-            if (w() == 0) { placed++; okTypes.append(n % 12).append(' '); } else fails++;
+            if (w() == 0) { placed++; okTypes.append(n % 12).append(' '); } else { fails++; System.out.println("  dat  chu sau khi dat: " + msgLines()); }
             { short[] ee = GameState.getWords("e"); int used = 0; for (int id = 1; id <= 45; id++) if (ee[m(8505) + id] > 0) used++;
               if (n % 5 == 4) System.out.println("  dat  da dat " + placed + " (o dung " + used + ")"); }
         }
@@ -1039,6 +1039,57 @@ public class Tests {
             System.out.println("  dat  K=" + GameState.getByte("K", -1) + " I=" + GameState.getByte("I", -1));
             if (i % 3 == 2) snap("pd" + i);
         }
+    }
+
+    static String msgLines() {
+        try { java.lang.reflect.Method lm = Class.forName("vn.bolac.host.Text").getDeclaredMethod("lines"); lm.setAccessible(true); return java.util.Arrays.toString((String[]) lm.invoke(null)); } catch (Exception ex) { return ex.toString(); }
+    }
+
+    /** Giả lập N công trình phe ta đã có, rồi đặt một móng thật: tìm ngưỡng báo "Đạt giới hạn công trình". */
+    static void limitProbe() {
+        newCustom(5);
+        sleep(1500);
+        short[][] a = GameState.getShortTable("a");
+        for (int i = 1; i <= 4; i++) a[0][i] = 30000;
+        short[] e = GameState.getWords("e");
+        int scan = 0;
+        for (int n : new int[] {3, 8, 11, 12, 13, 14, 16, 20, 30, 44}) {
+            for (int id = 3; id <= n; id++) if (e[m(8505) + id] <= 0) e[m(8505) + id] = 5;
+            tapWait(15, 104, 400);
+            short[] types = GameState.getWords("r");
+            for (int i = 0; i < 12; i++) types[i] = (byte) i;
+            GameState.setByte("ar", 12);
+            GameState.setByte("as", 0);
+            sleep(200);
+            tapWait(button("ok")[0], button("ok")[1], 500);
+            if (w() != 3) { System.out.println("  dat  N=" + n + " khong vao che do dat, w=" + w() + " chu=" + msgLines()); continue; }
+            boolean found = false;
+            for (int k = 0; k < 900 && !found; k++) {
+                int idx = (scan + k) % 900, r = 2 + idx / 30, c = 2 + idx % 30;
+                GameState.setByte("y", c);
+                GameState.setByte("A", r);
+                sleep(12);
+                found = GameState.getBoolean("r", false);
+                if (found) scan = idx + 5;
+            }
+            int[] place = button("place_ok");
+            if (!found || place == null) { System.out.println("  dat  N=" + n + " khong tim duoc cho"); tapWait(button("place_cancel")[0], button("place_cancel")[1], 300); continue; }
+            Touch.down(place[0], place[1]);
+            Touch.up(place[0], place[1]);
+            sleep(600);
+            System.out.println("  dat  N=" + n + " sau khi dat w=" + w() + " chu=" + msgLines());
+            if (w() == 3) tapWait(button("place_cancel")[0], button("place_cancel")[1], 300);
+            sleep(400);
+        }
+    }
+
+    static void caps() {
+        newCustom(5);
+        sleep(1500);
+        short[] idx = (short[]) field("a", short[].class);
+        short[] t = (short[]) field("a_w", short[].class);
+        System.out.println("  dat  NB=" + vn.bolac.host.EntityLayout.NB + " NP=" + vn.bolac.host.EntityLayout.NP + " idx92=" + idx[92] + " cap=" + t[idx[92]] + "," + t[idx[92] + 1] + "," + t[idx[92] + 2] + "," + t[idx[92] + 3] + "," + t[idx[92] + 4]);
+        for (int j = 85; j < 96; j++) { StringBuilder sb = new StringBuilder("  dat  blk " + j + " @" + idx[j] + ":"); for (int q = 0; q < 14; q++) sb.append(' ').append(t[idx[j] + q]); System.out.println(sb); }
     }
 
     /** Ô có mã vật thể âm sâu (-111 trở xuống): đếm, và vẽ thật có ném lỗi không. */
@@ -2201,6 +2252,8 @@ public class Tests {
         check("khong hang nao bi mat o da kham pha sau khi tai (" + lost + " hang)", lost == 0);
         check("game chay tiep", advancing());
         snap("big-load");
+        { short[] idx = (short[]) field("a", short[].class); short[] t = (short[]) field("a_w", short[].class);
+          System.out.println("  dat  sau tai: NB=" + vn.bolac.host.EntityLayout.NB + " NP=" + vn.bolac.host.EntityLayout.NP + " cap=" + t[idx[92] + 1] + "," + t[idx[92] + 2]); }
     }
 
     /** Các bản đồ gốc không đổi: kích thước và từng ô giống file gốc. */
