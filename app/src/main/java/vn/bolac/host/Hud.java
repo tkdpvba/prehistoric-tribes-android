@@ -38,7 +38,7 @@ public final class Hud {
             PICK = 100;
     // hàng nút bên phải: dưới bảng thông tin người đang chọn (cao tới y = 48) để không đè chữ
     /** Hàng nút bên phải đứng yên dưới bản đồ cỡ đầy đủ, nên bấm nút bản đồ nhiều lần không bị trượt chỗ. */
-    private static int gearY() { return 112; }
+    private static int gearY() { return 98; }   // ngay dưới khung bản đồ nhỏ (đáy khung ở y = 95)
 
     private static final int SIZE = 30, CORNER_W = 36;       // nút ✓ ✗ và nút góc dưới
     private static final int SMALL = 24;                     // nút cài đặt, tua, xây, báo động...

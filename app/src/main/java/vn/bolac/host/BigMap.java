@@ -333,7 +333,7 @@ public final class BigMap {
 
     /**
      * Bản đồ nền (góc trên trái) có cả hai phe cách nhau chỉ 25-35 ô. Ở bản đồ rộng, dời cả bộ lạc địch sang
-     * góc trên phải (cộng 64 cột): công trình (id 31..60, ô chiếm -id) rồi người (id 51..100, ô chiếm id). Mỗi
+     * góc dưới phải (hướng 4 giờ; cộng 64 cột và 64 hàng): công trình (id 31..60, ô chiếm -id) rồi người (id 51..100, ô chiếm id). Mỗi
      * thực thể tìm chỗ trống quanh vị trí mới; không có chỗ thì ở yên. Chỉ làm khi bắt đầu trận mới.
      */
     private static void relocateEnemy(Canvas game) {
@@ -348,7 +348,7 @@ public final class BigMap {
                 while (x + w < SIZE && cells[y][x + w] == -id) w++;
                 while (y + h < SIZE && cells[y + h][x] == -id) h++;
                 if (w == 0 || h == 0) continue;
-                int[] at = freeSpot(cells, x + SHIFT, y, w, h, -id);
+                int[] at = freeSpot(cells, x + SHIFT, y + SHIFT, w, h, -id);
                 if (at == null) { stayed++; continue; }
                 for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) cells[y + j][x + i] = 0;
                 for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) cells[at[1] + j][at[0] + i] = (short) -id;
@@ -359,7 +359,7 @@ public final class BigMap {
             for (int id = EntityLayout.NP + 1; id <= 2 * EntityLayout.NP; id++) {
                 if (e[HP + id] <= 0) continue;
                 int x = e[id], y = e[Y_OFF + id];
-                int[] at = freeSpot(cells, x + SHIFT, y, 1, 1, id);
+                int[] at = freeSpot(cells, x + SHIFT, y + SHIFT, 1, 1, id);
                 if (at == null) { stayed++; continue; }
                 if (cells[y][x] == id) cells[y][x] = 0;
                 cells[at[1]][at[0]] = (short) id;

@@ -32,7 +32,7 @@ public final class Wide {
      *  (miễn còn phủ khung nhìn); thả tay xong thì dựng lại ngay. */
     private static final int REUSE_MOVING_MS = 0;
     /** Đang kéo: hai lượt dựng cách nhau ít nhất chừng này (ms), giữa hai lượt vẫn vẽ khung hình mượt. */
-    private static final int PASS_GAP_MS = 16;
+    private static final int PASS_GAP_MS = 10;
     private static long lastPassAt;
     /** Số ô dựng dư mỗi phía khi đang kéo, để kéo tiếp vài khung hình không phải dựng lại. */
     private static final int OVERSCAN_COLS = 6, OVERSCAN_ROWS = 4;
@@ -47,7 +47,7 @@ public final class Wide {
     /** Ảnh ghép các lượt dựng: phủ các ô bản đồ [c0, c0 + nc) x [r0, r0 + nr). */
     private static final class Mosaic {
         int[] px = new int[0];
-        int w, h, c0, r0, nc, nr;
+        int w, h, c0, r0, nc, nr, gridCols, gridRows;   // gridCols/Rows: cỡ cửa sổ game của lưới lượt dựng
         long builtAt;
     }
 
@@ -62,6 +62,7 @@ public final class Wide {
         int[] gcs, grs;
         int next;
         int passesDone;
+        boolean inPlace;            // làm tươi tại chỗ một lượt trên ảnh đang hiển thị, không dựng ảnh mới
         int repairs;
         int cols, rows;         // số ô game dựng mỗi lượt lúc lập kế hoạch: giữ nguyên suốt lần dựng (P đổi theo thanh dưới)
     }
@@ -134,8 +135,14 @@ public final class Wide {
                 long age = System.currentTimeMillis() - (cur == null ? 0 : cur.builtAt);
                 if (wide) {
                     if (!Camera.moving() && cur != null) return;           // nhịp game sẽ dựng lại
-                    if (cur != null && covers(cur, 2, 0) && age < (Camera.moving() ? REUSE_MOVING_MS : REUSE_MS)) return;
-                    plan(game, true, 0);
+                    if (cur != null && Camera.moving() && covers(cur, 2, 0)) {
+                        // đang kéo mà ảnh còn phủ rộng: chỉ vẽ lại tại chỗ từng lượt nằm trong khung nhìn (mỗi lượt ~1/6 diện tích)
+                        // nên nhân vật cử động đều, không phải chờ dựng cả ảnh mới
+                        planInPlace(game, cur);
+                    } else {
+                        if (cur != null && covers(cur, 2, 0) && age < REUSE_MS) return;
+                        plan(game, true, 0);
+                    }
                 } else {
                     if (cur != null && covers(cur, 1, PREWARM_ZOOM) && age < REUSE_MS) return;
                     plan(game, true, PREWARM_ZOOM);
@@ -192,6 +199,37 @@ public final class Wide {
         return cur != null && covers(cur, 0, 0);
     }
 
+    private static int inPlaceTurn;
+    public static volatile int statInPlace;
+
+    /** Chọn lượt kế tiếp (lần lượt) trong các lượt của lưới ảnh ghép "cur" mà cắt khung nhìn, vẽ lại thẳng vào cur. */
+    private static void planInPlace(Canvas game, Mosaic cur) {
+        int cols = cur.gridCols, rows = cur.gridRows;
+        if (cols <= 2 * MARGIN || rows <= 0) return;
+        int stepC = cols - 2 * MARGIN, stepR = rows;
+        float vx = Camera.viewX(), vy = Camera.viewY();
+        int vc0 = (int) Math.floor(vx / TW), vc1 = (int) Math.ceil((vx + Camera.viewWidthPx()) / (float) TW);
+        int vr0 = (int) Math.floor(vy / TH), vr1 = (int) Math.ceil((vy + Camera.viewHeightPx()) / (float) TH);
+        int mapW = GameState.getShort("c", 0), mapH = GameState.getShort("d", 0);
+        int c1 = Math.min(mapW, cur.c0 + cur.nc), r1 = Math.min(mapH - 1, cur.r0 + cur.nr);
+        java.util.ArrayList<int[]> list = new java.util.ArrayList<int[]>();
+        for (int gr = cur.r0; gr < r1; gr += stepR) {
+            for (int gc = cur.c0; gc < c1; gc += stepC) {
+                if (gc + stepC > vc0 && gc < vc1 && gr + stepR > vr0 && gr < vr1) list.add(new int[] {gc, gr});
+            }
+        }
+        if (list.isEmpty()) return;
+        int[] pick = list.get(inPlaceTurn++ % list.size());
+        Build b = new Build();
+        b.cols = cols;
+        b.rows = rows;
+        b.target = cur;
+        b.gcs = new int[] {pick[0]};
+        b.grs = new int[] {pick[1]};
+        b.inPlace = true;
+        build = b;
+    }
+
     /** Lập kế hoạch một lần dựng mới (bỏ lần đang làm dở nếu có). */
     private static void plan(Canvas game, boolean overscan, float assumedZoom) {
         int cols = GameState.getByte("O", 21), rows = GameState.getByte("P", 14);
@@ -235,6 +273,8 @@ public final class Wide {
         target.r0 = r0;
         target.nc = nc;
         target.nr = nr;
+        target.gridCols = cols;
+        target.gridRows = rows;
         Arrays.fill(target.px, 0, need, 0xFF000000);
 
         int stepC = cols - 2 * MARGIN, stepR = rows;
@@ -333,6 +373,14 @@ public final class Wide {
         b.passesDone++;
         b.next++;
         if (b.next < b.gcs.length) return;
+        if (b.inPlace) {
+            if (GameState.getBoolean("u", false)) {
+                drawSelectionFrame(t, GameState.getByte("I", 0) + GameState.getByte("y", 0), GameState.getByte("K", 0) + GameState.getByte("A", 0));
+            }
+            statInPlace++;
+            build = null;
+            return;
+        }
         // lượt cuối: soát hàng ô đen hoàn toàn nằm giữa hai hàng có ảnh (lượt dựng vẽ hỏng một hàng); dựng lại hàng đó
         if (b.repairs < 2) {
             if (INJECT_GAP != null && b.repairs == 0 && t.nr > 4) blank(t, t.nr / 2);
