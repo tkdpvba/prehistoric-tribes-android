@@ -489,7 +489,10 @@ public final class Wide {
         return (a & b) + (((a ^ b) & 0xFEFEFEFE) >>> 1);
     }
 
-    private static int[] colFrom = new int[0], colSpan = new int[0];
+    private static int[] colFrom = new int[0], colSpan = new int[0], colNear = new int[0];
+    /** Đang kéo / trượt: lấy một điểm gần nhất thay vì trung bình, nhanh gấp mấy lần (điện thoại yếu không kịp khung hình). */
+    private static volatile boolean nearest;
+    private static final boolean NEAREST_WHILE_MOVING = !"0".equals(System.getProperty("tribes.nearest"));
     private static final int[] RECIP = new int[65];
     static {
         for (int n = 1; n < RECIP.length; n++) RECIP[n] = 65536 / n + 1;
@@ -505,7 +508,9 @@ public final class Wide {
         if (colFrom.length < width) {
             colFrom = new int[width];
             colSpan = new int[width];
+            colNear = new int[width];
         }
+        nearest = NEAREST_WHILE_MOVING && Camera.moving();
         // khoảng điểm nguồn của từng cột: tính một lần cho cả khung
         for (int x = 0; x < width; x++) {
             float fx = originX + (sx * S + x) * inv;
@@ -516,6 +521,7 @@ public final class Wide {
             if (x1 < x0) x1 = x0;
             colFrom[x] = x0;
             colSpan[x] = x1 - x0 + 1;
+            colNear[x] = clamp((int) (fx + inv * 0.5f), 0, pixW - 1);
         }
         final int fSkip = skip;
         final float fOriginY = originY, fInv = inv;
@@ -564,6 +570,12 @@ public final class Wide {
             int rows = y1 - y0 + 1;
             int to = (toY + y) * dw + toX;
             int base = y0 * pixW;
+            if (nearest) {
+                int yn = clamp((int) (fy + inv * 0.5f), 0, pixH - 1) * pixW;
+                final int[] near = colNear;
+                for (int x = 0; x < width; x++) out[to + x] = in[yn + near[x]] | 0xFF000000;
+                continue;
+            }
             if (rows == 1) {
                 for (int x = 0; x < width; x++) {
                     int x0 = colFrom[x], n = colSpan[x];
