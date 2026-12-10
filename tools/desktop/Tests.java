@@ -732,6 +732,89 @@ public class Tests {
         check("huy khong tru tien", a[0][GameState.table(146, 2)] == woodAfter);
     }
 
+    /** Đặt thật nhiều công trình bằng giao diện trên map mới: kiểm tra ô, mã chủ và số lượng vượt 30 (NB=45). */
+    static void manyBuild() {
+        newCustom(5);
+        sleep(1500);
+        short[][] a = GameState.getShortTable("a");
+        int target = Integer.getInteger("tribes.buildTarget", 40), placed = 0, fails = 0, scan = 0;
+        StringBuilder okTypes = new StringBuilder();
+        for (int n = 0; n < target * 3 && placed < target && fails < 60; n++) {
+            for (int i = 1; i <= 4; i++) a[0][i] = 30000;
+            tapWait(15, 104, 400);
+            short[] types = GameState.getWords("r");
+            for (int i = 0; i < 12; i++) types[i] = (byte) i;
+            GameState.setByte("ar", 12);
+            GameState.setByte("as", n % 12);
+            sleep(200);
+            tapWait(button("ok")[0], button("ok")[1], 400);
+            if (w() != 3) { fails++; continue; }
+            boolean found = false;
+            for (int k = 0; k < 3600 && !found; k++) {
+                int idx = (scan + k) % 3600, r = 2 + idx / 60, c = 2 + idx % 60;
+                GameState.setByte("y", c);
+                GameState.setByte("A", r);
+                sleep(12);
+                found = GameState.getBoolean("r", false);
+                if (found) scan = idx + 7;
+            }
+            int[] place = button("place_ok");
+            if (!found || place == null) { fails++; tapWait(button("place_cancel")[0], button("place_cancel")[1], 300); continue; }
+            Touch.down(place[0], place[1]);
+            Touch.up(place[0], place[1]);
+            sleep(500);
+            { short[] ee = GameState.getWords("e"); int used = 0; for (int id = 1; id <= 45; id++) if (ee[m(8505) + id] > 0) used++; System.out.println("  dat  #" + n + " loai " + (n % 12) + " w=" + w() + " o dung " + used + " tai " + GameState.getByte("y", 0) + "," + GameState.getByte("A", 0)); }
+            if (w() == 0) { placed++; okTypes.append(n % 12).append(' '); } else fails++;
+            { short[] ee = GameState.getWords("e"); int used = 0; for (int id = 1; id <= 45; id++) if (ee[m(8505) + id] > 0) used++;
+              if (n % 5 == 4) System.out.println("  dat  da dat " + placed + " (o dung " + used + ")"); }
+        }
+        short[] e = GameState.getWords("e");
+        int ours = 0, theirs = 0, maxOurs = 0;
+        StringBuilder sb = new StringBuilder();
+        for (int id = 1; id <= 90; id++) {
+            if (e[m(8505) + id] <= 0) continue;
+            if (id <= vn.bolac.host.EntityLayout.NB) { ours++; maxOurs = id; } else theirs++;
+        }
+        short[][] cells = GameState.getWordTable("c");
+        int cellOurs = 0, cellBad = 0;
+        for (int y = 0; y < 128; y++) for (int x = 0; x < 128; x++) {
+            int v = cells[y][x];
+            if (v < 0 && v >= -2 * vn.bolac.host.EntityLayout.NB) { if (-v <= vn.bolac.host.EntityLayout.NB) cellOurs++; }
+        }
+        System.out.println("  dat  loai dat duoc: " + okTypes);
+        System.out.println("  dat  dat duoc " + placed + ", that bai " + fails + "; mong cua ta " + ours + " (id cao nhat " + maxOurs + "), dich " + theirs + "; o ta " + cellOurs);
+        check("dat duoc it nhat 35 cong trinh (" + placed + ")", placed >= 35);
+        check("co cong trinh id > 30 (" + maxOurs + ")", maxOurs > 30);
+        GameState.setSpeed(10);
+        sleep(8000);
+        GameState.setSpeed(1);
+        e = GameState.getWords("e");
+        int done = 0;
+        for (int id = 1; id <= vn.bolac.host.EntityLayout.NB; id++) if (e[m(8505) + id] > 0 && e[m(8749) + id] > 0) done++;
+        System.out.println("  dat  sau khi xay mot luc: " + done + " cong trinh dang co cap > 0");
+    }
+
+    /** Cho máy xây lâu trên map mới: đếm công trình hai phe (id của địch bắt đầu từ NB+1). */
+    static void aiBuild() {
+        newCustom(5);
+        sleep(1500);
+        int nb = vn.bolac.host.EntityLayout.NB;
+        for (int round = 0; round < Integer.getInteger("tribes.rounds", 8); round++) {
+            short[] a = GameState.getShortTable("a")[0];
+            for (int i = 1; i <= 4; i++) a[i] = 30000;
+            GameState.setSpeed(20);
+            sleep(30000);
+            GameState.setSpeed(1);
+            short[] e = GameState.getWords("e");
+            int ours = 0, theirs = 0, hiOurs = 0, hiTheirs = 0;
+            for (int id = 1; id <= 2 * nb; id++) {
+                if (e[m(8505) + id] <= 0) continue;
+                if (id <= nb) { ours++; hiOurs = id; } else { theirs++; hiTheirs = id; }
+            }
+            System.out.println("  dat  vong " + round + ": ta " + ours + " (cao nhat " + hiOurs + "), dich " + theirs + " (cao nhat " + hiTheirs + "), nguoi " + countAlive());
+        }
+    }
+
     /** Chạm vào ô bản đồ (cột, hàng tuyệt đối). */
     static void tapTile(int col, int row) {
         int top = GameState.getInt("ba", 22) - GameState.getByte("ax", 0);
@@ -1934,6 +2017,19 @@ public class Tests {
         Object world = null;
         for (java.lang.reflect.Field cf : canvas.getClass().getDeclaredFields())
             if (cf.getType() == Class.forName("b")) { cf.setAccessible(true); world = cf.get(canvas); }
+        try {
+            short[] tw = null, ix = null;
+            for (java.lang.reflect.Field f : canvas.getClass().getDeclaredFields()) {
+                if (f.getType() != short[].class || java.lang.reflect.Modifier.isStatic(f.getModifiers())) continue;
+                f.setAccessible(true);
+                if (f.getName().equals("a_w")) tw = (short[]) f.get(canvas); else if (f.getName().equals("a")) ix = (short[]) f.get(canvas);
+            }
+            for (int k : new int[] {89, 90, 91, 92, 93}) {
+                StringBuilder sb = new StringBuilder();
+                for (int i = 0; i < 40; i++) sb.append(tw[ix[k] + i]).append(' ');
+                System.out.println("SEC " + k + " @" + ix[k] + ": " + sb);
+            }
+        } catch (Exception e) { System.out.println("SEC err " + e); }
         for (Object[] pair : new Object[][] {{world, "b"}, {canvas, "f"}}) {
             Object o = pair[0];
             for (java.lang.reflect.Field f : o.getClass().getDeclaredFields()) {

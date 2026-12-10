@@ -94,10 +94,10 @@ final class Minimap {
                 if (fog == 2) { cache[y * side + x] = EMPTY; continue; }
                 int c = pal[tiles[cy][cx] & 255];
                 int cell = cells[cy][cx];
-                if (cell <= -61 && cell != -126 && cell != -127) {
+                if (cell <= -61 - EntityLayout.shift() && cell != -126 - EntityLayout.shift() && cell != -127 - EntityLayout.shift()) {
                     c = shade(c, 0.66f);                                   // cây, đá: tối hơn nền
-                } else if (cell < 0 && cell > -61) {
-                    c = cell >= -30 ? OURS : ENEMY;                        // công trình hai phe
+                } else if (cell < 0 && cell > -61 - EntityLayout.shift()) {
+                    c = cell >= -EntityLayout.NB ? OURS : ENEMY;                        // công trình hai phe
                 } else if (cell > 0 && cell <= 2 * EntityLayout.NP) {
                     if (cell <= EntityLayout.NP) c = OURS_UNIT;
                     else if (fog == 0) c = ENEMY_UNIT;                     // quân địch chỉ hiện khi đang thấy

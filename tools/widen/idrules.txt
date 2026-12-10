@@ -204,3 +204,36 @@ b.aq()V@515 29 NB-1
 f.X()V@127 29 NB-1
 f.a(IS)S@7 31 NB+1
 f.a(SIIIIZI)S@26 30 NB
+# --- NB lote B: ranh gioi cong trinh (ma o am), hang so doi cung ma o
+f.b(I)S@4 -30 -NB
+f.b(I)S@10 -31 -NB-1
+f.b(I)S@13 -60 -2NB
+f.k()V@27 -30 -NB
+f.u()V@301 -60 -2NB
+b.a(IIII)Z@965 111 SP111
+b.a(IIII)Z@977 111 SP111
+b.b(Z)Z@152 61 2NB+1
+f.u()V@201 61 2NB+1
+f.c(II)V@502 61 2NB+1
+f.aN()V@357 61 2NB+1
+!f.G()V@213
+# --- NB lote C: ranh gioi phe theo ma cong trinh
+b.a(IIII)Z@563 30 NB
+b.a(IIII)Z@773 30 NB
+b.a(IIII)Z@782 30 NB
+b.ar()V@89 31 NB+1
+b.ar()V@93 60 2NB
+b.l()V@6 60 2NB
+b.ao()V@143 29 NB-1
+b.a(I)I@425 29 NB-1
+f.a(ISSIIS)V@197 31 NB+1
+f.a(ISSIIS)V@233 31 NB+1
+f.a(ISSIIS)V@291 31 NB+1
+f.a(ISSIIS)V@517 31 NB+1
+f.a(ISSIIS)V@537 31 NB+1
+f.a(ISSIIS)V@744 31 NB+1
+f.v()V@4 60 2NB
+f.d(I)Z@1040 60 2NB
+f.c(I)V@5 30 NB
+f.c(I)V@17 30 NB
+f.c(I)V@19 30 NB

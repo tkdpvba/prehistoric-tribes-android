@@ -72,20 +72,37 @@ public final class Restride implements Opcodes {
             line = line.trim();
             if (line.isEmpty() || line.startsWith("#")) continue;
             String[] p = line.split("\\s+");
+            if (p[0].startsWith("!")) { noShift.add(p[0].substring(1)); continue; }
             idRules.put(p[0], new String[] {p[1], p[2]});
         }
     }
 
     static InsnList exprInsns(String expr) {
         InsnList l = new InsnList();
+        if (expr.startsWith("SP")) { // hằng dương đi cặp với mã ô: c + 2*(NB-30)
+            l.add(new LdcInsnNode(Integer.parseInt(expr.substring(2))));
+            l.add(new FieldInsnNode(GETSTATIC, "vn/bolac/host/EntityLayout", "NB", "I"));
+            l.add(new LdcInsnNode(30)); l.add(new InsnNode(ISUB));
+            l.add(new InsnNode(ICONST_2)); l.add(new InsnNode(IMUL));
+            l.add(new InsnNode(IADD));
+            return l;
+        }
+        if (expr.startsWith("SH")) { // hằng mã ô dời theo số công trình: c - 2*(NB-30)
+            l.add(new LdcInsnNode(Integer.parseInt(expr.substring(2))));
+            l.add(new FieldInsnNode(GETSTATIC, "vn/bolac/host/EntityLayout", "NB", "I"));
+            l.add(new LdcInsnNode(30)); l.add(new InsnNode(ISUB));
+            l.add(new InsnNode(ICONST_2)); l.add(new InsnNode(IMUL));
+            l.add(new InsnNode(ISUB));
+            return l;
+        }
         java.util.regex.Matcher mt = java.util.regex.Pattern.compile("(-?)(\\d*)(NPM|NBM|NP|NB)([+-]\\d+)?").matcher(expr);
         if (!mt.matches()) throw new IllegalArgumentException("bieu thuc " + expr);
         boolean neg = !mt.group(1).isEmpty();
         int mul = mt.group(2).isEmpty() ? 1 : Integer.parseInt(mt.group(2));
         l.add(new FieldInsnNode(GETSTATIC, "vn/bolac/host/EntityLayout", mt.group(3), "I"));
         if (mul != 1) { l.add(new LdcInsnNode(mul)); l.add(new InsnNode(IMUL)); }
-        if (mt.group(4) != null) { l.add(new LdcInsnNode(Integer.parseInt(mt.group(4)))); l.add(new InsnNode(IADD)); }
         if (neg) l.add(new InsnNode(INEG));
+        if (mt.group(4) != null) { l.add(new LdcInsnNode(Integer.parseInt(mt.group(4)))); l.add(new InsnNode(IADD)); }
         return l;
     }
 
@@ -183,12 +200,23 @@ public final class Restride implements Opcodes {
         AbstractInsnNode[] ins = m.instructions.toArray();
         for (int i = 0; i < ins.length; i++) {
             Integer c = constant(ins[i]);
-            boolean bl = "b".equals(System.getProperty("restride.list"));
-            if (c == null || !(bl ? ((c <= -61 && c >= -130) || c == 29 || c == 30 || c == 31 || c == 60 || c == 61 || c == 62 || c == -29 || c == -30 || c == -31 || c == -32 || c == -60 || c == -61 || c == -62) : (c == 49 || c == 50 || c == 51 || c == 52 || c == 99 || c == 100 || c == 101 || c == 102 || c == 122))) continue;
+            boolean bl = "b".equals(System.getProperty("restride.list")), pos = "p".equals(System.getProperty("restride.list"));
+            if (pos && c != null) { if (c < 61 || c > 140) continue; boolean ng = false; for (int j = Math.max(0, i - 5); j <= Math.min(ins.length - 1, i + 5); j++) if (ins[j].getOpcode() == INEG) ng = true; if (!ng) continue; }
+            if (c == null || (!pos && !(bl ? ((c <= -61 && c >= -130) || c == 29 || c == 30 || c == 31 || c == 60 || c == 61 || c == 62 || c == -29 || c == -30 || c == -31 || c == -32 || c == -60 || c == -61 || c == -62) : (c == 49 || c == 50 || c == 51 || c == 52 || c == 99 || c == 100 || c == 101 || c == 102 || c == 122)))) continue;
             StringBuilder sb = new StringBuilder();
             for (int j = Math.max(0, i - W); j <= Math.min(ins.length - 1, i + W / 2); j++) { if (j == i) sb.append("[#").append(c).append("] "); else sb.append(txt(ins[j])).append(" ; "); }
             System.out.println("SITE " + cn.name + "." + m.name + m.desc + "@" + i + " " + c + " || " + sb);
         }
+    }
+
+    static int shifted;
+    static final java.util.Set<String> noShift = new java.util.HashSet<>();
+
+    /** Hằng mã ô trong [-130,-61] (vật thể, mã đặc biệt) của lớp b, f, H: dời xuống 2*(NB-30) trừ chỗ có luật riêng. */
+    static boolean shiftEligible(ClassNode cn, AbstractInsnNode n) {
+        if (!(cn.name.equals("b") || cn.name.equals("f") || cn.name.equals("H"))) return false;
+        Integer c = constant(n);
+        return c != null && c <= -61 && c >= -130;
     }
 
     static void applyRules(ClassNode cn, MethodNode m) {
@@ -196,8 +224,17 @@ public final class Restride implements Opcodes {
         growArrays(cn, m);
         AbstractInsnNode[] ins = m.instructions.toArray();
         for (int i = 0; i < ins.length; i++) {
-            String[] r = idRules.get(cn.name + "." + m.name + m.desc + "@" + i);
-            if (r == null) continue;
+            String key = cn.name + "." + m.name + m.desc + "@" + i;
+            String[] r = idRules.get(key);
+            if (r == null) {
+                if (shiftEligible(cn, ins[i]) && !noShift.contains(key)) {
+                    Integer sc = constant(ins[i]);
+                    m.instructions.insert(ins[i], exprInsns("SH" + sc));
+                    m.instructions.remove(ins[i]);
+                    shifted++;
+                }
+                continue;
+            }
             Integer c = constant(ins[i]);
             if (c == null || c != Integer.parseInt(r[0])) {
                 problems.add("luat " + cn.name + "." + m.name + m.desc + "@" + i + ": hang so " + c + " khong phai " + r[0]);
@@ -246,7 +283,7 @@ public final class Restride implements Opcodes {
                 Files.write(out.resolve(p.getFileName()), cw.toByteArray());
             }
         }
-        System.out.println("Restride: " + teamSites + " cho x*50 theo phe, " + arraysGrown + " mang phong to, " + rulesApplied + " luat gioi han nguoi da ap dung, " + sites + " cho truy cap bang, " + changed + " hang so doi, "
+        System.out.println("Restride: " + teamSites + " cho x*50 theo phe, " + arraysGrown + " mang phong to, " + rulesApplied + " luat gioi han nguoi da ap dung, " + shifted + " hang so ma o doi, " + sites + " cho truy cap bang, " + changed + " hang so doi, "
                 + skipped + " cho theo bang co so, " + conflicts + " xung dot");
         for (String s : problems) System.out.println("  ! " + s);
         if (conflicts > 0) System.exit(1);

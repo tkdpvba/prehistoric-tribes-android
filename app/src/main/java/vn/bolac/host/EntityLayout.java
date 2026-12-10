@@ -31,6 +31,11 @@ public final class EntityLayout {
      */
     public static final int NPM = NP_MAX, NBM = NB_MAX;
     public static volatile int NP = Integer.getInteger("tribes.np", 50), NB = Integer.getInteger("tribes.nb", 30);
+    private static final boolean FORCED_NB = Integer.getInteger("tribes.nb") != null;
+    /** Số công trình mỗi phe ở bản đồ rộng (đặt 30 để tắt phần mở rộng). */
+    /** Độ dời của dải mã vật thể / mã đặc biệt so với bản gốc: 2*(NB-30). */
+    public static int shift() { return 2 * (NB - 30); }
+    public static volatile int BIG_NB = Integer.getInteger("tribes.bignb", NB_MAX);
 
     /** Hằng chỉ số của bản gốc (thuộc tính + một mã cụ thể nếu có) sang bản mới. */
     /** Chỉ dùng khi kiểm thử với jar dựng bằng --old-layout (java -Dtribes.layout=old): giữ nguyên bố cục gốc. */
@@ -89,6 +94,16 @@ public final class EntityLayout {
             t[b89 + 12] = (short) (2 * np + 22);
             t[b90 + 7 + 5] = (short) -(2 * np + 1);
             t[b92 + 1] = (short) np;            // sức chứa mỗi phe: người
+            int nb = NB, sh = 2 * (nb - 30);    // công trình: ta -1..-nb, địch -(nb+1)..-2nb; dải vật thể và mã đặc biệt dời xuống sh
+            t[b89 + 2] = (short) -(2 * nb);     // danh mục 2 = công trình
+            t[b89 + 3] = (short) (-110 - sh);   // danh mục 3 = vật thể
+            t[b89 + 10] = (short) -(2 * nb + 1);
+            t[b89 + 4] = (short) (-125 - sh);   // danh mục 4
+            t[b89 + 11] = (short) (-124 - sh);
+            t[b89 + 6] = (short) (-128 - sh);   // danh mục 6 (mọi mã)
+            t[b90 + 7 + 3] = (short) -(2 * nb + 1);
+            t[b90 + 7 + 4] = (short) (-124 - sh);
+            t[b92 + 2] = (short) nb;            // sức chứa mỗi phe: công trình
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException(e);
         }
@@ -99,8 +114,9 @@ public final class EntityLayout {
     private static final boolean FORCED = Integer.getInteger("tribes.np") != null;
 
     /** Chọn giới hạn theo bản đồ sắp nạp (gọi trước khi game dựng màn / nạp bản lưu). */
-    public static void selectMap(Object canvas, boolean big) {
+    public static void selectMap(Object canvas, boolean big, int nb) {
         if (!FORCED) NP = big ? BIG_NP : 50;
+        if (!FORCED_NB) NB = big ? nb : 30;
         applyTables(canvas);
     }
 }

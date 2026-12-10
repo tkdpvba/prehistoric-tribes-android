@@ -110,7 +110,7 @@ public final class BigMap {
         ensure(game);
         active = pending && GameState.getByte("q", -1) == BASE;
         pending = false;
-        EntityLayout.selectMap(game, active);
+        EntityLayout.selectMap(game, active, EntityLayout.BIG_NB);
         call(game, "aN");
         if (active) {
             expand(game);
@@ -125,7 +125,7 @@ public final class BigMap {
         int[][] fog = readSidecar(opened);
         active = fog != null && GameState.getByte("q", -1) == BASE;
         fogToRestore = active ? fog : null;
-        EntityLayout.selectMap(game, active);
+        EntityLayout.selectMap(game, active, sidecarNb);
         call(game, "aN");
         if (active) expand(game);
     }
@@ -262,9 +262,9 @@ public final class BigMap {
                     System.arraycopy(tiles[y], 0, parts[k][y], 0, HALF);
                     for (int x = 0; x < HALF; x++) {
                         int cell = cells[y][x];
-                        if (cell <= -61 && cell >= -61 - (OBJECT_SLOTS - 1) && y > 0 && x > 0
+                        if (cell <= -61 - EntityLayout.shift() && cell >= -61 - EntityLayout.shift() - (OBJECT_SLOTS - 1) && y > 0 && x > 0
                                 && y < HALF - 1 && x < HALF - 1) {
-                            int slot = -61 - cell;
+                            int slot = -61 - EntityLayout.shift() - cell;
                             things.add(new Thing(e[OBJ_TYPE + slot], quad[1] + x, quad[2] + y,
                                     e[OBJ_VALUE + slot]));
                         }
@@ -293,8 +293,8 @@ public final class BigMap {
                 for (int x = 0; x < SIZE; x++) {
                     boolean inBase = x < HALF - 1 && y < HALF - 1;
                     if (inBase && y > 0) continue;
-                    if (inBase && cells[y][x] != -126) continue;       // hàng 0 của nền: viền
-                    if (cells[y][x] <= -61 || cells[y][x] > 0) continue; // vật thể, người của nền
+                    if (inBase && cells[y][x] != -126 - EntityLayout.shift()) continue;       // hàng 0 của nền: viền
+                    if (cells[y][x] <= -61 - EntityLayout.shift() || cells[y][x] > 0) continue; // vật thể, người của nền
                     cells[y][x] = occupancy(tiles[y][x] & 255, art, info);
                 }
             }
@@ -304,20 +304,20 @@ public final class BigMap {
             carve(tiles, cells, false);
             blendSeams(tiles, cells, new short[][][] {baseTiles, parts[0], parts[1], parts[2]}, art, info);
             for (int i = 0; i < SIZE; i++) {                           // viền mới
-                cells[0][i] = -126;
-                cells[SIZE - 1][i] = -126;
-                cells[i][SIZE - 1] = -126;
+                cells[0][i] = (short) (-126 - EntityLayout.shift());
+                cells[SIZE - 1][i] = (short) (-126 - EntityLayout.shift());
+                cells[i][SIZE - 1] = (short) (-126 - EntityLayout.shift());
             }
             int placed = 0;
             for (Thing t : things) {
                 if (freeObjects(e) <= KEEP_FREE) break;
-                if (cells[t.y][t.x] != -126 && cells[t.y][t.x] != 0) continue;
+                if (cells[t.y][t.x] != -126 - EntityLayout.shift() && cells[t.y][t.x] != 0) continue;
                 GameState.addObject(t.type, t.x, t.y, t.value);
                 placed++;
                 if (t.type == 5) {                                     // như hậu xử lý của aN
                     for (int dx = -1; dx <= 1; dx += 2) {
                         int n = tiles[t.y][t.x + dx] & 255;
-                        if (n == 33 || n == 34 || n == 37 || n == 38) cells[t.y][t.x + dx] = -127;
+                        if (n == 33 || n == 34 || n == 37 || n == 38) cells[t.y][t.x + dx] = (short) (-127 - EntityLayout.shift());
                     }
                 }
             }
@@ -341,7 +341,7 @@ public final class BigMap {
             short[][] cells = (short[][]) field(game.getClass(), "c", short[][].class).get(game);
             short[] e = GameState.getWords("e");
             int moved = 0, stayed = 0;
-            for (int id = 31; id <= 60; id++) {
+            for (int id = EntityLayout.NB + 1; id <= 2 * EntityLayout.NB; id++) {
                 if (e[B_HP + id] <= 0) continue;
                 int x = e[B_X + id], y = e[B_Y + id];
                 int w = 0, h = 0;
@@ -443,7 +443,7 @@ public final class BigMap {
                 for (int t = a; t <= b; t++) {
                     int x = vertical ? t : k, y = vertical ? k : t;
                     if (cells[y][x] == 0) continue;
-                    if (cells[y][x] > 0 || cells[y][x] < -60 && cells[y][x] > -124) continue;
+                    if (cells[y][x] > 0 || cells[y][x] < -2 * EntityLayout.NB && cells[y][x] > -124 - EntityLayout.shift()) continue;
                     if (tiles[y][x] != ground) carved++;
                     tiles[y][x] = ground;
                     cells[y][x] = 0;
@@ -523,7 +523,7 @@ public final class BigMap {
             for (int y = 0; y < SIZE; y++) {
                 for (int x = 0; x < SIZE; x++) {
                     int c = savedCells[y][x];
-                    var[y][x] = inBand(x, y, band) && (c == 0 || c == -126 || c == -125 || c == -124);
+                    var[y][x] = inBand(x, y, band) && (c == 0 || c == -126 - EntityLayout.shift() || c == -125 - EntityLayout.shift() || c == -124 - EntityLayout.shift());
                 }
             }
             for (int attempt = 0; attempt < 4; attempt++) {
@@ -816,9 +816,9 @@ public final class BigMap {
     static short occupancy(int tile, short[][] art, short[][] info) {
         int cell = 0;
         boolean blocked = tile >= 175 || (((art[9][tile] & 65535) >> 13) & 1) == 1;
-        if (blocked) cell = -126;
-        if ((((info[16][tile] & 65535) >> 6) & 3) == 2) cell = -125;
-        if (tile >= 180 && tile <= 231) cell = -124;
+        if (blocked) cell = -126 - EntityLayout.shift();
+        if ((((info[16][tile] & 65535) >> 6) & 3) == 2) cell = -125 - EntityLayout.shift();
+        if (tile >= 180 && tile <= 231) cell = -124 - EntityLayout.shift();
         return (short) cell;
     }
 
@@ -868,7 +868,8 @@ public final class BigMap {
             File tmp = new File(file.getPath() + ".tmp");
             DataOutputStream out = new DataOutputStream(new FileOutputStream(tmp));
             try {
-                out.writeInt(1);                              // phiên bản
+                out.writeInt(2);                              // phiên bản 2: có số công trình mỗi phe
+                out.writeInt(EntityLayout.NB);
                 out.writeInt(fog[0].length);
                 out.writeInt(fog[0][0].length);
                 for (int[] col : fog[0]) for (int v : col) out.writeInt(v);
@@ -888,7 +889,10 @@ public final class BigMap {
         try {
             DataInputStream in = new DataInputStream(new FileInputStream(file));
             try {
-                if (in.readInt() != 1) return null;
+                int version = in.readInt();
+                if (version != 1 && version != 2) return null;
+                sidecarNb = version == 2 ? in.readInt() : 30;   // bản lưu cũ: mã ô theo 30 công trình
+                if (sidecarNb < 30 || sidecarNb > EntityLayout.NB_MAX) return null;
                 int cols = in.readInt(), rows = in.readInt();
                 if (cols < 1 || cols > 8 || rows < 1 || rows > 512) return null;
                 int[][] fog = new int[cols][rows];
@@ -901,6 +905,8 @@ public final class BigMap {
             return null;
         }
     }
+
+    private static int sidecarNb = 30;
 
     private static File sidecar(String name) {
         return new File(Runtime2d.host.storageDir(), "xmap_" + name + ".dat");

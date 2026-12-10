@@ -108,3 +108,11 @@ công trình âm, vật thể ≤ -61). Mã tối đa 127 nên người + thú c
 - Đã gắn NB cho 23 chỗ hệ số theo phe (`u*30`) và ~27 vòng lặp theo ô công trình; trace 1500 tick khớp golden.
 - Còn lại: mọi mã ô <= -61 (khoảng 106 hằng số -61..-128 trong b/f/H, liệt kê bằng `RESTRIDE_LIST=b`) phải dời thêm 2*(NB-30), cùng các hằng 31/60/61/62 chỉ phe địch, và mã trong host (Arms, Minimap, BigMap).
 - Nới lên 31..45 đều cần dời dải này, nên làm một lần cho trọn.
+
+### Công trình 45: đã làm (map mới 45 / map cũ 30)
+
+- Mã ô: ta -1..-NB, địch -(NB+1)..-2NB; dải vật thể và mã đặc biệt (-61..-128 gốc) dời xuống 2*(NB-30) bằng `Restride.shiftEligible` (105 hằng) + luật ranh giới trong idrules (lô A/B/C). Host: Arms, BigMap, Minimap dùng `EntityLayout.shift()`.
+- `EntityLayout.applyTables` đặt lại các khoảng mã trong bảng "/a" (mục 89 / 90 / 92) theo NB.
+- NB chọn theo bản đồ lúc nạp; tệp phụ bản lưu phiên bản 2 ghi NB (bản lưu cũ = 30). `-Dtribes.nb=30` ép về 30 (compare_trace.sh dùng cùng -Dtribes.np=50).
+- Kiểm chứng: NB=30 khớp golden; NB=45 chạy trận dài (test `aiBuild`: địch xây 36 công trình, id tới 81, không lỗi mới); toàn bộ 31 test đạt. Test `manyBuild` (đặt công trình phe ta bằng giao diện) chạy rất chậm nên chưa dùng làm tiêu chí.
+- Bản lưu Map 1 tạo trước phiên bản này (NB=30) vẫn tải được nhờ phiên bản tệp phụ.

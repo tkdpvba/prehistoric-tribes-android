@@ -245,7 +245,7 @@ public final class Arms {
     /** Các Kho (công trình loại 6) của ta còn đứng và đã xây xong. */
     private static ArrayList<Integer> stores(short[] e) {
         ArrayList<Integer> out = new ArrayList<Integer>();
-        for (int q = 1; q <= 30; q++) {
+        for (int q = 1; q <= EntityLayout.NB; q++) {
             if (e[B_TYPE + q] == STORE && e[B_HP + q] > 0 && e[B_LEVEL + q] > 0) out.add(q);
         }
         return out;
@@ -272,7 +272,7 @@ public final class Arms {
                 int nx = x + (k == 0 ? 1 : k == 1 ? -1 : 0), ny = y + (k == 2 ? 1 : k == 3 ? -1 : 0);
                 if (nx < 0 || ny < 0 || nx >= w || ny >= h || dist[ny * w + nx] >= 0) continue;
                 int cell = map[ny][nx];
-                if (cell < 0 && cell >= -60) {                // ô của một công trình
+                if (cell < 0 && cell >= -2 * EntityLayout.NB) {                // ô của một công trình
                     int q = -cell;
                     if (stores.contains(q) && dist[at] + 1 < bestDistance) {
                         bestDistance = dist[at] + 1;
