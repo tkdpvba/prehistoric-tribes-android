@@ -815,6 +815,123 @@ public class Tests {
         }
     }
 
+    /** Lời thoại trong trận trên map mới, có thu phóng: chụp để xem thanh trên / dưới. */
+    static void talkZoom() {
+        newCustom(5);
+        sleep(2000);
+        for (int round = 0; round < 3; round++) {
+            if (round == 1) for (int i = 0; i < 10; i++) { Touch.zoom(0.97f, 213, 120); sleep(40); }
+            if (round == 2) for (int i = 0; i < 10; i++) { Touch.zoom(1.03f, 213, 120); sleep(40); }
+            sleep(500);
+            snap("talkz" + round + "_before");
+            childTalk();
+            boolean shown = waitFor(() -> q() == 20, 4000);
+            sleep(400);
+            snap("talkz" + round + "_" + String.format("%.2f", vn.bolac.host.Camera.zoom()));
+            System.out.println("  dat  vong " + round + " loi thoai=" + shown + " ba=" + GameState.getInt("ba", -1) + " aZ=" + GameState.getInt("aZ", -1));
+            tapWait(20, 224, 800);
+            tapWait(213, 120, 300);
+            sleep(500);
+        }
+    }
+
+    /** Gây thông báo "Phát hiện địch" khi đang chọn công trình, có / không thu phóng; chụp lại. */
+    static void enemyMsg() {
+        newCustom(5);
+        sleep(2000);
+        int np = vn.bolac.host.EntityLayout.NP;
+        for (int round = 0; round < 4; round++) {
+            if (round == 1 || round == 3) for (int i = 0; i < 10; i++) { Touch.zoom(0.97f, 213, 120); sleep(40); }
+            short[] e = GameState.getWords("e");
+            int mine = -1;
+            for (int id = 1; id <= np; id++) if (e[m(1919) + id] > 0) { mine = id; break; }
+            if (round >= 2) {
+                for (int q = 1; q <= 30; q++) if (e[m(8383) + q] > 0 && e[m(8505) + q] > 0) {
+                    tapTile(e[m(8383) + q] + 1, e[m(8444) + q] + 1); break;
+                }
+            }
+            sleep(400);
+            int moved = 0;
+            for (int id = np + 1; id <= 2 * np && moved < 3; id++) {
+                if (e[m(1919) + id] > 0) { e[id] = (short) (e[mine] + 2 + moved); e[m(101) + id] = (short) (e[m(101) + mine] + 1); moved++; }
+            }
+            long t0 = System.currentTimeMillis();
+            String seen = "";
+            while (System.currentTimeMillis() - t0 < 6000) {
+                String[] l = vn.bolac.host.Hud.menuLines();
+                String all = String.join("|", l);
+                if (all.contains("Phát hiện") || all.contains("chết") || all.contains("tấn công") || all.contains("Mất")) { seen = all; break; }
+                sleep(20);
+            }
+            sleep(150);
+            snap("enemy" + round + "_" + String.format("%.2f", vn.bolac.host.Camera.zoom()));
+            System.out.println("  dat  vong " + round + " chuyen " + moved + " thong bao='" + seen + "' ba=" + GameState.getInt("ba", -1) + " aZ=" + GameState.getInt("aZ", -1) + " w=" + GameState.getByte("w", -1));
+            sleep(2500);
+        }
+    }
+
+    /** Chụp liên tục thanh dưới từ lúc có thông báo địch đến khi hết thông báo. */
+    static void enemyMsgSeq() {
+        newCustom(5);
+        sleep(2000);
+        int np = vn.bolac.host.EntityLayout.NP;
+        short[] e = GameState.getWords("e");
+        int mine = -1;
+        for (int id = 1; id <= np; id++) if (e[m(1919) + id] > 0) { mine = id; break; }
+        int moved = 0;
+        for (int id = np + 1; id <= 2 * np && moved < 3; id++) {
+            if (e[m(1919) + id] > 0) { e[id] = (short) (e[mine] + 2 + moved); e[m(101) + id] = (short) (e[m(101) + mine] + 1); moved++; }
+        }
+        for (int i = 0; i < 40; i++) {
+            snap(String.format("seq%02d_aZ%d", i, GameState.getInt("aZ", -1)));
+            sleep(250);
+        }
+    }
+
+    /** Thanh tài nguyên gốc lạc vào hàng thông báo dưới thì bị xóa; hàng thông báo thật thì giữ. */
+    static void strayBar() throws Exception {
+        java.lang.reflect.Method art = vn.bolac.host.Hud.class.getDeclaredMethod("art", String.class);
+        art.setAccessible(true);
+        java.lang.reflect.Method wipe = vn.bolac.host.Hud.class.getDeclaredMethod("wipeStrayBar", javax.microedition.lcdui.Image.class);
+        wipe.setAccessible(true);
+        javax.microedition.lcdui.Image icon = (javax.microedition.lcdui.Image) art.invoke(null, "hud_ic0");
+        int w = 426, h = 240;
+        for (int variant = 0; variant < 2; variant++) {
+            javax.microedition.lcdui.Image img = javax.microedition.lcdui.Image.createImage(w, h);
+            javax.microedition.lcdui.Graphics g = img.getGraphics();
+            g.setColor(0xC8B560);
+            g.fillRect(0, 0, w, h);
+            if (variant == 0) g.drawImage(icon, 3, h - 36, javax.microedition.lcdui.Graphics.TOP | javax.microedition.lcdui.Graphics.LEFT);
+            g.setColor(0xFFFFFF);
+            g.fillRect(40, h - 34, 50, 8);
+            boolean r = (Boolean) wipe.invoke(null, img);
+            int px = img.hostPixels()[(h - 30) * img.hostScale() * w * img.hostScale() + 60 * img.hostScale()] & 0xFFFFFF;
+            check("variant " + variant + ": thanh lac " + (variant == 0 ? "bi xoa" : "khong co thi giu"), r == (variant == 0));
+            check("variant " + variant + ": chu " + (variant == 0 ? "bi xoa theo" : "van con"), (px == 0xFFFFFF) == (variant == 1));
+        }
+    }
+
+    /** Dò trạng thái thanh HUD khi game hiện thông báo (dân chết, phát hiện địch). */
+    static void msgProbe() {
+        newCustom(5);
+        sleep(1500);
+        String last = "";
+        int shots = 0;
+        long t0 = System.currentTimeMillis();
+        GameState.setSpeed(8);
+        while (System.currentTimeMillis() - t0 < Integer.getInteger("tribes.probeMs", 90000)) {
+            String st = "v=" + GameState.getByte("v", -1) + " w=" + GameState.getByte("w", -1) + " Q=" + GameState.getByte("Q", -1)
+                    + " ba=" + GameState.getInt("ba", -1) + " aZ=" + GameState.getInt("aZ", -1);
+            if (!st.equals(last)) {
+                System.out.println("  " + (System.currentTimeMillis() - t0) / 1000 + "s " + st);
+                last = st;
+                if (!st.contains("ba=22 aZ=22") && shots < 6) { sleep(120); snap("msg" + shots++); }
+            }
+            sleep(25);
+        }
+        GameState.setSpeed(1);
+    }
+
     /** Thu nhỏ chia luồng phải cho đúng từng điểm ảnh như chạy một luồng. */
     static void blitThreads() {
         newCustom(5);

@@ -42,6 +42,7 @@ public final class Hud {
 
     private static final int SIZE = 30, CORNER_W = 36;       // nút ✓ ✗ và nút góc dưới
     private static final int SMALL = 24;                     // nút cài đặt, tua, xây, báo động...
+    private static final int MSG = 38;                       // thanh dưới khi có thông báo (Phát hiện địch, dân chết...)
     private static final int BAR = 22;                       // chiều cao thanh trên / dưới
     private static final int WHITE = 0xFFFFFF, YELLOW = 0xFFE04A;
     private static final int PAUSED = 27;                    // màn "Đã tạm dừng"
@@ -180,7 +181,13 @@ public final class Hud {
             list.add(new Button(ARMS, "arms", w - SMALL - 3, gy + 29, SMALL, SMALL));
             list.add(new Button(MAP, "map", w - SMALL - 3, gy + 58, SMALL, SMALL));
             cleanHintBar(screen);
-            if (bottom == BAR) ornament(screen, g);
+            if (bottom == BAR || bottom == MSG) ornament(screen, g);
+            if (bottom == MSG) {
+                // khi có thông báo, gợi ý phím "1-1" lệch sang trái hơn: xóa nốt bằng giấy trơn
+                int h2 = screen.getHeight();
+                for (int x = 76; x < 160; x++) column(screen, 270 + mirror(x - 76, 8), x, h2 - 18, h2);
+                wipeStrayBar(screen);
+            }
         }
         String leftIcon = corner(screen, false), rightIcon = corner(screen, true);
         if (mode == 0) {
@@ -465,6 +472,33 @@ public final class Hud {
             column(screen, 255 - mirror(x - 160, 8), x, h - 18, h);
         }
         g.drawImage(art("ornament"), 213 - 48, h - 18, Graphics.TOP | Graphics.LEFT);
+    }
+
+    /**
+     * Khi có thông báo, hàng chữ thông báo nằm trên cùng thanh dưới. Có lúc game vẽ cả thanh tài nguyên gốc
+     * vào đó (biểu tượng + số), chồng lên thanh ta đã dựng ở trên. Nhận ra bằng biểu tượng dân số rồi
+     * xóa hàng đó bằng giấy trơn của thanh; hàng thông báo thật không có biểu tượng này nên giữ nguyên.
+     */
+    static boolean wipeStrayBar(Image screen) {
+        int h = screen.getHeight();
+        Image icon = art("hud_ic0");
+        int iw = icon.getWidth(), ih = icon.getHeight();
+        boolean found = false;
+        for (int y0 = h - MSG; y0 <= h - MSG + 5 && !found; y0++) {
+            for (int x0 = 0; x0 <= 8 && !found; x0++) {
+                int same = 0;
+                for (int y = 0; y < ih; y++) {
+                    for (int x = 0; x < iw; x++) {
+                        if (Layout.get(screen, x0 + x, y0 + y) == Layout.get(icon, x, y)) same++;
+                    }
+                }
+                found = same * 100 >= iw * ih * 85;
+            }
+        }
+        if (!found) return false;
+        int w = screen.getWidth();
+        for (int x = 0; x < w; x++) column(screen, 250 + mirror(x, 3), x, h - MSG + 2, h - 22);
+        return true;
     }
 
     private static int mirror(int i, int n) {
