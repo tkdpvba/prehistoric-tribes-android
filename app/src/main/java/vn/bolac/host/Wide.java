@@ -56,6 +56,7 @@ public final class Wide {
         int[] gcs, grs;
         int next;
         int passesDone;
+        int repairs;
     }
     private static Build build;
     private static float planX, planY;     // vị trí khung nhìn lúc lập kế hoạch lần trước (để biết đang kéo về đâu)
@@ -315,7 +316,31 @@ public final class Wide {
         b.passesDone++;
         b.next++;
         if (b.next < b.gcs.length) return;
-        // lượt cuối: khung quét chọn, rồi đưa ảnh mới ra hiển thị
+        // lượt cuối: soát hàng ô đen hoàn toàn nằm giữa hai hàng có ảnh (lượt dựng vẽ hỏng một hàng); dựng lại hàng đó
+        if (b.repairs < 2) {
+            if (INJECT_GAP != null && b.repairs == 0 && t.nr > 4) blank(t, t.nr / 2);
+            int[] bad = gapRows(t);
+            if (bad.length > 0) {
+                int per = 0;
+                for (int c = t.c0; c < c1; c += stepC) per++;
+                int[] ngc = new int[per * bad.length], ngr = new int[per * bad.length];
+                int at = 0;
+                for (int r : bad) {
+                    for (int c = t.c0; c < c1; c += stepC) {
+                        ngc[at] = c;
+                        ngr[at] = Math.max(0, t.r0 + r - 5);     // hàng hỏng nằm giữa cửa sổ dựng, không sát mép
+                        at++;
+                    }
+                }
+                b.gcs = ngc;
+                b.grs = ngr;
+                b.next = 0;
+                b.repairs++;
+                statRepairs++;
+                return;
+            }
+        }
+        // khung quét chọn, rồi đưa ảnh mới ra hiển thị
         if (GameState.getBoolean("u", false)) {
             drawSelectionFrame(t, GameState.getByte("I", 0) + GameState.getByte("y", 0), GameState.getByte("K", 0) + GameState.getByte("A", 0));
         }
@@ -344,7 +369,34 @@ public final class Wide {
         fillRect(m, right - t / 2, top - t / 2, right + t - t / 2, bottom + t / 2, color);
     }
 
-    public static volatile int statGapRows;
+    public static volatile int statGapRows, statRepairs;
+    private static final String INJECT_GAP = System.getProperty("tribes.injectgap");
+
+    private static void blank(Mosaic m, int row) {
+        Arrays.fill(m.px, row * TH * m.w, (row + 1) * TH * m.w, 0xFF000000);
+    }
+
+    /** Các hàng ô (tính từ r0) đen hoàn toàn mà hàng trên và hàng dưới đều có ảnh. */
+    private static int[] gapRows(Mosaic m) {
+        int rowsN = m.h / TH;
+        double[] black = new double[rowsN];
+        for (int r = 0; r < rowsN; r++) {
+            int n = 0, tot = 0;
+            for (int line = 0; line < TH; line += 4) {
+                int base = (r * TH + line) * m.w;
+                for (int x = 0; x < m.w; x += 4) { tot++; if ((m.px[base + x] & 0xFFFFFF) == 0) n++; }
+            }
+            black[r] = n / (double) Math.max(1, tot);
+        }
+        int[] out = new int[0];
+        for (int r = 1; r < rowsN - 1; r++) {
+            if (black[r] > 0.97 && black[r - 1] < 0.6 && black[r + 1] < 0.6) {
+                out = Arrays.copyOf(out, out.length + 1);
+                out[out.length - 1] = r;
+            }
+        }
+        return out;
+    }
 
     /** Kiểm thử: tìm hàng ô đen hoàn toàn nằm giữa hai hàng ô có ảnh (lượt dựng bị sót / vẽ hỏng). */
     private static void gapCheck(Mosaic m, Build b) {

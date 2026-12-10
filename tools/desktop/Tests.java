@@ -972,6 +972,38 @@ public class Tests {
         System.out.println("  dat  anh chup " + shots + ", hang den " + found);
     }
 
+    /** Quét camera theo từng bước nhỏ, mỗi bước chờ ảnh ghép dựng xong; gapcheck in hàng ô đen nếu có. */
+    static void sweepGap() throws Exception {
+        newCustom(5);
+        sleep(1000);
+        for (int i = 0; i < 30 && vn.bolac.host.Camera.zoom() > 0.74f; i++) { Touch.zoom(0.96f, 213, 120); sleep(100); }
+        for (float z : new float[]{0.74f, 0.68f}) {
+            while (vn.bolac.host.Camera.zoom() > z + 0.01f) { Touch.zoom(0.97f, 213, 120); sleep(100); }
+            for (int dir = 0; dir < 2; dir++) {
+                for (int i = 0; i < 60; i++) {
+                    for (int k = 0; k < 4; k++) { Touch.pan(0, dir == 0 ? 9f : -9f); sleep(10); }
+                    sleep(300);
+                }
+            }
+            for (int i = 0; i < 40; i++) {
+                for (int k = 0; k < 4; k++) { Touch.pan(i < 20 ? 9f : -9f, 0); sleep(10); }
+                sleep(300);
+            }
+        }
+        System.out.println("  dat  hang o den trong anh ghep: " + vn.bolac.host.Wide.statGapRows);
+    }
+
+    /** Chạy với -Dtribes.injectgap=1 -Dtribes.gapcheck=1: ảnh ghép bị cố ý làm đen một hàng phải được dựng lại. */
+    static void repairGap() {
+        newCustom(5);
+        sleep(1000);
+        for (int i = 0; i < 30 && vn.bolac.host.Camera.zoom() > 0.74f; i++) { Touch.zoom(0.96f, 213, 120); sleep(100); }
+        sleep(4000);
+        check("co ghep (zoom " + vn.bolac.host.Camera.zoom() + ")", vn.bolac.host.Camera.zoom() < 0.8f);
+        check("da dung lai hang den (" + vn.bolac.host.Wide.statRepairs + " lan)", vn.bolac.host.Wide.statRepairs > 0);
+        check("anh ghep hien ra khong con hang den (" + vn.bolac.host.Wide.statGapRows + ")", vn.bolac.host.Wide.statGapRows == 0);
+    }
+
     /** Dò trạng thái thanh HUD khi game hiện thông báo (dân chết, phát hiện địch). */
     static void msgProbe() {
         newCustom(5);
