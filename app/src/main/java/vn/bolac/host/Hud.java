@@ -189,6 +189,7 @@ public final class Hud {
                 wipeStrayBar(screen);
             }
         }
+        if (!NO_HUD) frame(g, w, h, top, bottom);
         String leftIcon = corner(screen, false), rightIcon = corner(screen, true);
         if (mode == 0) {
             // hai biểu tượng góc đã được thay bằng nút búa và bánh răng
@@ -393,7 +394,28 @@ public final class Hud {
         int x = right ? screen.getWidth() - CORNER_W - 2 : 2;
         int id = "cancel".equals(icon) ? CANCEL : "menu".equals(icon) ? MENU
                 : "next".equals(icon) ? NEXT : OK;
-        list.add(new Button(id, icon, x, screen.getHeight() - SIZE - 1, CORNER_W, SIZE));
+        // khi thanh dưới cao lên (có thông báo) nút nằm sát mép bản đồ, không chìm xuống đáy màn hình
+        int h = screen.getHeight(), bottom = GameState.getInt("aZ", BAR);
+        int y = bottom > BAR ? Math.min(h - SIZE - 1, h - bottom + 3) : h - SIZE - 1;
+        list.add(new Button(id, icon, x, y, CORNER_W, SIZE));
+    }
+
+    private static final int FRAME_DARK = 0x2D1804, FRAME_LIGHT = 0x8A6A22;
+
+    /** Viền đậm ngăn bản đồ với thanh trên và thanh dưới. */
+    private static void frame(Graphics g, int w, int h, int top, int bottom) {
+        if (top > 0 && top < h / 2) {
+            g.setColor(FRAME_DARK);
+            g.fillRect(0, top - 1, w, 3);
+            g.setColor(FRAME_LIGHT);
+            g.fillRect(0, top + 2, w, 1);
+        }
+        if (bottom > 0 && bottom < h / 2) {
+            g.setColor(FRAME_LIGHT);
+            g.fillRect(0, h - bottom - 3, w, 1);
+            g.setColor(FRAME_DARK);
+            g.fillRect(0, h - bottom - 2, w, 3);
+        }
     }
 
     private static boolean near(int c, int r, int g, int b) {

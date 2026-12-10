@@ -1146,6 +1146,69 @@ public class Tests {
         System.out.println("  dat  deep tiles " + n + " min " + lo + " NB=" + vn.bolac.host.EntityLayout.NB);
     }
 
+    /** Liệt kê các hộp thoại (f.b) và id chuỗi gợi ý dòng đầu của từng hộp. */
+    static void dialogTable() {
+        newCustom(5);
+        for (int i = 0; i < 40 && field("a", short[].class) == null; i++) sleep(500);
+        sleep(1000);
+        System.out.println("  dlg class " + Runtime2d.current().getClass());
+        for (java.lang.reflect.Field ff : Runtime2d.current().getClass().getDeclaredFields()) if (ff.getType().isArray()) System.out.println("  dlg fld " + ff.getName() + " " + ff.getType().getSimpleName());
+        byte[] a = (byte[]) field("a", byte[].class);
+        short[] S = (short[]) field("a", short[].class);
+        byte[] p = (byte[]) field("p", byte[].class);
+        for (int ai = 0; ai < 120; ai++) {
+            int aS = a[S[310] + ai] & 255;
+            int n = (a[S[310] + ai + 1] & 255) - aS;
+            if (n <= 0 || n > 20) continue;
+            StringBuilder sb = new StringBuilder("  dlg ai=" + ai + " lines=" + n + " texts:");
+            for (int k = 0; k < n; k++) {
+                int an = a[S[311] + 458 + aS + k];
+                int ti = an > 100 ? an : an == 99 ? p[0] : an > 0 ? p[an] : an;
+                sb.append(' ').append(ti);
+            }
+            System.out.println(sb);
+        }
+    }
+
+    /** Chờ hộp thoại (Q==17) hiện ra và in id hộp thoại ai. */
+    static void hintProbe() {
+        newCustom(5);
+        sleep(1500);
+        spawnMany(Integer.getInteger("tribes.pop", 30));
+        GameState.setSpeed(10);
+        long t0 = System.currentTimeMillis();
+        int last = -1;
+        while (System.currentTimeMillis() - t0 < Integer.getInteger("tribes.probeMs", 120000)) {
+            int q = GameState.getByte("Q", -1);
+            if (q == 17 && last != 17) {
+                System.out.println("  hint Q=17 ai=" + GameState.getByte("ai", -1) + " ao=" + GameState.getByte("ao", -1) + " aj=" + GameState.getByte("aj", -1) + " ak=" + GameState.getByte("ak", -1) + " R=" + GameState.getByte("R", -1) + " t=" + (System.currentTimeMillis() - t0) / 1000);
+                System.out.println("  hint text " + msgLines());
+                for (StackTraceElement[] st : Thread.getAllStackTraces().values()) for (StackTraceElement e : st) if (e.getClassName().equals("b") || e.getClassName().equals("f")) System.out.println("  hint stk " + e);
+                break;
+            }
+            last = q;
+            sleep(50);
+        }
+        System.out.println("  hint done");
+    }
+
+    /** Gọi thẳng hộp thoại f.b(id) cho các id gợi ý và chụp màn hình, để biết id nào là lời thoại gì. */
+    static void dlgShot() throws Exception {
+        newCustom(5);
+        sleep(2500);
+        Object g = Runtime2d.current();
+        java.lang.reflect.Method bm = g.getClass().getDeclaredMethod("b", int.class);
+        bm.setAccessible(true);
+        for (int id : new int[] {60, 61, 62}) {
+            bm.invoke(g, id);
+            sleep(800);
+            snap("dlg" + id);
+            System.out.println("  dat  dlg " + id + " Q=" + GameState.getByte("Q", -1));
+            GameState.setByte("Q", 1);
+            sleep(300);
+        }
+    }
+
     /** In dữ liệu địa hình quanh hàng 47 của map mới. */
     static void terrainRows() {
         newCustom(5);

@@ -210,6 +210,7 @@ public final class Restride implements Opcodes {
     }
 
     static int shifted;
+    static int dialogsOff;
     static final java.util.Set<String> noShift = new java.util.HashSet<>();
 
     /** Hằng mã ô trong [-130,-61] (vật thể, mã đặc biệt) của lớp b, f, H: dời xuống 2*(NB-30) trừ chỗ có luật riêng. */
@@ -242,6 +243,17 @@ public final class Restride implements Opcodes {
                 m.instructions.insert(ins[i], l);
                 m.instructions.remove(ins[i]);
                 shifted++;
+                continue;
+            }
+            // bỏ hộp thoại nhân vật khi gặp địch / bị ăn thịt / bị bắt trẻ (f.b(I)V trong b.x() và b.i(I)):
+            // thông báo "Phát hiện địch!" ở dải dưới (b.b(III)V gọi ngay trước đó) vẫn còn
+            if (ins[i] instanceof MethodInsnNode && cn.name.equals("b")
+                    && ((m.name.equals("x") && m.desc.equals("()V")) || (m.name.equals("i") && m.desc.equals("(I)V")))
+                    && ((MethodInsnNode) ins[i]).owner.equals("f") && ((MethodInsnNode) ins[i]).name.equals("b")
+                    && ((MethodInsnNode) ins[i]).desc.equals("(I)V")) {
+                m.instructions.insert(ins[i], new InsnNode(POP2));
+                m.instructions.remove(ins[i]);
+                dialogsOff++;
                 continue;
             }
             String[] r = idRules.get(key);
@@ -302,7 +314,7 @@ public final class Restride implements Opcodes {
                 Files.write(out.resolve(p.getFileName()), cw.toByteArray());
             }
         }
-        System.out.println("Restride: " + teamSites + " cho x*50 theo phe, " + arraysGrown + " mang phong to, " + rulesApplied + " luat gioi han nguoi da ap dung, " + shifted + " hang so ma o doi, " + sites + " cho truy cap bang, " + changed + " hang so doi, "
+        System.out.println("Restride: " + dialogsOff + " hop thoai gap dich da bo, " + teamSites + " cho x*50 theo phe, " + arraysGrown + " mang phong to, " + rulesApplied + " luat gioi han nguoi da ap dung, " + shifted + " hang so ma o doi, " + sites + " cho truy cap bang, " + changed + " hang so doi, "
                 + skipped + " cho theo bang co so, " + conflicts + " xung dot");
         for (String s : problems) System.out.println("  ! " + s);
         if (conflicts > 0) System.exit(1);
