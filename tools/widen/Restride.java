@@ -225,6 +225,25 @@ public final class Restride implements Opcodes {
         AbstractInsnNode[] ins = m.instructions.toArray();
         for (int i = 0; i < ins.length; i++) {
             String key = cn.name + "." + m.name + m.desc + "@" + i;
+            // "iinc v, -61": đổi mã vật thể (dương) thành chỉ số bảng vật thể; mã đã dời 2*(NB-30) nên phải trừ thêm phần dời,
+            // không thì vật thể có mã sâu hơn -110 làm tràn bảng e_w (cắt cụt vòng vẽ địa hình)
+            if (ins[i] instanceof IincInsnNode && ins[i].getOpcode() == IINC && ((IincInsnNode) ins[i]).incr == -61
+                    && (cn.name.equals("b") || cn.name.equals("f") || cn.name.equals("H"))) {
+                int v = ((IincInsnNode) ins[i]).var;
+                InsnList l = new InsnList();
+                l.add(new VarInsnNode(ILOAD, v));
+                l.add(new LdcInsnNode(61));
+                l.add(new FieldInsnNode(GETSTATIC, "vn/bolac/host/EntityLayout", "NB", "I"));
+                l.add(new LdcInsnNode(30)); l.add(new InsnNode(ISUB));
+                l.add(new InsnNode(ICONST_2)); l.add(new InsnNode(IMUL));
+                l.add(new InsnNode(IADD));
+                l.add(new InsnNode(ISUB));
+                l.add(new VarInsnNode(ISTORE, v));
+                m.instructions.insert(ins[i], l);
+                m.instructions.remove(ins[i]);
+                shifted++;
+                continue;
+            }
             String[] r = idRules.get(key);
             if (r == null) {
                 if (shiftEligible(cn, ins[i]) && !noShift.contains(key)) {

@@ -1029,6 +1029,52 @@ public class Tests {
         check("khong hang den trong anh ghep khi co thong bao", vn.bolac.host.Wide.statGapRows == 0);
     }
 
+    /** Zoom 1: kéo camera xuống dưới làng, chụp: game gốc có vẽ địa hình dưới hàng 47 không. */
+    static void panDown1() {
+        newCustom(5);
+        sleep(1500);
+        for (int i = 0; i < 12; i++) {
+            for (int k = 0; k < 6; k++) { Touch.pan(0, -9f); sleep(10); }
+            sleep(300);
+            System.out.println("  dat  K=" + GameState.getByte("K", -1) + " I=" + GameState.getByte("I", -1));
+            if (i % 3 == 2) snap("pd" + i);
+        }
+    }
+
+    /** Ô có mã vật thể âm sâu (-111 trở xuống): đếm, và vẽ thật có ném lỗi không. */
+    static void deepCodes() throws Exception {
+        newCustom(5);
+        sleep(1500);
+        short[][] bw = (short[][]) field("b_w", short[][].class);
+        short[][] cw = (short[][]) field("c", short[][].class);
+        int n = 0, lo = 0;
+        for (int r = 0; r < cw.length; r++) for (int c = 0; c < cw[r].length; c++) if (cw[r][c] <= -111 && cw[r][c] >= -153) { if (n++ < 12) System.out.println("  dat  deep " + c + "," + r + " b_w=" + (bw[r][c] & 255) + " c=" + cw[r][c]); lo = Math.min(lo, cw[r][c]); }
+        Object g = Runtime2d.current();
+        java.lang.reflect.Method om = g.getClass().getDeclaredMethod("o");
+        om.setAccessible(true);
+        for (int[] v : new int[][] {{24, 38}, {10, 38}, {0, 0}}) {
+            GameState.setByte("I", v[0]); GameState.setByte("K", v[1]);
+            GameState.setInt("ah", 0); GameState.setInt("ai", 0); GameState.setInt("aj", 20); GameState.setInt("ak", 13);
+            try { om.invoke(g); System.out.println("  dat  real o() ok at " + v[0] + "," + v[1]); }
+            catch (Throwable t) { System.out.println("  dat  real o() THROWS at " + v[0] + "," + v[1] + " : " + t.getCause()); throw new AssertionError("ve dia hinh nem loi: " + t.getCause()); }
+        }
+        System.out.println("  dat  deep tiles " + n + " min " + lo + " NB=" + vn.bolac.host.EntityLayout.NB);
+    }
+
+    /** In dữ liệu địa hình quanh hàng 47 của map mới. */
+    static void terrainRows() {
+        newCustom(5);
+        sleep(1500);
+        short[][] bw = (short[][]) field("b_w", short[][].class);
+        short[][] cw = (short[][]) field("c", short[][].class);
+        System.out.println("  dat  b_w " + bw.length + " hang, hang 0 dai " + bw[0].length + "; c " + cw.length + " hang, dai " + cw[0].length + "; d=" + GameState.getShort("d", 0) + " c=" + GameState.getShort("c", 0));
+        for (int r = 40; r < 56; r++) {
+            StringBuilder sb = new StringBuilder("  dat  hang " + r + ": ");
+            for (int c = 8; c < 22; c++) sb.append(bw[r][c] & 255).append('/').append(cw[r][c]).append(' ');
+            System.out.println(sb);
+        }
+    }
+
     /** Dò trạng thái thanh HUD khi game hiện thông báo (dân chết, phát hiện địch). */
     static void msgProbe() {
         newCustom(5);
