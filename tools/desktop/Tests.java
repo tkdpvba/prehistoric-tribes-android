@@ -1209,6 +1209,46 @@ public class Tests {
         }
     }
 
+    /** Đo độ đều của khung hình khi kéo bản đồ ở mức thu nhỏ: khoảng cách giữa hai lần present. */
+    static void panJitter() throws Exception {
+        newCustom(5);
+        sleep(1500);
+        float target = Float.parseFloat(System.getProperty("tribes.zoom", "0.67"));
+        for (int i = 0; i < 12 && Math.abs(vn.bolac.host.Camera.zoom() - target) > 0.04f; i++) {
+            float z = vn.bolac.host.Camera.zoom();
+            Touch.zoom(target / z > 1 ? Math.min(1.5f, target / z) : Math.max(0.67f, target / z), 213, 120);
+            sleep(250);
+        }
+        sleep(800);
+        final java.util.ArrayList<Long> stamps = new java.util.ArrayList<Long>();
+        final boolean[] run = {true};
+        Thread poll = new Thread(() -> {
+            int last = Runtime2d.presents;
+            while (run[0]) {
+                int n = Runtime2d.presents;
+                if (n != last) { stamps.add(System.nanoTime()); last = n; }
+                try { Thread.sleep(0, 500000); } catch (InterruptedException e) { return; }
+            }
+        });
+        poll.start();
+        long b = System.currentTimeMillis();
+        int step = 0;
+        while (System.currentTimeMillis() - b < 4000) {
+            float d = (step / 40) % 2 == 0 ? 1.2f : -1.2f;
+            Touch.pan(d, d * 0.6f);
+            step++;
+            sleep(16);
+        }
+        run[0] = false;
+        poll.join();
+        int n = stamps.size();
+        long[] gaps = new long[Math.max(0, n - 1)];
+        for (int i = 1; i < n; i++) gaps[i - 1] = (stamps.get(i) - stamps.get(i - 1)) / 1000000;
+        java.util.Arrays.sort(gaps);
+        System.out.println("  dat  present " + n + " trong 4s; khoang cach ms: p50=" + gaps[gaps.length / 2] + " p90=" + gaps[gaps.length * 9 / 10] + " p99=" + gaps[gaps.length * 99 / 100] + " max=" + gaps[gaps.length - 1]);
+        System.out.println("  dat  render " + vn.bolac.host.Wide.statRenders + "x " + vn.bolac.host.Wide.statRenderNs / 1000000 + "ms, blit " + vn.bolac.host.Wide.statBlits + "x " + vn.bolac.host.Wide.statBlitNs / 1000000 + "ms, skipped " + vn.bolac.host.Wide.statSkipped + ", uncovered " + vn.bolac.host.Wide.statUncovered);
+    }
+
     /** In dữ liệu địa hình quanh hàng 47 của map mới. */
     static void terrainRows() {
         newCustom(5);

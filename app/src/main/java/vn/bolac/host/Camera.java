@@ -234,7 +234,7 @@ public final class Camera {
         }
         long now = System.currentTimeMillis();
         if (speedX != 0 || speedY != 0) {
-            long dt = Math.min(50, now - flingTime);
+            long dt = Math.min(24, now - flingTime);   // khung bị khựng không làm bản đồ nhảy một bước dài
             flingTime = now;
             pendingX += speedX * dt;
             pendingY += speedY * dt;

@@ -28,6 +28,9 @@ public final class Wide {
 
     /** Ảnh ghép còn dùng lại được khi người chơi đang kéo (mili giây), kẻo nhân vật đứng hình lâu. */
     private static final int REUSE_MS = 450;
+    /** Đang kéo / trượt: mỗi lượt dựng lại tốn hàng chục ms làm khung hình bị khựng, nên dùng lại ảnh lâu hơn
+     *  (miễn còn phủ khung nhìn); thả tay xong thì dựng lại ngay. */
+    private static final int REUSE_MOVING_MS = 2500;
     /** Số ô dựng dư mỗi phía khi đang kéo, để kéo tiếp vài khung hình không phải dựng lại. */
     private static final int OVERSCAN_COLS = 6, OVERSCAN_ROWS = 4;
     /** Mức thu nhỏ giả định khi dựng sẵn từ lúc còn ở 100% trở lên. */
@@ -128,7 +131,7 @@ public final class Wide {
                 long age = System.currentTimeMillis() - (cur == null ? 0 : cur.builtAt);
                 if (wide) {
                     if (!Camera.moving() && cur != null) return;           // nhịp game sẽ dựng lại
-                    if (cur != null && covers(cur, 2, 0) && age < REUSE_MS) return;
+                    if (cur != null && covers(cur, 2, 0) && age < (Camera.moving() ? REUSE_MOVING_MS : REUSE_MS)) return;
                     plan(game, true, 0);
                 } else {
                     if (cur != null && covers(cur, 1, PREWARM_ZOOM) && age < REUSE_MS) return;
