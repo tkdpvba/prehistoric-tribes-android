@@ -138,6 +138,7 @@ public final class BigMap {
             if (g instanceof Canvas) relocateEnemy((Canvas) g);
         } else if (enemyMoved > 0) keepEnemyHome();
         if (active && System.getProperty("tribes.wild") != null) rotateWildZone();
+        if (active) skipDialog();
         int[][] fog = fogToRestore;
         if (fog == null || GameState.getByte("v", 0) != 1) return;
         fogToRestore = null;
@@ -375,6 +376,20 @@ public final class BigMap {
             tab[1][tab[0][205] + q] = 10;           // tối đa 10 con của nhóm
             tab[1][tab[0][204] + q] = 12;           // sinh thêm sau mỗi 12 x 40 nhịp
         }
+    }
+
+    private static long lastSkip;
+    public static volatile int dialogsSkipped;
+
+    /** Trận tùy chỉnh không có hộp thoại nhân vật: nếu vẫn có hộp nào bật lên (màn 17 / 18) thì bấm "không" để đóng ngay. */
+    private static void skipDialog() {
+        int screen = GameState.getByte("Q", -1);
+        if ((screen != 17 && screen != 18) || GameState.getByte("q", -1) < 7) return;
+        long now = System.currentTimeMillis();
+        if (now - lastSkip < 150) return;
+        lastSkip = now;
+        dialogsSkipped++;
+        Touch.press(-7);
     }
 
     /** Thú của trận tùy chỉnh bị vẽ nhầm thành người đội mũ (không chọn được, nhảy cóc): bỏ hẳn nơi sinh thú và xóa thú đã có. */

@@ -1317,6 +1317,43 @@ public class Tests {
         for (int n = 0; n < 22; n++) if (e[ra + 7 * 22 + n] != 0) System.out.println("  dat  beast " + n + " (" + e[ra + n] + "," + e[ra + 22 + n] + ") kind " + e[ra + 8 * 22 + n]);
     }
 
+    static void dialogHunt() throws Exception {
+        newCustom(5);
+        sleep(2000);
+        GameState.setSpeed(10);
+        final boolean[] run = {true};
+        final StringBuilder log = new StringBuilder();
+        Thread t = new Thread(() -> {
+            int last = -999;
+            while (run[0]) {
+                int q = GameState.getByte("Q", -1);
+                if (q != last) {
+                    log.append("Q ").append(last).append("->").append(q).append(" ai=").append(GameState.getByte("ai", -1)).append(" mapq=").append(GameState.getByte("q", -1)).append('\n');
+                    if (q == 17 || q == 18) for (java.util.Map.Entry<Thread, StackTraceElement[]> en : Thread.getAllStackTraces().entrySet()) { StackTraceElement[] st = en.getValue(); if (st.length > 0 && st[st.length - 1].getClassName().startsWith("vn.bolac") || en.getKey().getName().toLowerCase().contains("game")) { log.append(" T ").append(en.getKey().getName()).append(": "); for (int i = 0; i < Math.min(6, st.length); i++) log.append(st[i]).append(" | "); log.append('\n'); } }
+                    last = q;
+                }
+                try { Thread.sleep(1); } catch (Exception ex) { }
+            }
+        });
+        t.start();
+        java.lang.reflect.Method m2 = Class.forName("vn.bolac.host.ModMenu").getDeclaredMethod("spawn", javax.microedition.lcdui.Canvas.class, short[].class, int.class);
+        m2.setAccessible(true);
+        short[] e = GameState.getWords("e");
+        for (int i = 0; i < 6; i++) { m2.invoke(null, (javax.microedition.lcdui.Canvas) vn.bolac.host.Runtime2d.current(), e, 0); m2.invoke(null, (javax.microedition.lcdui.Canvas) vn.bolac.host.Runtime2d.current(), e, 1); sleep(500); }
+        sleep(Integer.getInteger("tribes.ms", 60000));
+        run[0] = false;
+        System.out.println("  dat  log:\n" + log);
+    }
+
+    static void skipDlg() {
+        newCustom(5);
+        sleep(2500);
+        System.out.println("  dat  Q truoc " + GameState.getByte("Q", -1));
+        GameState.setByte("Q", 17);
+        sleep(1500);
+        System.out.println("  dat  Q sau " + GameState.getByte("Q", -1) + " skipped " + vn.bolac.host.BigMap.dialogsSkipped);
+    }
+
     static void enemyDrift() {
         newCustom(5);
         sleep(2500);
