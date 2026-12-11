@@ -516,7 +516,7 @@ public final class Touch {
                 });
                 break;
             case Hud.MINI: {
-                float[] at = Minimap.toMap(downX, downY, Runtime2d.width(), 22);
+                float[] at = Minimap.toMap(downX, downY, Runtime2d.width(), Minimap.panelTop());
                 if (at != null) Camera.jumpTo(at[0], at[1]);
                 break;
             }

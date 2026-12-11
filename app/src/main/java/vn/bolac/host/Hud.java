@@ -38,7 +38,7 @@ public final class Hud {
             PICK = 100;
     // hàng nút bên phải: dưới bảng thông tin người đang chọn (cao tới y = 48) để không đè chữ
     /** Hàng nút bên phải đứng yên dưới bản đồ cỡ đầy đủ, nên bấm nút bản đồ nhiều lần không bị trượt chỗ. */
-    private static int gearY() { return 98; }   // ngay dưới khung bản đồ nhỏ (đáy khung ở y = 95)
+    private static int gearY() { return 98 + (Minimap.panelTop() - BAR); }   // ngay dưới khung bản đồ nhỏ (đáy khung ở y = 95)
 
     private static final int SIZE = 30, CORNER_W = 36;       // nút ✓ ✗ và nút góc dưới
     private static final int SMALL = 24;                     // nút cài đặt, tua, xây, báo động...
@@ -165,9 +165,12 @@ public final class Hud {
 
         if (mode <= 1) {
             // nằm dưới thanh tài nguyên để không đè lên số liệu
+            // bảng nhân vật (chọn 1 dân) cao hơn thanh tài nguyên: bản đồ nhỏ và các nút bên phải dời xuống dưới bảng để khỏi che thông tin
+            Minimap.setPanelTop(Math.max(BAR, top));
             int gy = gearY();
-            if (Minimap.size() > 0) list.add(new Button(MINI, null, Minimap.x(w), Minimap.y(BAR), Minimap.size(), Minimap.size()));
-            if (!NO_HUD) Minimap.draw(screen, BAR);
+            int mt = Minimap.panelTop();
+            if (Minimap.size() > 0) list.add(new Button(MINI, null, Minimap.x(w), Minimap.y(mt), Minimap.size(), Minimap.size()));
+            if (!NO_HUD) Minimap.draw(screen, mt);
             list.add(new Button(GEAR, "gear", w - SMALL - 3, gy, SMALL, SMALL));
             list.add(new Button(SPEED, "speed", w - 2 * SMALL - 7, gy, SMALL, SMALL));
             String rally = GameState.getBoolean("L", false) || GameState.getBoolean("M", false)
@@ -190,8 +193,6 @@ public final class Hud {
             }
         }
         if (!NO_HUD) frame(g, w, h, top, bottom);
-        // bảng nhân vật cao hơn thanh tài nguyên: viền vừa vẽ không được cắt ngang bản đồ nhỏ, vẽ lại bản đồ nhỏ lên trên
-        if (!NO_HUD && top > BAR && mode <= 1) Minimap.draw(screen, BAR);
         String leftIcon = corner(screen, false), rightIcon = corner(screen, true);
         if (mode == 0) {
             // hai biểu tượng góc đã được thay bằng nút búa và bánh răng

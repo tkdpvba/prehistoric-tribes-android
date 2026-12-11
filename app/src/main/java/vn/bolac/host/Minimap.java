@@ -36,6 +36,10 @@ final class Minimap {
 
     private Minimap() {}
 
+    private static volatile int panelTop = 22;
+    static int panelTop() { return panelTop; }
+    static void setPanelTop(int top) { panelTop = top; }
+
     static int x(int screenWidth) { return screenWidth - size() - MARGIN; }
     static int y(int top) { return top + MARGIN; }
 

@@ -291,6 +291,21 @@ public final class Restride implements Opcodes {
                     m.instructions.set(n, new MethodInsnNode(INVOKESTATIC, "vn/bolac/host/Dbg", "sastore", "([SII)V", false));
             }
         }
+        // f.b(I)V mở hộp thoại nhân vật: ở trận tùy chỉnh (q >= 7) bỏ hẳn, chỉ chiến dịch mới có hội thoại
+        if (cn.name.equals("f") && m.name.equals("b") && m.desc.equals("(I)V")) {
+            InsnList pre = new InsnList();
+            LabelNode keep = new LabelNode();
+            pre.add(new VarInsnNode(ALOAD, 0));
+            pre.add(new FieldInsnNode(GETFIELD, "f", "q", "B"));
+            pre.add(new IntInsnNode(BIPUSH, 7));
+            pre.add(new JumpInsnNode(IF_ICMPLT, keep));
+            pre.add(new VarInsnNode(ILOAD, 1));
+            pre.add(new JumpInsnNode(IFLT, keep));
+            pre.add(new InsnNode(RETURN));
+            pre.add(keep);
+            m.instructions.insert(pre);
+            dialogsOff++;
+        }
     }
 
     static int conflicts0, changed, conflicts, skipped, sites;

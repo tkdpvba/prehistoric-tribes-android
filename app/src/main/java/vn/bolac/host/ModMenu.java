@@ -180,8 +180,57 @@ public final class ModMenu {
         return n;
     }
 
+    /** Dân mới xuất hiện quanh nhà trẻ (loại 10) của phe, không có thì quanh lều trưởng tộc (loại 3); trả về số dân thêm được, -1 nếu phe không có hai công trình đó. */
+    private static int spawnAtHome(Canvas game, short[] e, int team, int count) {
+        int nb = EntityLayout.NB;
+        int[] home = null;
+        for (int want : new int[] {10, 3}) {
+            for (int id = 1 + team * nb; id <= (team + 1) * nb && home == null; id++) {
+                if (e[EntityLayout.map(8505) + id] <= 0 || e[EntityLayout.map(8749) + id] != want) continue;
+                home = new int[] {e[EntityLayout.map(8383) + id], e[EntityLayout.map(8444) + id]};
+            }
+            if (home != null) break;
+        }
+        if (home == null) return -1;
+        short[][] cells = GameState.getWordTable("c");
+        java.lang.reflect.Method make = null;
+        for (Method m : game.getClass().getDeclaredMethods()) {
+            Class<?>[] t = m.getParameterTypes();
+            if (m.getName().equals("a") && t.length == 5 && t[0] == short.class && t[4] == short.class && m.getReturnType() == short.class) make = m;
+        }
+        if (make == null || cells == null) return -1;
+        make.setAccessible(true);
+        int added = 0;
+        for (int r = 1; r <= 8 && added < count; r++) {
+            for (int dy = -r; dy <= r && added < count; dy++) {
+                for (int dx = -r; dx <= r && added < count; dx++) {
+                    if (Math.max(Math.abs(dx), Math.abs(dy)) != r) continue;
+                    int x = home[0] + dx, y = home[1] + dy;
+                    if (x < 2 || y < 2 || x >= cells[0].length - 2 || y >= cells.length - 2 || cells[y][x] != 0) continue;
+                    try {
+                        int id = (Short) make.invoke(game, (short) team, (short) x, (short) y, (short) 2, (short) (added % 2 == 0 ? 0 : 32));
+                        if (System.getProperty("tribes.dbgspawn") != null) System.out.println("  dbg spawn " + x + "," + y + " -> id " + id + " cell " + cells[y][x]);
+                        if (id < 0) return added;
+                        added++;
+                        cells[y][x] = (short) id;
+                    } catch (Exception ex) {
+                        ex.printStackTrace();
+                        return added;
+                    }
+                }
+            }
+        }
+        return added;
+    }
+
     private static void spawn(Canvas game, short[] e, int team) {
         int before = living(e, team);
+        if (spawnAtHome(game, e, team, 5) >= 0) {
+            int added = Math.max(0, living(e, team) - before);
+            String who = team == 0 ? " dân ta" : " dân địch";
+            message = added == 5 ? "Đã thêm 5" + who : added == 0 ? "Không thêm được" + who : "Đã đầy, chỉ thêm " + added + who;
+            return;
+        }
         try {
             for (Method m : Class.forName("H").getDeclaredMethods()) {
                 if (m.getName().equals("spawn")) {

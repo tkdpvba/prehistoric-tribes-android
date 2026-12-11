@@ -1579,6 +1579,24 @@ public class Tests {
         snap("selpanel");
     }
 
+    static void hackSpawn() throws Exception {
+        newCustom(5);
+        sleep(2000);
+        short[] e = GameState.getWords("e");
+        java.lang.reflect.Method m = Class.forName("vn.bolac.host.ModMenu").getDeclaredMethod("spawn", javax.microedition.lcdui.Canvas.class, short[].class, int.class);
+        m.setAccessible(true);
+        for (int team = 0; team < 2; team++) {
+            int[] before = new int[1];
+            java.util.HashSet<Integer> had = new java.util.HashSet<>();
+            int np = vn.bolac.host.EntityLayout.NP;
+            for (int id = 1 + team * np; id <= (team + 1) * np; id++) if (e[m(1919) + id] != 0) had.add(id);
+            m.invoke(null, (javax.microedition.lcdui.Canvas) vn.bolac.host.Runtime2d.current(), e, team);
+            StringBuilder sb = new StringBuilder();
+            for (int id = 1 + team * np; id <= (team + 1) * np; id++) if (e[m(1919) + id] != 0 && !had.contains(id)) sb.append(id).append("(").append(e[id]).append(",").append(e[m(101) + id]).append(") ");
+            System.out.println("  dat  spawn team " + team + " moi: " + sb);
+        }
+    }
+
     /** In dữ liệu địa hình quanh hàng 47 của map mới. */
     static void terrainRows() {
         newCustom(5);
