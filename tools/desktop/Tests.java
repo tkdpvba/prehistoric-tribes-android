@@ -1597,6 +1597,47 @@ public class Tests {
         }
     }
 
+    static void enemyShot() throws Exception {
+        newCustom(5);
+        sleep(2000);
+        try { java.lang.reflect.Method tf = Class.forName("vn.bolac.host.Fog").getDeclaredMethod("toggleFull"); tf.setAccessible(true); tf.invoke(null); } catch (Exception ex) { ex.printStackTrace(); }
+        short[] e = GameState.getWords("e");
+        int np = vn.bolac.host.EntityLayout.NP;
+        int id = 0;
+        for (int i = np + 1; i <= 2 * np; i++) if (e[m(1919) + i] != 0) { id = i; break; }
+        int x = e[id], y = e[m(101) + id];
+        System.out.println("  dat  enemy " + id + " (" + x + "," + y + ")");
+        java.lang.reflect.Method jt = Class.forName("vn.bolac.host.Camera").getDeclaredMethod("jumpTo", float.class, float.class); jt.setAccessible(true);
+        int RS = vn.bolac.host.Screen16x9.RENDER;
+        jt.invoke(null, (x + 0.5f) * 22f * RS, (y + 0.5f) * 16f * RS);
+        sleep(3000);
+        snap("enemy0");
+    }
+
+    static void animalShot() {
+        newCustom(5);
+        sleep(1500);
+        try { java.lang.reflect.Method tf = Class.forName("vn.bolac.host.Fog").getDeclaredMethod("toggleFull"); tf.setAccessible(true); tf.invoke(null); } catch (Exception ex) { ex.printStackTrace(); }
+        short[] e = GameState.getWords("e");
+        int ra = vn.bolac.host.EntityLayout.RA;
+        int shot = 0;
+        try {
+            java.lang.reflect.Method sb = Class.forName("vn.bolac.host.BigMap").getDeclaredMethod("spawnBeast", javax.microedition.lcdui.Canvas.class, int.class, int.class, int.class, int.class);
+            sb.setAccessible(true);
+            for (int k = 1; k <= 3; k++) sb.invoke(null, (javax.microedition.lcdui.Canvas) vn.bolac.host.Runtime2d.current(), k, 10 + 3 * k, 33, 0);
+        } catch (Exception ex) { ex.printStackTrace(); }
+        sleep(500);
+        for (int n = 0; n < 22 && shot < 3; n++) {
+            if (e[ra + 7 * 22 + n] == 0 || e[ra + n] > 25) continue;
+            int x = e[ra + n], y = e[ra + 22 + n];
+            try { java.lang.reflect.Method jt = Class.forName("vn.bolac.host.Camera").getDeclaredMethod("jumpTo", float.class, float.class); jt.setAccessible(true); int RS = vn.bolac.host.Screen16x9.RENDER; jt.invoke(null, (x + 0.5f) * 22f * RS, (y + 0.5f) * 16f * RS); } catch (Exception ex) { ex.printStackTrace(); }
+            sleep(2500);
+            System.out.println("  dat  animal " + n + " (" + x + "," + y + ") kind7=" + e[ra + 7 * 22 + n] + " col8=" + e[ra + 8 * 22 + n] + " col9=" + e[ra + 9 * 22 + n]);
+            snap("animal" + n);
+            shot++;
+        }
+    }
+
     /** In dữ liệu địa hình quanh hàng 47 của map mới. */
     static void terrainRows() {
         newCustom(5);
