@@ -1250,6 +1250,73 @@ public class Tests {
     }
 
     /** Quân địch có ở lại gần bộ lạc địch mới (góc dưới phải) hay lại kéo về chỗ cũ (góc trên trái) sau một lúc chạy game. */
+    static void ghostScan() {
+        newCustom(5);
+        sleep(2500);
+        GameState.setSpeed(10);
+        short[] e = GameState.getWords("e");
+        int np = vn.bolac.host.EntityLayout.NP;
+        for (int round = 0; round < 4; round++) {
+            sleep(15000);
+            short[][] cc = GameState.getWordTable("c");
+            StringBuilder sb = new StringBuilder();
+            int bad = 0, n = 0;
+            java.util.TreeMap<Integer, Integer> jobs = new java.util.TreeMap<>();
+            for (int id = 1; id <= 2 * np; id++) {
+                if (e[m(1919) + id] <= 0) continue;
+                n++;
+                int x = e[id], y = e[m(101) + id];
+                jobs.merge((id > np ? 1000 : 0) + e[m(2828) + id], 1, Integer::sum);
+                int c = (y >= 0 && y < 128 && x >= 0 && x < 128) ? cc[y][x] : -1;
+                if (c != id) { bad++; if (bad <= 6) sb.append(" ").append(id).append("(").append(x).append(",").append(y).append(" cell ").append(c).append(" job ").append(e[m(2828) + id]).append(")"); }
+            }
+            System.out.println("  dat  vong " + round + " song " + n + " lech cell " + bad + sb + " jobs " + jobs);
+        }
+    }
+
+    static void typeShot() throws Exception {
+        newCustom(5);
+        sleep(2000);
+        Object game = vn.bolac.host.Runtime2d.current();
+        java.lang.reflect.Method make = null;
+        for (java.lang.reflect.Method mm : game.getClass().getDeclaredMethods()) {
+            Class<?>[] t = mm.getParameterTypes();
+            if (mm.getName().equals("a") && t.length == 5 && t[0] == short.class && t[4] == short.class && mm.getReturnType() == short.class) make = mm;
+        }
+        make.setAccessible(true);
+        short[][] cells = GameState.getWordTable("c");
+        int placed = 0;
+        for (int ty = 0; ty < 12; ty++) {
+            for (int g = 0; g < 2; g++) {
+                int x = 6 + ty, y = 28 + g * 2;
+                if (cells[y][x] != 0) { System.out.println("  dat  occupied " + x + "," + y); continue; }
+                try { int id = (Short) make.invoke(game, (short) 0, (short) x, (short) y, (short) ty, (short) (g * 32)); cells[y][x] = (short) id; placed++; } catch (Exception ex) { System.out.println("  dat  fail type " + ty); }
+            }
+        }
+        System.out.println("  dat  placed " + placed);
+        java.lang.reflect.Method jt = Class.forName("vn.bolac.host.Camera").getDeclaredMethod("jumpTo", float.class, float.class); jt.setAccessible(true);
+        int RS = vn.bolac.host.Screen16x9.RENDER;
+        jt.invoke(null, 12f * 22f * RS, 29.5f * 16f * RS);
+        sleep(3000);
+        snap("types");
+    }
+
+    static void beastShot() throws Exception {
+        newCustom(5);
+        sleep(2000);
+        Object game = vn.bolac.host.Runtime2d.current();
+        java.lang.reflect.Method sb = Class.forName("vn.bolac.host.BigMap").getDeclaredMethod("spawnBeast", javax.microedition.lcdui.Canvas.class, int.class, int.class, int.class, int.class);
+        sb.setAccessible(true);
+        for (int k = 0; k < 3; k++) sb.invoke(null, (javax.microedition.lcdui.Canvas) game, k, 10 + 3 * k, 41, 0);
+        java.lang.reflect.Method jt = Class.forName("vn.bolac.host.Camera").getDeclaredMethod("jumpTo", float.class, float.class); jt.setAccessible(true);
+        int RS = vn.bolac.host.Screen16x9.RENDER;
+        jt.invoke(null, 14f * 22f * RS, 40f * 16f * RS);
+        for (int i = 0; i < 3; i++) { sleep(800); snap("beast" + i); }
+        short[] e = GameState.getWords("e");
+        int ra = vn.bolac.host.EntityLayout.RA;
+        for (int n = 0; n < 22; n++) if (e[ra + 7 * 22 + n] != 0) System.out.println("  dat  beast " + n + " (" + e[ra + n] + "," + e[ra + 22 + n] + ") kind " + e[ra + 8 * 22 + n]);
+    }
+
     static void enemyDrift() {
         newCustom(5);
         sleep(2500);
@@ -1607,6 +1674,11 @@ public class Tests {
         for (int i = np + 1; i <= 2 * np; i++) if (e[m(1919) + i] != 0) { id = i; break; }
         int x = e[id], y = e[m(101) + id];
         System.out.println("  dat  enemy " + id + " (" + x + "," + y + ")");
+        if (System.getProperty("tribes.tele") != null) {
+            for (int k = 0; k < 4; k++) { int j = id + k; e[j] = (short) (13 + k); e[m(101) + j] = (short) 39; }
+            try { java.lang.reflect.Method tf2 = Class.forName("vn.bolac.host.Fog").getDeclaredMethod("toggleFull"); tf2.setAccessible(true); tf2.invoke(null); } catch (Exception ex) { }
+            x = 14; y = 39;
+        }
         java.lang.reflect.Method jt = Class.forName("vn.bolac.host.Camera").getDeclaredMethod("jumpTo", float.class, float.class); jt.setAccessible(true);
         int RS = vn.bolac.host.Screen16x9.RENDER;
         jt.invoke(null, (x + 0.5f) * 22f * RS, (y + 0.5f) * 16f * RS);
