@@ -320,7 +320,7 @@ public class Tests {
         newCampaign();
         background();
         sleep(2000);
-        tapWait(411, 124, 1500);                 // bánh răng
+        tapWait(411, 110, 1500);                 // bánh răng
         check("dang o menu tam dung (Q=" + q() + ")", v() == 0 && (q() == 10 || q() == 11));
         byte[] before = bytes(slot());
         int at = ticks();
@@ -434,13 +434,13 @@ public class Tests {
 
         // tốc độ, bản đồ nhỏ, cài đặt
         int speed = GameState.modSpeed();
-        tapWait(383, 124, 800);
+        tapWait(383, 110, 800);
         check("nut toc do: x" + speed + " -> x" + GameState.modSpeed(), GameState.modSpeed() != speed);
-        for (int i = 0; i < 3; i++) tapWait(383, 124, 500);
+        for (int i = 0; i < 3; i++) tapWait(383, 110, 500);
         check("quay het vong ve x" + speed, GameState.modSpeed() == speed);
-        for (int i = 0; i < 3; i++) tapWait(411, 182, 600);     // to -> nho -> an -> to
+        for (int i = 0; i < 3; i++) tapWait(411, 168, 600);     // to -> nho -> an -> to
         check("nut ban do chi doi co ban do nho, van dang choi", playing() && v() == 1);
-        tapWait(411, 124, 1500);
+        tapWait(411, 110, 1500);
         check("banh rang mo menu tam dung", v() == 0 && (q() == 10 || q() == 11));
         Touch.back();
         sleep(1500);
@@ -548,7 +548,7 @@ public class Tests {
         Touch.back();
         all.add(measureFrom(tag + " dong menu hack", start, () -> !GameState.modOpen()));
         sleep(400);
-        all.add(measure(tag + " mo cai dat", 411, 124, () -> v() == 0));
+        all.add(measure(tag + " mo cai dat", 411, 110, () -> v() == 0));
         sleep(600);
         start = System.nanoTime();
         Touch.back();
@@ -1452,6 +1452,133 @@ public class Tests {
         System.out.println("  dat  rb " + rb + " vals " + a);
     }
 
+    static void smallWater() {
+        newCustom(5);
+        sleep(1500);
+        short[][] t = (short[][]) field("b", short[][].class);
+        int H = t.length, W = t[0].length; boolean[][] seen = new boolean[H][W];
+        for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) {
+            int id = t[y][x] & 255;
+            if (seen[y][x] || !(id >= 6 && id <= 8)) continue;
+            java.util.ArrayDeque<int[]> q = new java.util.ArrayDeque<>(); q.add(new int[]{x, y}); seen[y][x] = true; int n = 0; StringBuilder sb = new StringBuilder();
+            while (!q.isEmpty()) { int[] c = q.poll(); n++; if (n <= 8) sb.append("(").append(c[0]).append(",").append(c[1]).append(":").append(t[c[1]][c[0]] & 255).append(") ");
+                for (int[] d : new int[][]{{1,0},{-1,0},{0,1},{0,-1}}) { int nx = c[0] + d[0], ny = c[1] + d[1]; if (nx < 0 || ny < 0 || nx >= W || ny >= H || seen[ny][nx]) continue; int i2 = t[ny][nx] & 255; if (i2 >= 6 && i2 <= 8) { seen[ny][nx] = true; q.add(new int[]{nx, ny}); } } }
+            if (n <= 12) System.out.println("  dat  nuoc nho " + n + " o: " + sb);
+        }
+        StringBuilder h = new StringBuilder(); int[] cnt = new int[256]; for (short[] r : t) for (short v : r) cnt[v & 255]++;
+        for (int i = 0; i < 256; i++) if (cnt[i] > 0 && i < 50) h.append(i).append("=").append(cnt[i]).append(" ");
+        System.out.println("  dat  hist " + h);
+    }
+
+    static void objTypes() {
+        newCustom(5);
+        sleep(1500);
+        short[] e = GameState.getWords("e");
+        short[][] t = (short[][]) field("b", short[][].class);
+        int ty = vn.bolac.host.EntityLayout.map(9833), ox = vn.bolac.host.EntityLayout.map(9733), oy = vn.bolac.host.EntityLayout.map(9783);
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < 50; i++) if (e[ty + i] != 0) sb.append(i).append(": t").append(e[ty + i]).append(" (").append(e[ox + i]).append(",").append(e[oy + i]).append(") tile ").append(e[oy + i] < t.length && e[ox + i] < t[0].length ? t[e[oy + i]][e[ox + i]] & 255 : -1).append("\n");
+        System.out.println("  dat  objs thingsPlaced=" + vn.bolac.host.BigMap.thingsPlaced + "\n" + sb);
+    }
+
+    static short[][] tiles128() throws Exception {
+        Object g = vn.bolac.host.Runtime2d.current();
+        for (java.lang.reflect.Field fl : g.getClass().getDeclaredFields()) {
+            if (fl.getType() != short[][].class) continue;
+            fl.setAccessible(true);
+            short[][] a = (short[][]) fl.get(g);
+            if (a != null && a.length >= 128 && a[0].length >= 128) { System.out.println("  dat  tiles field " + fl.getName() + " " + a.length + "x" + a[0].length); if (fl.getName().startsWith("b")) return a; }
+        }
+        return null;
+    }
+
+    /** Ô nền chạm sa mạc / nước nhỏ: in vùng quanh các ô nước nhỏ lẻ trong bản đồ 128. */
+    static void waterIslands() throws Exception {
+        newCustom(5);
+        sleep(1500);
+        short[][] t = tiles128();
+        int[] pal = vn.bolac.host.MinimapPaletteAccess.colors();
+        int H = 128, W = 128;
+        boolean[][] seen = new boolean[H][W];
+        int found = 0;
+        for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) {
+            int id = t[y][x] & 255;
+            int c = pal[id];
+            boolean water = (c & 255) > 0x90 && ((c >> 16) & 255) < 0x40;
+            if (seen[y][x] || !water) continue;
+            java.util.ArrayDeque<int[]> q = new java.util.ArrayDeque<>(); q.add(new int[]{x, y}); seen[y][x] = true; int n = 0, minx = x, maxx = x, miny = y, maxy = y;
+            while (!q.isEmpty()) { int[] cc = q.poll(); n++; minx = Math.min(minx, cc[0]); maxx = Math.max(maxx, cc[0]); miny = Math.min(miny, cc[1]); maxy = Math.max(maxy, cc[1]);
+                for (int[] d : new int[][]{{1,0},{-1,0},{0,1},{0,-1}}) { int nx = cc[0] + d[0], ny = cc[1] + d[1]; if (nx < 0 || ny < 0 || nx >= W || ny >= H || seen[ny][nx]) continue; int c2 = pal[t[ny][nx] & 255]; if ((c2 & 255) > 0x90 && ((c2 >> 16) & 255) < 0x40) { seen[ny][nx] = true; q.add(new int[]{nx, ny}); } } }
+            if (n <= 12 && found++ < 30) { StringBuilder sb = new StringBuilder(); for (int yy = miny; yy <= maxy; yy++) { for (int xx = minx; xx <= maxx; xx++) sb.append(t[yy][xx] & 255).append(' '); sb.append("/ "); }
+                System.out.println("  dat  nuoc nho " + n + " o tai (" + minx + "," + miny + ")-(" + maxx + "," + maxy + ") ids " + sb); }
+        }
+        System.out.println("  dat  tong nuoc nho " + found);
+    }
+
+    static void around177() throws Exception {
+        newCustom(5);
+        sleep(1500);
+        short[][] t = tiles128(); short[][] c = GameState.getWordTable("c");
+        int[] pal = vn.bolac.host.MinimapPaletteAccess.colors();
+        for (int[] p : new int[][]{{22, 117}, {44, 117}, {2, 89}}) {
+            for (int y = p[1] - 2; y <= p[1] + 2; y++) { StringBuilder sb = new StringBuilder("  dat  r" + y + ": "); for (int x = p[0] - 3; x <= p[0] + 3; x++) sb.append(t[y][x] & 255).append('/').append(c[y][x]).append(' '); System.out.println(sb); }
+            System.out.println("  dat  --- colors " + Integer.toHexString(pal[t[p[1]][p[0] - 1] & 255]) + " " + Integer.toHexString(pal[t[p[1] - 1][p[0]] & 255]));
+        }
+    }
+
+    static void animals() {
+        newCustom(Integer.getInteger("tribes.row", 5));
+        sleep(1500);
+        short[] e = GameState.getWords("e");
+        int ra = vn.bolac.host.EntityLayout.RA;
+        for (int n = 0; n < 22; n++) { StringBuilder sb = new StringBuilder("  dat  an " + n + ":"); for (int a = 0; a < 17; a++) sb.append(' ').append(e[ra + a * 22 + n]); System.out.println(sb); }
+    }
+
+    static void spawnTables() throws Exception {
+        newCustom(Integer.getInteger("tribes.row", 5));
+        sleep(1500);
+        Object f = vn.bolac.host.Runtime2d.current();
+        Object b = null;
+        for (java.lang.reflect.Field fl : f.getClass().getDeclaredFields()) { fl.setAccessible(true); if (fl.getType().getName().equals("b")) b = fl.get(f); }
+        short[] S = null; short[] T = null;
+        for (java.lang.reflect.Field fl : b.getClass().getDeclaredFields()) { fl.setAccessible(true); if (fl.getType() == short[].class) { short[] v = (short[]) fl.get(b); System.out.println("  dat  b." + fl.getName() + " short[" + v.length + "]"); if (fl.getName().equals("a") && v.length > 200) S = v; if (fl.getName().equals("b_w")) T = v; } }
+        int q = GameState.getByte("q", -1);
+        System.out.println("  dat  q=" + q + " S=" + (S == null) + " T=" + (T == null));
+        if (S != null && T != null) {
+            int off = T[S[201] + q];
+            int n = T[S[202] + q];
+            System.out.println("  dat  off=" + off + " n=" + n + " S199=" + S[199] + " S200=" + S[200] + " S204 T=" + T[S[204] + q] + " S205 T=" + T[S[205] + q] + " S185=" + S[185]);
+            StringBuilder sb = new StringBuilder();
+            for (int u = 0; u < n + 3; u++) sb.append("g").append(u).append("(").append(T[S[199] + off + u]).append(",").append(T[S[200] + off + u]).append(") ");
+            System.out.println("  dat  zones " + sb);
+            StringBuilder pr = new StringBuilder();
+            for (int w = 0; w < 3; w++) for (int uu = 0; uu < n; uu++) pr.append(T[S[185] + (off + uu) * 3 + w]).append(' ');
+            System.out.println("  dat  prob " + pr);
+        }
+    }
+
+    static void enemyBuild() {
+        newCustom(5);
+        sleep(2500);
+        GameState.setSpeed(10);
+        short[] e = GameState.getWords("e");
+        int nb = vn.bolac.host.EntityLayout.NB;
+        for (int round = 0; round < Integer.getInteger("tribes.rounds", 6); round++) {
+            int alive = 0, old = 0; StringBuilder sb = new StringBuilder();
+            for (int id = nb + 1; id <= 2 * nb; id++) { if (e[m(8505) + id] <= 0) continue; alive++; int x = e[m(8383) + id], y = e[m(8444) + id]; if (x < 64 && y < 64) { old++; sb.append(" ").append(id).append("(").append(x).append(",").append(y).append(")"); } }
+            System.out.println("  dat  nha dich vong " + round + " song " + alive + " o goc cu " + old + sb);
+            sleep(Integer.getInteger("tribes.gapMs", 12000));
+        }
+    }
+
+    static void selShot() {
+        newCustom(5);
+        sleep(1500);
+        tapWait(209, 113, 1200);
+        System.out.println("  dat  w=" + w() + " ba=" + GameState.getInt("ba", -1));
+        snap("selpanel");
+    }
+
     /** In dữ liệu địa hình quanh hàng 47 của map mới. */
     static void terrainRows() {
         newCustom(5);
@@ -1718,7 +1845,7 @@ public class Tests {
         check("nguoi 3 dang lam viec", job != 69 && jobTarget != 0);
 
         long start = System.nanoTime();
-        tap(411, 153);
+        tap(411, 139);
         sleep(300);
         System.out.println("  dat  bam nut sau " + (System.nanoTime() - start) / 1000000 + " ms: "
                 + vn.bolac.host.Hud.lastToast() + " | " + vn.bolac.host.Arms.lastChoices + " | "
@@ -1750,7 +1877,7 @@ public class Tests {
         check("nguoi 3 quay lai dung viec cu (dich " + work[0] + "," + work[1] + ")",
                 e[m(3131) + 3] == work[0] && e[m(3232) + 3] == work[1] && e[m(2828) + 3] != 69);
         snap("arms-back");
-        tap(411, 153);
+        tap(411, 139);
         sleep(300);
         check("bam lai khi kho het: khong goi them (" + vn.bolac.host.Hud.lastToast() + ")",
                 countAction(49) == 0);
@@ -2083,7 +2210,7 @@ public class Tests {
         check("A (can chien 2 > nem 1) lay chuy xuong", choice.contains(A + ":4@"));
         check("B (nem 2 > can chien 1) lay riu tomahawk", choice.contains(B + ":5@"));
         check("chi 2 nguoi khong co vu khi bi goi", choice.split(" ").length == 2);
-        tap(411, 153);
+        tap(411, 139);
         sleep(400);
         check("bam lan nua khong tao lenh trung (" + vn.bolac.host.Arms.lastChoices + ")",
                 vn.bolac.host.Arms.lastChoices.isEmpty());
@@ -2122,14 +2249,14 @@ public class Tests {
         e[m(6565) + D] = 9;
         a[0][9] = a[0][10] = a[0][5] = a[0][7] = a[0][8] = 0;
         a[0][3] = 0;
-        tap(411, 153);
+        tap(411, 139);
         sleep(400);
         check("kho het vu khi: khong cu ai (" + Hud.lastToast() + ")",
                 vn.bolac.host.Arms.lastChoices.isEmpty() && e[m(2828) + D] != 49);
 
         // kho bị phá khi đang đi: không kẹt
         a[0][10] = 1;
-        tap(411, 153);
+        tap(411, 139);
         sleep(300);
         boolean going = e[m(2828) + D] == 49;
         for (int q : new int[] {left, right}) e[m(8505) + q] = 0;

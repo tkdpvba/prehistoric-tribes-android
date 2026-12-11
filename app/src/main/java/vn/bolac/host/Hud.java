@@ -190,6 +190,8 @@ public final class Hud {
             }
         }
         if (!NO_HUD) frame(g, w, h, top, bottom);
+        // bảng nhân vật cao hơn thanh tài nguyên: viền vừa vẽ không được cắt ngang bản đồ nhỏ, vẽ lại bản đồ nhỏ lên trên
+        if (!NO_HUD && top > BAR && mode <= 1) Minimap.draw(screen, BAR);
         String leftIcon = corner(screen, false), rightIcon = corner(screen, true);
         if (mode == 0) {
             // hai biểu tượng góc đã được thay bằng nút búa và bánh răng

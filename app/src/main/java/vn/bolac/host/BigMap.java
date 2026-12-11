@@ -137,6 +137,7 @@ public final class BigMap {
             Object g = Runtime2d.current();
             if (g instanceof Canvas) relocateEnemy((Canvas) g);
         } else if (enemyMoved > 0) keepEnemyHome();
+        if (active) rotateWildZone();
         int[][] fog = fogToRestore;
         if (fog == null || GameState.getByte("v", 0) != 1) return;
         fogToRestore = null;
@@ -254,6 +255,7 @@ public final class BigMap {
             java.util.ArrayList<Thing> things = new java.util.ArrayList<Thing>();
             for (int i = 0; i < OBJECT_SLOTS; i++) e[OBJ_TYPE + i] = 0;
             short[] objects = snapshotObjects(e);
+            java.util.ArrayList<int[]> beasts = new java.util.ArrayList<int[]>();      // thú ở ba góc thêm: {x, y, loại, nhóm}
             for (int k = 0; k < QUADRANTS.length; k++) {
                 int[] quad = QUADRANTS[k];
                 GameState.setByte("q", quad[0]);
@@ -271,9 +273,17 @@ public final class BigMap {
                     }
                 }
                 restoreObjects(e, objects);
+                for (int n = 0; n < BEASTS; n++) {                      // thú do bản đồ góc này tạo ra: nhớ lại rồi xóa
+                    if (e[BEAST + 7 * BEASTS + n] == 0) continue;
+                    int bx = e[BEAST + n], by = e[BEAST + BEASTS + n];
+                    if (bx > 0 && by > 0 && bx < HALF - 1 && by < HALF - 1) beasts.add(new int[] {quad[1] + bx, quad[2] + by, e[BEAST + 8 * BEASTS + n], e[BEAST + 5 * BEASTS + n]});
+                }
+                if (System.getProperty("tribes.dbgbeast") != null) System.out.println("  dbg quad " + k + " thu thu duoc " + beasts.size());
+                for (int a = 0; a < 17 * BEASTS; a++) e[BEAST + a] = 0;
                 clear(tiles, cells);
             }
             GameState.setByte("q", base);
+            for (int a = 0; a < 17 * BEASTS; a++) e[BEAST + a] = 0;
             for (int i = 0; i < OBJECT_SLOTS; i++) e[OBJ_TYPE + i] = 0;   // như sau f.aM()
             call(game, "aN");
 
@@ -303,11 +313,18 @@ public final class BigMap {
             carve(tiles, cells, true);
             carve(tiles, cells, false);
             blendSeams(tiles, cells, new short[][][] {baseTiles, parts[0], parts[1], parts[2]}, art, info);
+            if (System.getProperty("tribes.noponds") == null) dropDryPonds(tiles, cells, art, info);
             for (int i = 0; i < SIZE; i++) {                           // viền mới
                 cells[0][i] = (short) (-126 - EntityLayout.shift());
                 cells[SIZE - 1][i] = (short) (-126 - EntityLayout.shift());
                 cells[i][SIZE - 1] = (short) (-126 - EntityLayout.shift());
             }
+            int beastsPlaced = 0;
+            for (int[] b : beasts) {                                   // thú của ba góc thêm, đặt vào ô trống đã ghép xong
+                if (cells[b[1]][b[0]] != 0) continue;
+                if (spawnBeast(game, b[2], b[0], b[1], b[3])) beastsPlaced++;
+            }
+            animalsPlaced = beastsPlaced;
             int placed = 0;
             for (Thing t : things) {
                 if (freeObjects(e) <= KEEP_FREE) break;
@@ -323,8 +340,128 @@ public final class BigMap {
             }
             for (String n : new String[] {"c", "d", "e", "f"}) GameState.setShort(n, SIZE);
             thingsPlaced = placed;
+            if (System.getProperty("tribes.nowild") == null) planWildlife(game, cells);
         } catch (IllegalAccessException e) {
             throw new IllegalStateException(e);
+        }
+    }
+
+    private static volatile int[][] wildSpots = new int[0][];
+
+    /**
+     * Thú: game chỉ sinh thú ở một vùng cố định của bản đồ 96 gốc (1 nhóm, tối đa 3 con). Với bản 128: chọn
+     * các điểm cỏ trống rải khắp bốn góc, đặt sẵn vài con và cho vùng sinh thú nhảy qua các điểm đó.
+     */
+    private static void planWildlife(Canvas game, short[][] cells) {
+        java.util.ArrayList<int[]> spots = new java.util.ArrayList<int[]>();
+        for (int y = 8; y < SIZE - 8; y += 12) {
+            for (int x = 8; x < SIZE - 8; x += 12) {
+                int[] at = freeSpot(cells, x, y, 3, 3, 0);
+                if (at == null || Math.abs(at[0] - x) > 6 || Math.abs(at[1] - y) > 6) continue;
+                if (Math.abs(at[0] - 14) < 24 && Math.abs(at[1] - 40) < 24) continue;     // xa chỗ bộ lạc ta
+                spots.add(new int[] {at[0] + 1, at[1] + 1});
+            }
+        }
+        wildSpots = spots.toArray(new int[0][]);
+        int[] kinds = {0, 2, 0, 2, 1, 2, 0, 2};
+        for (int i = 0; i < kinds.length && !spots.isEmpty(); i++) {
+            int[] s = spots.get((i * spots.size() / kinds.length + 3) % spots.size());
+            spawnBeast(game, kinds[i], s[0], s[1], 0);
+        }
+        short[][] tab = beastTables(game);
+        if (tab != null) {
+            int q = GameState.getByte("q", BASE);
+            tab[1][tab[0][205] + q] = 10;           // tối đa 10 con của nhóm
+            tab[1][tab[0][204] + q] = 12;           // sinh thêm sau mỗi 12 x 40 nhịp
+        }
+    }
+
+    private static short[][] beastTables(Canvas game) {
+        try {
+            Object sim = null;
+            for (java.lang.reflect.Field fl : game.getClass().getDeclaredFields()) {
+                fl.setAccessible(true);
+                if (fl.getType().getName().equals("b")) sim = fl.get(game);
+            }
+            if (sim == null) return null;
+            short[] consts = null, table = null;
+            for (java.lang.reflect.Field fl : sim.getClass().getDeclaredFields()) {
+                fl.setAccessible(true);
+                if (fl.getType() != short[].class) continue;
+                if (fl.getName().equals("a") && ((short[]) fl.get(sim)).length > 300) consts = (short[]) fl.get(sim);
+                if (fl.getName().equals("b_w")) table = (short[]) fl.get(sim);
+            }
+            return consts == null || table == null ? null : new short[][] {consts, table};
+        } catch (IllegalAccessException ex) {
+            return null;
+        }
+    }
+
+    /** Mỗi nhịp: chuyển vùng sinh thú của nhóm 0 sang điểm kế tiếp trước khi game xét sinh thú. */
+    private static void rotateWildZone() {
+        int[][] spots = wildSpots;
+        if (spots.length == 0) return;
+        int c = GameState.getInt("c", 0);
+        if (c % 40 != 5) return;
+        Object g = Runtime2d.current();
+        if (!(g instanceof Canvas)) return;
+        short[][] tab = beastTables((Canvas) g);
+        if (tab == null) return;
+        int q = GameState.getByte("q", BASE);
+        int off = tab[1][tab[0][201] + q];
+        int[] spot = spots[(c / 40 * 7 + c / 480) % spots.length];
+        tab[1][tab[0][199] + off] = (short) spot[0];
+        tab[1][tab[0][200] + off] = (short) spot[1];
+    }
+
+    private static final int BEASTS = 22, BEAST = EntityLayout.RA;
+    public static volatile int animalsPlaced;                // cho kiểm thử
+
+    /** Gọi f.b(loại, x, y, nhóm): tạo một con thú (hàm của game chỉ dùng cho bản đồ nền), true nếu còn chỗ. */
+    private static boolean spawnBeast(Canvas game, int kind, int x, int y, int group) {
+        short[] e = GameState.getWords("e");
+        int free = 0;
+        for (int n = 0; n < BEASTS; n++) if (e[BEAST + 7 * BEASTS + n] == 0) free++;
+        if (free == 0) return false;
+        try {
+            for (java.lang.reflect.Method m : game.getClass().getDeclaredMethods()) {
+                Class<?>[] t = m.getParameterTypes();
+                if (!m.getName().equals("b") || t.length != 4 || t[0] != int.class || t[3] != int.class || m.getReturnType() != void.class) continue;
+                m.setAccessible(true);
+                m.invoke(game, kind <= 0 ? 1 : kind, x, y, group);
+                return true;
+            }
+        } catch (ReflectiveOperationException ex) {
+            throw new IllegalStateException(ex);
+        }
+        return false;
+    }
+
+    /**
+     * Ô nước đơn lẻ (tile 177, vẽ thành hình chữ nhật xanh trơ trọi) ở ba góc ghép thêm: giữa sa mạc trông như
+     * lỗi, nên thay bằng ô nền phổ biến nhất xung quanh. Ao ở góc nền (96 x 96 gốc) giữ nguyên.
+     */
+    private static void dropDryPonds(short[][] tiles, short[][] cells, short[][] art, short[][] info) {
+        for (int y = 1; y < SIZE - 1; y++) {
+            for (int x = 1; x < SIZE - 1; x++) {
+                if ((tiles[y][x] & 255) != 177 || cells[y][x] > 0) continue;
+                if (x < HALF && y < HALF) continue;
+                int[] count = new int[256];
+                int pick = -1, best = 0;
+                boolean joined = false;
+                for (int dy = -1; dy <= 1; dy++) {
+                    for (int dx = -1; dx <= 1; dx++) {
+                        if (dx == 0 && dy == 0) continue;
+                        int n = tiles[y + dy][x + dx] & 255;
+                        if (n == 177) joined = true;
+                        if (n >= 100 || cells[y + dy][x + dx] != 0) continue;       // chỉ lấy ô nền đi được
+                        if (++count[n] > best) { best = count[n]; pick = n; }
+                    }
+                }
+                if (joined || pick < 0) continue;
+                tiles[y][x] = (short) pick;
+                cells[y][x] = occupancy(pick, art, info);
+            }
         }
     }
 
@@ -341,6 +478,8 @@ public final class BigMap {
             short[][] cells = (short[][]) field(game.getClass(), "c", short[][].class).get(game);
             short[] e = GameState.getWords("e");
             int moved = 0, stayed = 0;
+            java.util.ArrayList<int[]> oldBases = new java.util.ArrayList<int[]>();      // công trình địch ở chỗ cũ
+            for (int id = EntityLayout.NB + 1; id <= 2 * EntityLayout.NB; id++) if (e[B_HP + id] > 0) oldBases.add(new int[] {e[B_X + id], e[B_Y + id]});
             if (System.getProperty("tribes.dbgreloc") != null) System.out.println("  dbg antes tg71=(" + e[TARGET_X + 71] + "," + e[TARGET_Y + 71] + ") pos (" + e[71] + "," + e[Y_OFF + 71] + ") last (" + e[LAST_X + 71] + "," + e[LAST_Y + 71] + ")");
             for (int id = EntityLayout.NB + 1; id <= 2 * EntityLayout.NB; id++) {
                 if (e[B_HP + id] <= 0) continue;
@@ -378,6 +517,7 @@ public final class BigMap {
             if (System.getProperty("tribes.dbgreloc") != null) System.out.println("  dbg sau tg71=(" + e[TARGET_X + 71] + "," + e[TARGET_Y + 71] + ") pos (" + e[71] + "," + e[Y_OFF + 71] + ")");
             enemyMoved = moved;
             enemyStayed = stayed;
+            if (System.getProperty("tribes.noscripts") == null) shiftEnemyScripts(game, oldBases);
         } catch (IllegalAccessException ex) {
             throw new IllegalStateException(ex);
         }
@@ -399,6 +539,47 @@ public final class BigMap {
             e[TARGET_Y + id] = (short) Math.min(SIZE - 5, ty + SHIFT);
         }
     }
+
+    /**
+     * AI địch xây lại nhà theo danh sách ô cố định (b.ar: x ở S[245], y ở S[246], khoảng chỉ số ở S[247]) và cho quân
+     * mới xuất hiện trong các hình chữ nhật cố định (b.n: S[266] / S[271]): tất cả theo tọa độ gốc nên kéo địch về chỗ cũ.
+     * Dời danh sách xây lại theo + SHIFT, và hình chữ nhật nằm gần nhà cũ của địch.
+     */
+    private static void shiftEnemyScripts(Canvas game, java.util.ArrayList<int[]> oldBases) {
+        short[][] tab = beastTables(game);
+        if (tab == null) return;
+        short[] S = tab[0], T = tab[1];
+        int q = GameState.getByte("q", BASE);
+        int lo = T[S[247] + q] & 255, hi = T[S[247] + q + 1] & 255;
+        int spots = 0;
+        for (int i = lo; i < hi && i < 200; i++) {
+            int x = T[S[245] + i], y = T[S[246] + i];
+            if (x <= 0 || y <= 0 || x + SHIFT > SIZE - 6 || y + SHIFT > SIZE - 6) continue;
+            T[S[245] + i] = (short) (x + SHIFT);
+            T[S[246] + i] = (short) (y + SHIFT);
+            spots++;
+        }
+        int rects = 0;
+        for (int base : new int[] {266, 271}) {
+            int rlo = T[S[base + 1] + q] & 255, rhi = T[S[base + 1] + q + 1] & 255;
+            for (int i = rlo; i < rhi && i < 64; i++) {
+                int at = S[base] + i * 4;
+                int x1 = T[at], y1 = T[at + 1], x2 = T[at + 2], y2 = T[at + 3];
+                if (x2 + SHIFT > SIZE - 4 || y2 + SHIFT > SIZE - 5 || x1 < 0 || y1 < 0) continue;
+                int cx = (x1 + x2) / 2, cy = (y1 + y2) / 2;
+                boolean near = false;
+                for (int[] b : oldBases) if (Math.abs(b[0] - cx) <= 26 && Math.abs(b[1] - cy) <= 26) { near = true; break; }
+                if (!near) continue;
+                T[at] = (short) (x1 + SHIFT); T[at + 1] = (short) (y1 + SHIFT);
+                T[at + 2] = (short) (x2 + SHIFT); T[at + 3] = (short) (y2 + SHIFT);
+                rects++;
+            }
+        }
+        scriptShifts = spots * 1000 + rects;
+        if (System.getProperty("tribes.dbgreloc") != null) System.out.println("  dbg enemy scripts: spots " + spots + " rects " + rects + " lo " + lo + " hi " + hi);
+    }
+
+    public static volatile int scriptShifts;
 
     private static boolean nearOurBuilding(short[] e, int x, int y) {
         for (int b = 1; b <= EntityLayout.NB; b++) {
