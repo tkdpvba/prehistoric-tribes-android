@@ -27,7 +27,7 @@ public final class ModMenu {
             MELEE = EntityLayout.map(1616), RANGED = EntityLayout.map(1717);
 
     private static final int RES_MINE = 0, RES_ENEMY = 1, WEAPONS = 2, POWER = 3, SPAWN_MINE = 4,
-            SPAWN_ENEMY = 5, AUTO = 6, NO_FOG = 7, FULL_MAP = 8, DIFFICULTY = 9, CLOSE = 10, ITEMS = 11;
+            SPAWN_ENEMY = 5, AUTO = 6, NO_FOG = 7, FULL_MAP = 8, DIFFICULTY = 9, HAPPY = 10, CLOSE = 11, ITEMS = 12;
 
     private static volatile boolean open;
     private static volatile int sel;
@@ -68,6 +68,7 @@ public final class ModMenu {
             case NO_FOG: return "Xóa Sương Mù: " + (Fog.cleared() ? "Bật" : "Tắt");
             case FULL_MAP: return "Mở Full Map: " + (Fog.fullMap() ? "Bật" : "Tắt");
             case DIFFICULTY: return "Độ Khó Địch (Map 1): " + Difficulty.name();
+            case HAPPY: return "Cả Làng No Đủ, Khỏe Và Vui";
             default: return "Đóng Menu";
         }
     }
@@ -127,6 +128,9 @@ public final class ModMenu {
                 Fog.toggleFull();
                 message = label(FULL_MAP);
                 break;
+            case HAPPY:
+                message = cheer(entities);
+                break;
             case DIFFICULTY:
                 Difficulty.cycle();
                 message = label(DIFFICULTY);
@@ -170,6 +174,21 @@ public final class ModMenu {
             count++;
         }
         return count == 0 ? "Hãy chọn người trước" : "Đã tăng sức cho " + count + " người";
+    }
+
+    /** Dân ta: no, hết mệt, đầy máu, mặt vui - dân buồn / đói / mệt thì lờ lệnh. */
+    private static String cheer(short[] e) {
+        int hunger = EntityLayout.map(2020), rest = EntityLayout.map(2121), mood = EntityLayout.map(2222);
+        int count = 0;
+        for (int id = 1; id <= EntityLayout.NP; id++) {
+            if (e[HP + id] <= 0) continue;
+            e[hunger + id] = 99;
+            e[rest + id] = 99;
+            e[mood + id] = 0;
+            e[HP + id] = (short) Math.max(e[HP + id], e[MAX_HP + id]);
+            count++;
+        }
+        return "Đã làm vui " + count + " dân ta";
     }
 
     private static int living(short[] e, int team) {

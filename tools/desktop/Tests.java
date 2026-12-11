@@ -1354,6 +1354,22 @@ public class Tests {
         System.out.println("  dat  Q sau " + GameState.getByte("Q", -1) + " skipped " + vn.bolac.host.BigMap.dialogsSkipped);
     }
 
+    static void needCols() {
+        newCustom(5);
+        sleep(2500);
+        short[] e = GameState.getWords("e");
+        int[] cols = {1010, 1111, 1212, 1313, 1414, 1515, 1616, 1717, 1818, 1919, 2020, 2121, 2222, 2323, 2424, 2525, 2626, 2727, 6666, 7272, 7373, 7575};
+        for (int round = 0; round < 3; round++) {
+            for (int id = 1; id <= 4; id++) {
+                StringBuilder sb = new StringBuilder("  dat  id " + id + ":");
+                for (int c : cols) sb.append(' ').append(c).append('=').append(e[m(c) + id]);
+                System.out.println(sb);
+            }
+            GameState.setSpeed(10);
+            sleep(20000);
+        }
+    }
+
     static void enemyDrift() {
         newCustom(5);
         sleep(2500);
