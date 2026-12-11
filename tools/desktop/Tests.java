@@ -1370,6 +1370,40 @@ public class Tests {
         }
     }
 
+    static void storeDump() {
+        newCustom(5);
+        sleep(2500);
+        short[][] st = GameState.getShortTable("a");
+        for (int t = 0; t < 2; t++) { StringBuilder sb = new StringBuilder("  dat  store " + t + ":"); for (int i = 0; i < 24; i++) sb.append(' ').append(i).append('=').append(st[t][i]); System.out.println(sb); }
+    }
+
+    static void buildMany() throws Exception {
+        newCustom(5);
+        sleep(2500);
+        Object game = vn.bolac.host.Runtime2d.current();
+        java.lang.reflect.Method mk = null;
+        for (java.lang.reflect.Method mm : game.getClass().getDeclaredMethods()) {
+            Class<?>[] t = mm.getParameterTypes();
+            if (mm.getName().equals("a") && t.length == 7 && t[0] == short.class && t[5] == boolean.class && mm.getReturnType() == short.class) mk = mm;
+        }
+        mk.setAccessible(true);
+        int[] type = {Integer.getInteger("tribes.type", 2)};
+        int ok = 0, fail = 0;
+        StringBuilder rc = new StringBuilder();
+        for (int y = 4; y < 124 && ok < 60; y += 3) for (int x = 3; x < 124 && ok < 60; x += 3) {
+            short r = (Short) mk.invoke(game, (short) 0, type[0], x, y, 0, false, -1);
+            if (r >= 0) ok++; else { fail++; if (rc.length() < 80) rc.append(r).append(' '); }
+        }
+        short[][] stq = GameState.getShortTable("a"); System.out.println("  dat  housing " + stq[0][16] + " pop " + stq[0][11]); System.out.println("  dat  built " + ok + " fail " + fail + " codes " + rc);
+        GameState.setSpeed(10);
+        for (int i = 0; i < 6; i++) {
+            int c0 = GameState.getInt("c", -1);
+            sleep(5000);
+            int c1 = GameState.getInt("c", -1);
+            System.out.println("  dat  tick " + c0 + " -> " + c1 + " Q=" + GameState.getByte("Q", -1));
+        }
+    }
+
     static void enemyDrift() {
         newCustom(5);
         sleep(2500);
