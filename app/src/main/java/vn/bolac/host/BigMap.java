@@ -137,7 +137,7 @@ public final class BigMap {
             Object g = Runtime2d.current();
             if (g instanceof Canvas) relocateEnemy((Canvas) g);
         } else if (enemyMoved > 0) keepEnemyHome();
-        if (active) rotateWildZone();
+        if (active && System.getProperty("tribes.wild") != null) rotateWildZone();
         int[][] fog = fogToRestore;
         if (fog == null || GameState.getByte("v", 0) != 1) return;
         fogToRestore = null;
@@ -340,7 +340,7 @@ public final class BigMap {
             }
             for (String n : new String[] {"c", "d", "e", "f"}) GameState.setShort(n, SIZE);
             thingsPlaced = placed;
-            if (System.getProperty("tribes.nowild") == null) planWildlife(game, cells);
+            if (System.getProperty("tribes.wild") != null) planWildlife(game, cells);
         } catch (IllegalAccessException e) {
             throw new IllegalStateException(e);
         }
